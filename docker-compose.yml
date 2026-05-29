@@ -1,0 +1,91 @@
+# ==============================================================================
+# OPTIONAL DEVELOPMENT INFRASTRUCTURE
+# ==============================================================================
+# This Docker Compose file is an optional convenience path for developers who
+# can run Docker. The primary development path is native setup (see docs/install.md).
+# ==============================================================================
+
+version: '3.8'
+
+services:
+  # Database Service (Postgres)
+  db:
+    image: postgres:15-alpine
+    container_name: heimdall_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "${DB_PORT}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Ollama Local LLM Service
+  ollama:
+    image: ollama/ollama:latest
+    container_name: heimdall_ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      # Bind mount local models directory to avoid re-downloading weights inside the container
+      - ./models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Wazuh SOC Service
+  wazuh:
+    image: wazuh/wazuh-odfe:4.3.10
+    container_name: heimdall_wazuh
+    restart: unless-stopped
+    environment:
+      - WAZUH_API_USER=${WAZUH_USER}
+      - WAZUH_API_PASSWORD=${WAZUH_PASSWORD}
+    ports:
+      - "55000:55000"
+    healthcheck:
+      test: ["CMD", "curl", "-k", "-f", "https://localhost:55000/"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  # Heimdall-CLI Agent Service
+  agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: heimdall_agent
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+      wazuh:
+        condition: service_healthy
+    environment:
+      - AGENT_ENV=${AGENT_ENV}
+      - WAZUH_API_URL=${WAZUH_API_URL}
+      - WAZUH_USER=${WAZUH_USER}
+      - WAZUH_PASSWORD=${WAZUH_PASSWORD}
+      - OLLAMA_API_URL=${OLLAMA_API_URL}
+      - INFERENCE_SERVER_URL=${INFERENCE_SERVER_URL}
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=${DB_NAME}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+    entrypoint: ["python", "-m", "agent"]
+
+volumes:
+  postgres_data:

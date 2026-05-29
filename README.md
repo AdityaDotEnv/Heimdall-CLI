@@ -49,3 +49,40 @@ Sending raw security alerts and internal log data to a third-party API is a sign
 The immediate user is a Tier 1 SOC analyst who spends most of their shift doing repetitive triage on alerts that turn out to be nothing. The agent is designed to handle that 70–80% so the analyst can focus on the investigations that actually matter.
 
 It is also designed as a learning tool — the explanations and reasoning traces help junior analysts understand why something was flagged, building their intuition over time rather than replacing it.
+
+---
+
+## Getting Started
+
+Heimdall-CLI supports two setup strategies. Complete installation steps can be found in [docs/install.md](docs/install.md).
+
+### 1. Native Setup (Primary & Required)
+
+Run native setup on your host machine to get started:
+
+```bash
+# Clone the repository
+git clone https://github.com/AdityaDotEnv/Heimdall-CLI.git
+cd Heimdall-CLI
+
+# Create and activate virtual environment
+python3 -m venv .venv
+source .venv/bin/activate
+
+# Setup environment configuration
+cp .env.example .env
+
+# Verify host workspace configuration
+python scripts/check_env.py
+
+# Spin up native services and start the agent
+bash scripts/start_services.sh
+```
+
+### 2. Docker Compose (Optional)
+
+Alternatively, spin up optional supporting container infrastructure:
+
+```bash
+docker compose up -d
+```
