@@ -1,0 +1,110 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg
+*.egg-info/
+dist/
+build/
+eggs/
+parts/
+var/
+sdist/
+develop-eggs/
+.installed.cfg
+lib/
+lib64/
+
+# Virtual environments
+venv/
+.venv/
+env/
+.env/
+ENV/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# IDEs
+.vscode/
+.idea/
+*.iml
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# ML models and weights — too large for git, use git-lfs or store separately
+models/
+*.pt
+*.pth
+*.onnx
+*.pkl
+*.joblib
+*.h5
+*.keras
+*.safetensors
+
+# Datasets — never commit raw or processed data
+data/raw/
+data/processed/
+data/external/
+*.csv
+*.parquet
+*.pcap
+*.pcapng
+
+# Ollama local model cache
+.ollama/
+
+# MLflow / experiment tracking
+mlruns/
+mlartifacts/
+
+# Logs and outputs
+logs/
+*.log
+reports/generated/
+results/*.csv
+results/*.png
+
+# Forensic artifacts — sensitive, never commit
+*.vmem
+*.raw
+*.img
+*.E01
+*.dd
+forensic_output/
+
+# Wazuh credentials and config
+wazuh_config/
+ossec.conf
+
+# API keys and credentials
+secrets/
+credentials/
+*.pem
+*.key
+*.crt
+*.p12
+
+# Coverage and test artifacts
+.coverage
+htmlcov/
+.pytest_cache/
+.tox/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.bak
+*.orig
