@@ -1,88 +1,135 @@
-# Installation & Development Environment Setup Guide
+# Installation & Dev Environment Setup
 
-This guide details setting up the development environment for Heimdall-CLI.
-
-## Development Paths Overview
-
-1. **Native Setup (Primary Path)**: Required for active developers. Compatible with environments where Docker cannot run.
-2. **Docker Compose Setup (Optional)**: Provided for convenience to spin up containerized external dependencies (Wazuh, PostgreSQL, Ollama).
+This project targets hardware that may not be able to run Docker reliably
+(e.g. 8GB RAM laptops). The **native Python setup is the required, primary
+path**. Docker Compose exists as an **optional convenience** for
+contributors whose machines can run it — it is never a hard dependency, and
+nothing elsewhere in the codebase assumes it's present.
 
 ---
 
-## Native Setup (Primary Path)
+## 1. Native setup (required path)
 
-This process configures all dependencies directly on your local system.
+### 1.1 Prerequisites
 
-### 1. Prerequisites
+- Ubuntu 22.04 (or similar Linux)
+- [pyenv](https://github.com/pyenv/pyenv) for pinning Python 3.11.9
+- `git`
+- `ollama` ([install instructions](https://ollama.com/download)) — either
+  locally, or reachable over the network on a teammate's machine
+- `volatility3` (installed below via pip; provides the `vol` binary)
 
-Ensure your system has the following binaries installed and available in the system `PATH`:
-- **Python**: Version `3.11.9` is required.
-- **Ollama**: Local LLM runner. [Download Ollama](https://ollama.com/)
-- **Volatility 3**: Forensic memory analysis tool. Follow installation steps at [Volatility3 GitHub](https://github.com/volatilityfoundation/volatility3).
-
-### 2. Python Virtual Environment Setup
-
-From the project root directory, run:
+### 1.2 Install the pinned Python version
 
 ```bash
-# Create Python virtual environment
-python3 -m venv .venv
-
-# Activate virtual environment
-source .venv/bin/activate  # On Linux/macOS
-# OR
-.venv\Scripts\activate     # On Windows (PowerShell)
+pyenv install 3.11.9
+pyenv local 3.11.9
+python --version   # should print Python 3.11.9
 ```
 
-### 3. Environment Variables Configuration
+### 1.3 Create and activate a virtualenv
 
-Copy the template configuration file and configure custom parameters:
+```bash
+python -m venv venv
+source venv/bin/activate
+```
+
+### 1.4 Install dependencies
+
+```bash
+pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+### 1.5 Configure environment variables
 
 ```bash
 cp .env.example .env
 ```
 
-Edit the `.env` file with details suitable for your development workspace.
+Open `.env` and fill in real values. See the comments in `.env.example` for
+what each variable does — at minimum you need:
 
-### 4. Verify Environment Setup
+- `WAZUH_API_URL`, `WAZUH_API_USER`, `WAZUH_API_PASSWORD`
+- `OLLAMA_HOST`, `OLLAMA_MODEL`
+- `POSTGRES_DSN` (or the individual `POSTGRES_*` fields)
 
-Use the built-in validator to confirm that all prerequisites are correctly configured:
+### 1.6 Validate the environment
 
 ```bash
 python scripts/check_env.py
 ```
 
-### 5. Running the Agent
+This checks the Python version, required binaries (`ollama`, `vol`),
+`.env` completeness, and reachability of Wazuh and Ollama. Fix anything
+reported as `FAIL` before continuing — `WARN` items are optional.
 
-Start all native services and run the agent:
+### 1.7 Start services
 
 ```bash
-# Automatically spins up Ollama and the main agent service:
-bash scripts/start_services.sh
+./scripts/start_services.sh
 ```
 
-Or run the agent independently (with prerequisites already running):
+This starts Ollama (if not already running), the agent's internal
+inference server, and then launches the terminal agent in the foreground.
+If Ollama is running on a teammate's machine instead of locally, point
+`OLLAMA_HOST` at it in `.env` and run:
 
 ```bash
-python -m agent
+./scripts/start_services.sh --no-ollama
+```
+
+### 1.8 Confirm the full agent starts manually
+
+On a clean Ubuntu 22.04 install, after steps 1.1–1.5, this single sequence
+should bring up the agent:
+
+```bash
+source venv/bin/activate && python -m agent
 ```
 
 ---
 
-## Docker Compose Setup (Optional Path)
+## 2. Docker Compose (optional path)
 
-If your host machine supports Docker, you can run all external services inside containers.
+> **Docker Compose is an optional convenience only.** It is not required
+> for development. Everything you can do with it, you can also do
+> natively — use whichever fits your machine.
 
-> [!IMPORTANT]
-> Docker Compose is an optional bring-up path. The codebase detects the environment only from `.env` configurations; it does not check if services are running natively or inside containers.
-
-### Setup Steps
-
-1. Configure `.env` file first (as detailed in step 3 of the Native Setup).
-2. Spin up containerized services:
+If your machine can run Docker reliably:
 
 ```bash
+cp .env.example .env   # if you haven't already
 docker compose up -d
 ```
 
-Ollama models are bind-mounted to the local `./models` directory so downloaded LLM weights persist outside of the container.
+This brings up Wazuh, Ollama, Postgres, and the agent as containers, all
+configured from the same `.env` file used by the native path — no values
+are hardcoded in `docker-compose.yml`. Model weights are bind-mounted from
+`MODELS_DIR` so Ollama doesn't need to re-download them inside the
+container.
+
+Check container health:
+
+```bash
+docker compose ps
+```
+
+Each service defines a health-check endpoint; `docker compose ps` reports
+`healthy`/`unhealthy` per service.
+
+To stop:
+
+```bash
+docker compose down
+```
+
+---
+
+## 3. How the codebase picks a mode
+
+The agent never checks "is Docker running" to decide anything. It reads
+`AGENT_ENV` (`native` or `docker`), which `start_services.sh` and
+`docker-compose.yml` set automatically. All other config (Wazuh URL, Ollama
+host, Postgres DSN, etc.) comes from environment variables in both paths,
+so the two setups never assume the other is present.

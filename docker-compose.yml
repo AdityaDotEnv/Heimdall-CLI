@@ -1,91 +1,104 @@
 # ==============================================================================
-# OPTIONAL DEVELOPMENT INFRASTRUCTURE
+# docker-compose.yml
+#
+# OPTIONAL INFRASTRUCTURE ONLY.
+#
+# This project's required development path is native Python (see
+# docs/install.md and scripts/start_services.sh). Docker Compose is provided
+# purely as a convenience for contributors whose machines can run it —
+# nothing in the agent depends on Docker being present, and the codebase
+# detects its environment from AGENT_ENV / env vars, never from whether
+# Docker is running.
+#
+# All configuration is read from .env (copy .env.example -> .env first).
+# No values are hardcoded below.
 # ==============================================================================
-# This Docker Compose file is an optional convenience path for developers who
-# can run Docker. The primary development path is native setup (see docs/install.md).
-# ==============================================================================
-
-version: '3.8'
 
 services:
-  # Database Service (Postgres)
-  db:
-    image: postgres:15-alpine
-    container_name: heimdall_db
+  wazuh:
+    image: wazuh/wazuh-manager:4.9.0
+    container_name: soc-agent-wazuh
     restart: unless-stopped
-    environment:
-      POSTGRES_DB: ${DB_NAME}
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
     ports:
-      - "${DB_PORT}:5432"
+      - "55000:55000"
+    environment:
+      - WAZUH_API_USER=${WAZUH_API_USER}
+      - WAZUH_API_PASSWORD=${WAZUH_API_PASSWORD}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - wazuh_data:/var/ossec/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
-      interval: 10s
+      test: ["CMD", "curl", "-sf", "-k", "https://localhost:55000"]
+      interval: 30s
       timeout: 5s
       retries: 5
 
-  # Ollama Local LLM Service
   ollama:
     image: ollama/ollama:latest
-    container_name: heimdall_ollama
+    container_name: soc-agent-ollama
     restart: unless-stopped
     ports:
       - "11434:11434"
     volumes:
-      # Bind mount local models directory to avoid re-downloading weights inside the container
-      - ./models:/root/.ollama
+      # Bind-mount host model weights so Ollama serves local models without
+      # re-downloading them inside the container.
+      - ${MODELS_DIR:-./models}:/root/.ollama/models
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:11434/"]
-      interval: 10s
+      test: ["CMD", "curl", "-sf", "http://localhost:11434/api/tags"]
+      interval: 30s
       timeout: 5s
       retries: 5
 
-  # Wazuh SOC Service
-  wazuh:
-    image: wazuh/wazuh-odfe:4.3.10
-    container_name: heimdall_wazuh
+  postgres:
+    image: postgres:16-alpine
+    container_name: soc-agent-postgres
     restart: unless-stopped
-    environment:
-      - WAZUH_API_USER=${WAZUH_USER}
-      - WAZUH_API_PASSWORD=${WAZUH_PASSWORD}
     ports:
-      - "55000:55000"
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "curl", "-k", "-f", "https://localhost:55000/"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 15s
-      timeout: 10s
+      timeout: 5s
       retries: 5
 
-  # Heimdall-CLI Agent Service
   agent:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: heimdall_agent
+    container_name: soc-agent
     restart: unless-stopped
     depends_on:
-      db:
+      wazuh:
         condition: service_healthy
       ollama:
         condition: service_healthy
-      wazuh:
+      postgres:
         condition: service_healthy
     environment:
-      - AGENT_ENV=${AGENT_ENV}
-      - WAZUH_API_URL=${WAZUH_API_URL}
-      - WAZUH_USER=${WAZUH_USER}
-      - WAZUH_PASSWORD=${WAZUH_PASSWORD}
-      - OLLAMA_API_URL=${OLLAMA_API_URL}
-      - INFERENCE_SERVER_URL=${INFERENCE_SERVER_URL}
-      - DB_HOST=db
-      - DB_PORT=5432
-      - DB_NAME=${DB_NAME}
-      - DB_USER=${DB_USER}
-      - DB_PASSWORD=${DB_PASSWORD}
-    entrypoint: ["python", "-m", "agent"]
+      - AGENT_ENV=docker
+      - WAZUH_API_URL=https://wazuh:55000
+      - WAZUH_API_USER=${WAZUH_API_USER}
+      - WAZUH_API_PASSWORD=${WAZUH_API_PASSWORD}
+      - WAZUH_VERIFY_TLS=${WAZUH_VERIFY_TLS:-false}
+      - OLLAMA_HOST=http://ollama:11434
+      - OLLAMA_MODEL=${OLLAMA_MODEL}
+      - POSTGRES_DSN=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - AGENT_HOST=0.0.0.0
+      - AGENT_PORT=${AGENT_PORT:-8765}
+    ports:
+      - "${AGENT_PORT:-8765}:${AGENT_PORT:-8765}"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:${AGENT_PORT:-8765}/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
 
 volumes:
+  wazuh_data:
   postgres_data:

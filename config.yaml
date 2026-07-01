@@ -1,0 +1,10 @@
+# config.yaml
+#
+# Optional, non-secret defaults. Environment variables (including those in
+# .env) always override values here — this file is for convenience/local
+# overrides only, never for credentials.
+
+log_level: INFO
+wazuh_initial_lookback_seconds: 3600
+ollama_model: phi4:14b
+forensic_evidence_dir: ./evidence
