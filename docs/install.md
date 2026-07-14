@@ -1,23 +1,38 @@
 # Installation & Dev Environment Setup
 
 This project targets hardware that may not be able to run Docker reliably
-(e.g. 8GB RAM laptops). The **native Python setup is the required, primary
-path**. Docker Compose exists as an **optional convenience** for
-contributors whose machines can run it — it is never a hard dependency, and
-nothing elsewhere in the codebase assumes it's present.
+(e.g. 8GB RAM laptops). The **native setup is the required, primary path**.
+Docker Compose exists as an **optional convenience** for contributors whose
+machines can run it — it is never a hard dependency, and nothing elsewhere
+in the codebase assumes it's present.
+
+Pick the section that matches your OS:
+
+- **Linux / macOS** → [Section 1](#1-native-setup-linux--macos)
+- **Windows 11** → [Section 1a](#1a-native-setup-windows-11) — Wazuh's
+  manager is Linux-only, so Windows contributors run it in WSL2 while
+  everything else stays native on Windows. Read this section even if
+  you're used to "native setup" meaning no VMs — the split is intentional
+  and explained below.
+- **Anyone, optionally** → [Section 2](#2-docker-compose-optional-path)
 
 ---
 
-## 1. Native setup (required path)
+## 1. Native setup (Linux / macOS)
 
 ### 1.1 Prerequisites
 
-- Ubuntu 22.04 (or similar Linux)
+- Ubuntu 22.04 (or similar Linux) / macOS
 - [pyenv](https://github.com/pyenv/pyenv) for pinning Python 3.11.9
 - `git`
 - `ollama` ([install instructions](https://ollama.com/download)) — either
   locally, or reachable over the network on a teammate's machine
 - `volatility3` (installed below via pip; provides the `vol` binary)
+- Wazuh manager, installed and running — see
+  [Section 1a.2](#1a2-wazuh-manager-in-wsl2) for the install steps; they're
+  the same `apt` commands regardless of whether the manager itself lives
+  in WSL2 or on bare Linux, only the "how do I reach it from Windows"
+  parts in that section are Windows-specific.
 
 ### 1.2 Install the pinned Python version
 
@@ -50,7 +65,12 @@ cp .env.example .env
 Open `.env` and fill in real values. See the comments in `.env.example` for
 what each variable does — at minimum you need:
 
-- `WAZUH_API_URL`, `WAZUH_API_USER`, `WAZUH_API_PASSWORD`
+- `WAZUH_API_URL`, `WAZUH_API_USER`, `WAZUH_API_PASSWORD` — for manager API
+  calls (auth, manager info, agent status). **Not** used for alerts — see
+  the note in [1a.3](#1a3-why-alerts-dont-come-from-the-rest-api) if that's
+  surprising.
+- `WAZUH_ALERTS_JSON_PATH` — path to the manager's `alerts.json`. On
+  same-host Linux this is just `/var/ossec/logs/alerts/alerts.json`.
 - `OLLAMA_HOST`, `OLLAMA_MODEL`
 - `POSTGRES_DSN` (or the individual `POSTGRES_*` fields)
 
@@ -86,6 +106,264 @@ should bring up the agent:
 
 ```bash
 source venv/bin/activate && python -m agent
+```
+
+---
+
+## 1a. Native setup (Windows 11)
+
+Wazuh's manager, indexer, and dashboard only ship for Linux — there's no
+native Windows build. Rather than running the whole stack in Docker (which
+this project avoids on RAM-constrained hardware) or skipping Wazuh
+entirely, the setup splits across two environments on the same machine:
+
+| Service             | Where it runs  | Why                                                                            |
+| ------------------- | -------------- | ------------------------------------------------------------------------------ |
+| Wazuh manager       | WSL2 (Ubuntu)  | No native Windows build exists                                                 |
+| PostgreSQL          | Native Windows | Lightweight; no reason to add WSL2 overhead                                    |
+| Ollama              | Native Windows | Direct CUDA access to your GPU; WSL2 GPU passthrough adds unnecessary overhead |
+| Agent / Python code | Native Windows | Runs wherever your GPU and dev tools are                                       |
+
+If your machine has 8GB RAM or less, also read the note on WSL2 memory
+capping in [1a.1](#1a1-wsl2--memory-capping) — this is not optional on
+tight hardware, it's the difference between a working setup and Windows
+freezing under memory pressure.
+
+### 1a.1 WSL2 + memory capping
+
+From an elevated PowerShell:
+
+```powershell
+wsl --install -d Ubuntu-22.04
+```
+
+Reboot if prompted, then finish the Ubuntu first-run setup (username,
+password).
+
+**Cap WSL2's memory.** By default WSL2 can claim up to 50% of your total
+RAM (or 8GB, whichever is smaller) — on an 8GB machine that's up to 4GB
+gone before you've opened anything else. Create
+`%UserProfile%\.wslconfig`:
+
+```ini
+[wsl2]
+memory=4GB
+processors=2
+swap=1GB
+```
+
+(`3GB` is workable but was too tight in practice for the Wazuh manager's
+own initialization — see the troubleshooting note below if you hit API
+timeouts on startup.)
+
+Apply it:
+
+```powershell
+wsl --shutdown
+```
+
+Reopen your Ubuntu terminal for the cap to take effect. Verify with
+`free -h` inside WSL — total should match your configured cap.
+
+> **Don't leave the WSL2 VM running 24/7 in the background** if you're
+> RAM-constrained. `wsl --shutdown` when you're not actively working with
+> Wazuh reclaims that memory for Windows/VS Code/Chrome/Ollama; bring it
+> back with `wsl -d Ubuntu` and `sudo systemctl start wazuh-manager` when
+> you need it again.
+
+### 1a.2 Wazuh manager in WSL2
+
+Install **only** the manager — not the indexer or dashboard. The indexer
+(OpenSearch) alone typically wants a 4GB+ JVM heap, which doesn't leave
+room for anything else on constrained hardware. From inside your WSL2
+Ubuntu shell:
+
+```bash
+sudo apt update && sudo apt install -y curl gnupg apt-transport-https
+
+curl -s https://packages.wazuh.com/key/GPG-KEY-WAZUH | sudo gpg --no-default-keyring \
+  --keyring gnupg-ring:/usr/share/keyrings/wazuh.gpg --import
+sudo chmod 644 /usr/share/keyrings/wazuh.gpg
+echo "deb [signed-by=/usr/share/keyrings/wazuh.gpg] https://packages.wazuh.com/4.x/apt/ stable main" | \
+  sudo tee /etc/apt/sources.list.d/wazuh.list
+
+sudo apt update
+sudo apt install -y wazuh-manager
+
+sudo systemctl enable wazuh-manager
+sudo systemctl start wazuh-manager
+sudo systemctl status wazuh-manager   # should show "active (running)"
+```
+
+The manager API (port 55000) is bundled with `wazuh-manager` — no separate
+install needed. WSL2 auto-forwards `localhost` ports to Windows, so
+`https://localhost:55000` is reachable from Windows-side Python without
+extra networking config.
+
+**Disable modules that require the indexer.** Current Wazuh versions
+(4.8+) have `vulnerability-detection` and the `indexer` connector enabled
+by default, and both retry against an indexer endlessly if none exists —
+this was observed to stall the API enough to cause request timeouts. Edit
+`/var/ossec/etc/ossec.conf`:
+
+```xml
+<vulnerability-detection>
+  <enabled>no</enabled>
+  ...
+</vulnerability-detection>
+
+<indexer>
+  <enabled>no</enabled>
+</indexer>
+```
+
+Restart after editing:
+
+```bash
+sudo systemctl restart wazuh-manager
+```
+
+**Rotate the default API credentials** before scripting against this —
+`wazuh-wui:wazuh-wui` is a public default:
+
+```bash
+TOKEN=$(curl -k -u wazuh-wui:wazuh-wui -X GET "https://localhost:55000/security/user/authenticate?raw=true")
+curl -k -X PUT "https://localhost:55000/security/users/2" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"password":"<your new strong password>"}'
+```
+
+### 1a.3 Why alerts don't come from the REST API
+
+The Wazuh 4.x manager API (port 55000) only covers agent/rule/cluster
+management — it does **not** expose alert data. Alerts are queryable via
+the Wazuh **indexer's** OpenSearch API, which this project doesn't run.
+Instead, the manager writes every alert to
+`/var/ossec/logs/alerts/alerts.json` (newline-delimited JSON) regardless
+of whether an indexer is attached, and `AlertFileReader`
+(`src/wazuh/client.py`) reads that file directly. `WazuhClient` remains
+for manager API calls that do work this way (auth, manager info, agent
+status) — it does not fetch alerts.
+
+**Reaching the file from Windows.** WSL2 exposes its filesystem at
+`\\wsl.localhost\<DistroName>\...`. Confirm your distro's exact registered
+name:
+
+```powershell
+wsl -l -v
+```
+
+Set the path in `.env`:
+
+```
+WAZUH_ALERTS_JSON_PATH=\\wsl.localhost\Ubuntu\var\ossec\logs\alerts\alerts.json
+```
+
+**Permissions.** `alerts.json` and its parent directories are locked down
+to the `wazuh` user by default, which blocks the cross-boundary read from
+Windows. Loosen traversal/read access on the path (dev-only — don't do
+this on a production deployment):
+
+```bash
+sudo chmod o+rx /var/ossec
+sudo chmod o+rx /var/ossec/logs
+sudo chmod o+rx /var/ossec/logs/alerts
+sudo chmod o+r /var/ossec/logs/alerts/alerts.json
+```
+
+This doesn't survive Wazuh's periodic log rotation (the new file after
+rotation won't inherit it), so re-run it periodically, or use
+`scripts/fix_wazuh_alert_perms.ps1`, which wraps these four commands as a
+one-line fix-up from PowerShell:
+
+```powershell
+.\scripts\fix_wazuh_alert_perms.ps1
+```
+
+### 1a.4 PostgreSQL (native Windows)
+
+1. Download the installer from [postgresql.org](https://www.postgresql.org/download/windows/)
+2. Run it, note the port (default 5432) and the `postgres` superuser password
+3. Create the app's database, role, and grants:
+
+```sql
+CREATE DATABASE soc_agent;
+CREATE USER soc_agent WITH PASSWORD '<your password>';
+```
+
+Connect to the **`soc_agent` database specifically** (not `postgres`) for
+the next part — schema grants are per-database, and the app connects to
+`soc_agent`:
+
+```powershell
+psql -U postgres -h localhost -d soc_agent
+```
+
+```sql
+GRANT ALL ON SCHEMA public TO soc_agent;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO soc_agent;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO soc_agent;
+```
+
+(Postgres 15+ revokes `CREATE` on `public` from non-owner roles by
+default — without the first grant, `AlertStore`'s automatic table creation
+fails with `permission denied for schema public`.)
+
+### 1a.5 Ollama (native Windows, GPU-accelerated)
+
+1. Download and run the Windows installer from [ollama.com](https://ollama.com)
+2. It auto-detects your GPU and uses CUDA — no manual driver config needed
+   if your Nvidia drivers are current
+3. Pull a model sized for your VRAM/RAM (see `.env.example` comments for
+   guidance; `phi4-mini` is a good default for 4GB-VRAM / 8GB-RAM
+   machines):
+
+```powershell
+ollama pull phi4-mini
+```
+
+If you're offloading inference to a teammate's machine instead, skip the
+local pull and point `OLLAMA_HOST` at their LAN IP in `.env`.
+
+### 1a.6 Configure `.env` and validate
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Fill in, at minimum:
+
+```
+WAZUH_API_URL=https://localhost:55000
+WAZUH_API_USER=wazuh-wui
+WAZUH_API_PASSWORD=<the password you rotated to>
+WAZUH_VERIFY_TLS=false
+WAZUH_ALERTS_JSON_PATH=\\wsl.localhost\Ubuntu\var\ossec\logs\alerts\alerts.json
+
+OLLAMA_HOST=http://localhost:11434
+OLLAMA_MODEL=phi4-mini
+
+POSTGRES_DSN=postgresql+psycopg://soc_agent:<password>@localhost:5432/soc_agent
+```
+
+Then:
+
+```powershell
+python scripts/check_env.py
+```
+
+### 1a.7 Start services
+
+```powershell
+.\scripts\fix_wazuh_alert_perms.ps1   # refresh cross-boundary read perms
+.\scripts\start_services.sh            # or the Windows equivalent of your ingestion entrypoint
+```
+
+If Wazuh's WSL2 instance isn't already running:
+
+```bash
+wsl -d Ubuntu
+sudo systemctl start wazuh-manager
 ```
 
 ---
