@@ -70,6 +70,7 @@ class Settings(BaseSettings):
     wazuh_api_password: str = Field(..., alias="WAZUH_API_PASSWORD")
     wazuh_verify_tls: bool = Field(default=False, alias="WAZUH_VERIFY_TLS")
     wazuh_initial_lookback_seconds: int = Field(default=3600, alias="WAZUH_INITIAL_LOOKBACK_SECONDS")
+    wazuh_alerts_json_path: str = Field(default="", alias="WAZUH_ALERTS_JSON_PATH")
 
     ollama_host: str = Field(default="http://localhost:11434", alias="OLLAMA_HOST")
     ollama_model: str = Field(default="phi4:14b", alias="OLLAMA_MODEL")
