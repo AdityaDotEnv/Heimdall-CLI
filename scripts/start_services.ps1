@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
     Starts all Heimdall-CLI services on Windows: Wazuh manager (WSL2),
-    PostgreSQL, Ollama, and the terminal agent — in that order.
+    PostgreSQL, Ollama, and the terminal agent, in that order.
 
 .DESCRIPTION
     Mirrors what scripts/start_services.sh does on native Linux, adapted
@@ -38,13 +38,26 @@ $ErrorActionPreference = "Stop"
 $RootDir = Split-Path -Parent $PSScriptRoot
 Set-Location $RootDir
 
-function Write-Step($msg) { Write-Host "`n==> $msg" -ForegroundColor Cyan }
-function Write-Ok($msg)   { Write-Host "    [OK]   $msg" -ForegroundColor Green }
-function Write-Warn($msg) { Write-Host "    [WARN] $msg" -ForegroundColor Yellow }
-function Write-Fail($msg) { Write-Host "    [FAIL] $msg" -ForegroundColor Red }
+function Write-Step {
+    param([string]$Message)
+    Write-Host ""
+    Write-Host ("==> " + $Message) -ForegroundColor Cyan
+}
+function Write-Ok {
+    param([string]$Message)
+    Write-Host ("    [OK]   " + $Message) -ForegroundColor Green
+}
+function Write-Warn {
+    param([string]$Message)
+    Write-Host ("    [WARN] " + $Message) -ForegroundColor Yellow
+}
+function Write-Fail {
+    param([string]$Message)
+    Write-Host ("    [FAIL] " + $Message) -ForegroundColor Red
+}
 
 # ------------------------------------------------------------------
-# 0. Load .env into this process's environment
+# 0. Load .env into this process environment
 # ------------------------------------------------------------------
 $EnvFile = Join-Path $RootDir ".env"
 if (-not (Test-Path $EnvFile)) {
@@ -54,37 +67,63 @@ if (-not (Test-Path $EnvFile)) {
 
 Write-Step "Loading .env"
 Get-Content $EnvFile | ForEach-Object {
-    if ($_ -match '^\s*#' -or $_ -match '^\s*$') { return }
-    $parts = $_ -split '=', 2
+    $line = $_
+    if ($line -match "^\s*#" -or $line -match "^\s*$") { return }
+    $parts = $line -split "=", 2
     if ($parts.Length -eq 2) {
         $key = $parts[0].Trim()
-        $val = $parts[1].Trim().Trim('"').Trim("'")
+        $val = $parts[1].Trim().Trim("`"").Trim("'")
         [System.Environment]::SetEnvironmentVariable($key, $val, "Process")
     }
 }
 Write-Ok ".env loaded"
 
-$WslDistro  = if ($env:WSL_DISTRO_NAME) { $env:WSL_DISTRO_NAME } else { "Ubuntu" }
-$OllamaHost = if ($env:OLLAMA_HOST)     { $env:OLLAMA_HOST }     else { "http://localhost:11434" }
+$WslDistro  = $env:WSL_DISTRO_NAME
+if ([string]::IsNullOrEmpty($WslDistro)) { $WslDistro = "Ubuntu" }
+
+$OllamaHost = $env:OLLAMA_HOST
+if ([string]::IsNullOrEmpty($OllamaHost)) { $OllamaHost = "http://localhost:11434" }
 
 # ------------------------------------------------------------------
 # 1. Wazuh manager (WSL2)
 # ------------------------------------------------------------------
 if (-not $SkipWazuh) {
-    Write-Step "Starting Wazuh manager in WSL2 ($WslDistro)"
+    Write-Step ("Starting Wazuh manager in WSL2 (" + $WslDistro + ")")
 
     $status = (wsl -d $WslDistro -- bash -c "systemctl is-active wazuh-manager 2>/dev/null").Trim()
+
     if ($status -eq "active") {
         Write-Ok "wazuh-manager already running"
     } else {
         Write-Host "    starting wazuh-manager (you may be prompted for your WSL sudo password)..."
         wsl -d $WslDistro -- sudo systemctl start wazuh-manager
-        Start-Sleep -Seconds 5
-        $status = (wsl -d $WslDistro -- bash -c "systemctl is-active wazuh-manager 2>/dev/null").Trim()
-        if ($status -eq "active") {
-            Write-Ok "wazuh-manager started"
+
+        # Poll rather than a fixed sleep -- on HDD-backed hardware, a cold
+        # start of wazuh-manager can take well over a minute.
+        $maxWaitSeconds = 120
+        $waited = 0
+        $pollInterval = 5
+        $started = $false
+
+        while ($waited -lt $maxWaitSeconds) {
+            Start-Sleep -Seconds $pollInterval
+            $waited += $pollInterval
+            $status = (wsl -d $WslDistro -- bash -c "systemctl is-active wazuh-manager 2>/dev/null").Trim()
+            if ($status -eq "active") {
+                $started = $true
+                break
+            }
+            Write-Host ("    still waiting... (" + $waited + "s / " + $maxWaitSeconds + "s)")
+        }
+
+        if ($started) {
+            Write-Ok ("wazuh-manager started after " + $waited + "s")
         } else {
-            Write-Fail "wazuh-manager did not start — check: wsl -d $WslDistro -- sudo journalctl -u wazuh-manager -xe"
+            Write-Fail "wazuh-manager did not reach 'active' state in time."
+            Write-Fail "Check: wsl -d $WslDistro -- sudo journalctl -xeu wazuh-manager.service --no-pager"
+            Write-Fail "If this is consistently slow on your hardware, consider raising TimeoutStartSec:"
+            Write-Fail "  wsl -d $WslDistro -- sudo systemctl edit wazuh-manager"
+            Write-Fail "  (add [Service] / TimeoutStartSec=300, then daemon-reload)"
         }
     }
 
@@ -105,45 +144,51 @@ Write-Step "Checking PostgreSQL"
 $pgService = Get-Service -Name "postgresql*" -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($pgService) {
     if ($pgService.Status -ne "Running") {
-        Write-Host "    starting $($pgService.Name)..."
+        Write-Host ("    starting " + $pgService.Name + "...")
         Start-Service $pgService.Name
         Start-Sleep -Seconds 3
         $pgService.Refresh()
     }
     if ($pgService.Status -eq "Running") {
-        Write-Ok "$($pgService.Name) is running"
+        Write-Ok ($pgService.Name + " is running")
     } else {
-        Write-Fail "$($pgService.Name) did not start — check Windows Services (services.msc)"
+        Write-Fail ($pgService.Name + " did not start. Check Windows Services (services.msc)")
     }
 } else {
-    Write-Warn "No PostgreSQL Windows service found (name starting 'postgresql*') — confirm it's installed as a service"
+    Write-Warn "No PostgreSQL Windows service found (name starting 'postgresql*'). Confirm it is installed as a service."
 }
 
 # ------------------------------------------------------------------
 # 3. Ollama (native Windows)
 # ------------------------------------------------------------------
 if (-not $SkipOllama) {
-    Write-Step "Checking Ollama at $OllamaHost"
+    Write-Step ("Checking Ollama at " + $OllamaHost)
     $ollamaUp = $false
     try {
-        $resp = Invoke-WebRequest -Uri "$OllamaHost/api/tags" -UseBasicParsing -TimeoutSec 3
+        $resp = Invoke-WebRequest -Uri ($OllamaHost + "/api/tags") -UseBasicParsing -TimeoutSec 3
         if ($resp.StatusCode -eq 200) { $ollamaUp = $true }
-    } catch { $ollamaUp = $false }
+    } catch {
+        $ollamaUp = $false
+    }
 
     if ($ollamaUp) {
-        Write-Ok "Ollama already responding at $OllamaHost"
+        Write-Ok ("Ollama already responding at " + $OllamaHost)
     } elseif ($OllamaHost -match "localhost|127\.0\.0\.1") {
         Write-Host "    starting local Ollama..."
         Start-Process "ollama" -ArgumentList "serve" -WindowStyle Hidden
         Start-Sleep -Seconds 3
         try {
-            $resp = Invoke-WebRequest -Uri "$OllamaHost/api/tags" -UseBasicParsing -TimeoutSec 5
-            if ($resp.StatusCode -eq 200) { Write-Ok "Ollama started" } else { Write-Fail "Ollama did not respond after starting" }
+            $resp = Invoke-WebRequest -Uri ($OllamaHost + "/api/tags") -UseBasicParsing -TimeoutSec 5
+            if ($resp.StatusCode -eq 200) {
+                Write-Ok "Ollama started"
+            } else {
+                Write-Fail "Ollama did not respond after starting"
+            }
         } catch {
-            Write-Fail "Could not reach Ollama after starting — is it installed? https://ollama.com"
+            Write-Fail "Could not reach Ollama after starting. Is it installed? https://ollama.com"
         }
     } else {
-        Write-Fail "Ollama not reachable at $OllamaHost (remote host) — confirm it's running there, e.g. on your teammate's machine"
+        Write-Fail ("Ollama not reachable at " + $OllamaHost + " (remote host). Confirm it is running there.")
     }
 } else {
     Write-Warn "Skipping Ollama startup (-SkipOllama)"
@@ -155,7 +200,7 @@ if (-not $SkipOllama) {
 Write-Step "Validating environment"
 python scripts\check_env.py
 if ($LASTEXITCODE -ne 0) {
-    Write-Warn "check_env.py reported failures — review above before continuing"
+    Write-Warn "check_env.py reported failures. Review the output above before continuing."
 }
 
 # ------------------------------------------------------------------
@@ -173,8 +218,8 @@ if (-not $SkipAgent) {
     Write-Step "Launching Heimdall-CLI agent"
     python -m agent
     if ($LASTEXITCODE -ne 0) {
-        Write-Warn "'python -m agent' exited non-zero or the module isn't implemented yet."
-        Write-Warn "All supporting services are up — run your current entrypoint manually if needed."
+        Write-Warn "'python -m agent' exited non-zero, or the module is not implemented yet."
+        Write-Warn "All supporting services are up. Run your current entrypoint manually if needed."
     }
 } else {
     Write-Ok "All supporting services are up (-SkipAgent set, not launching the agent)"
