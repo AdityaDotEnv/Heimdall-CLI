@@ -4,9 +4,14 @@
     PostgreSQL, Ollama, and the terminal agent, in that order.
 
 .DESCRIPTION
-    Mirrors what scripts/start_services.sh does on native Linux, adapted
-    for the Windows split documented in docs/install.md Section 1a:
-    Wazuh's manager runs in WSL2 (no native Windows build exists),
+    One-shot bootstrap script that starts all Heimdall-CLI services in the
+    correct order.
+
+    This script is not a supervisor. It starts the required services,
+    validates the environment, optionally ingests pending alerts,
+    then launches the interactive agent.
+
+    Wazuh runs in WSL2 via systemd.
     PostgreSQL and Ollama run natively on Windows.
 
 .PARAMETER SkipOllama
@@ -56,6 +61,19 @@ function Write-Fail {
     Write-Host ("    [FAIL] " + $Message) -ForegroundColor Red
 }
 
+
+function Invoke-Wsl {
+    param([string]$Command)
+
+    $output = & wsl -d $WslDistro -- bash -c $Command
+
+    if ($LASTEXITCODE -ne 0) {
+        throw ("WSL command failed: $Command")
+    }
+
+    return (($output | Out-String).Trim())
+}
+
 # ------------------------------------------------------------------
 # 0. Load .env into this process environment
 # ------------------------------------------------------------------
@@ -90,7 +108,12 @@ if ([string]::IsNullOrEmpty($OllamaHost)) { $OllamaHost = "http://localhost:1143
 if (-not $SkipWazuh) {
     Write-Step ("Starting Wazuh manager in WSL2 (" + $WslDistro + ")")
 
-    $status = (wsl -d $WslDistro -- bash -c "systemctl is-active wazuh-manager 2>/dev/null").Trim()
+    try {
+        $status = Invoke-Wsl "systemctl show wazuh-manager --property=ActiveState --value"
+    } catch {
+        Write-Fail $_.Exception.Message
+        exit 1
+    }
 
     if ($status -eq "active") {
         Write-Ok "wazuh-manager already running"
@@ -98,41 +121,97 @@ if (-not $SkipWazuh) {
         Write-Host "    starting wazuh-manager (you may be prompted for your WSL sudo password)..."
         wsl -d $WslDistro -- sudo systemctl start wazuh-manager
 
-        # Poll rather than a fixed sleep -- on HDD-backed hardware, a cold
-        # start of wazuh-manager can take well over a minute.
         $maxWaitSeconds = 120
-        $waited = 0
         $pollInterval = 5
+        $waited = 0
         $started = $false
 
         while ($waited -lt $maxWaitSeconds) {
+
             Start-Sleep -Seconds $pollInterval
             $waited += $pollInterval
-            $status = (wsl -d $WslDistro -- bash -c "systemctl is-active wazuh-manager 2>/dev/null").Trim()
-            if ($status -eq "active") {
-                $started = $true
-                break
+
+            try {
+                $status = Invoke-Wsl "systemctl show wazuh-manager --property=ActiveState --value"
             }
-            Write-Host ("    still waiting... (" + $waited + "s / " + $maxWaitSeconds + "s)")
+            catch {
+                Write-Warn "Unable to query Wazuh status yet..."
+                continue
+            }
+
+            switch ($status) {
+
+                "active" {
+                    $started = $true
+                    break
+                }
+
+                "activating" {
+                    Write-Host ("    still starting... (" + $waited + "s / " + $maxWaitSeconds + "s)")
+                }
+
+                "failed" {
+                    Write-Fail "wazuh-manager failed to start."
+                    Write-Fail "Check:"
+                    Write-Fail "  wsl -d $WslDistro -- sudo journalctl -xeu wazuh-manager.service --no-pager"
+                    exit 1
+                }
+
+                default {
+                    Write-Host ("    current state: " + $status + " (" + $waited + "s / " + $maxWaitSeconds + "s)")
+                }
+            }
         }
 
-        if ($started) {
-            Write-Ok ("wazuh-manager started after " + $waited + "s")
-        } else {
-            Write-Fail "wazuh-manager did not reach 'active' state in time."
-            Write-Fail "Check: wsl -d $WslDistro -- sudo journalctl -xeu wazuh-manager.service --no-pager"
-            Write-Fail "If this is consistently slow on your hardware, consider raising TimeoutStartSec:"
-            Write-Fail "  wsl -d $WslDistro -- sudo systemctl edit wazuh-manager"
-            Write-Fail "  (add [Service] / TimeoutStartSec=300, then daemon-reload)"
+        if (-not $started) {
+            Write-Fail "Timed out waiting for wazuh-manager."
+            exit 1
+        }
+
+        Write-Ok ("wazuh-manager reached ActiveState=active after " + $waited + "s")
+    }
+
+    # --------------------------------------------------------------
+    # Wait until the Wazuh API is actually accepting connections.
+    # Type=forking means ActiveState=active can happen before
+    # wazuh-apid has bound port 55000.
+    # --------------------------------------------------------------
+
+    Write-Host "    waiting for Wazuh API..."
+
+    $apiReady = $false
+    $apiWaited = 0
+
+    while ($apiWaited -lt 60) {
+
+        Start-Sleep -Seconds 3
+        $apiWaited += 3
+
+        $result = wsl -d $WslDistro -- bash -c "curl -sk -o /dev/null -w '%{http_code}' https://localhost:55000 2>/dev/null"
+
+        if (($result | Out-String).Trim() -match "^\d{3}$") {
+            $apiReady = $true
+            break
         }
     }
 
+    if ($apiReady) {
+        Write-Ok ("Wazuh API responding after +" + $apiWaited + "s")
+    }
+    else {
+        Write-Warn "Wazuh API is still not responding."
+        Write-Warn "check_env.py may temporarily report Wazuh as unreachable."
+    }
+
     Write-Step "Refreshing alert file read permissions (does not survive log rotation)"
+
     wsl -d $WslDistro -- sudo chmod o+rx /var/ossec
     wsl -d $WslDistro -- sudo chmod o+rx /var/ossec/logs
     wsl -d $WslDistro -- sudo chmod o+rx /var/ossec/logs/alerts
     wsl -d $WslDistro -- sudo chmod o+r /var/ossec/logs/alerts/alerts.json
+
     Write-Ok "permissions refreshed"
+
 } else {
     Write-Warn "Skipping Wazuh startup (-SkipWazuh)"
 }
@@ -146,8 +225,13 @@ if ($pgService) {
     if ($pgService.Status -ne "Running") {
         Write-Host ("    starting " + $pgService.Name + "...")
         Start-Service $pgService.Name
-        Start-Sleep -Seconds 3
-        $pgService.Refresh()
+
+        $timeout = 30
+        while ($timeout -gt 0 -and $pgService.Status -ne "Running") {
+            Start-Sleep -Seconds 1
+            $timeout--
+            $pgService.Refresh()
+        }
     }
     if ($pgService.Status -eq "Running") {
         Write-Ok ($pgService.Name + " is running")
@@ -176,16 +260,26 @@ if (-not $SkipOllama) {
     } elseif ($OllamaHost -match "localhost|127\.0\.0\.1") {
         Write-Host "    starting local Ollama..."
         Start-Process "ollama" -ArgumentList "serve" -WindowStyle Hidden
-        Start-Sleep -Seconds 3
-        try {
-            $resp = Invoke-WebRequest -Uri ($OllamaHost + "/api/tags") -UseBasicParsing -TimeoutSec 5
-            if ($resp.StatusCode -eq 200) {
-                Write-Ok "Ollama started"
-            } else {
-                Write-Fail "Ollama did not respond after starting"
-            }
-        } catch {
-            Write-Fail "Could not reach Ollama after starting. Is it installed? https://ollama.com"
+
+        $timeout = 30
+        $started = $false
+
+        while ($timeout -gt 0) {
+            try {
+                $resp = Invoke-WebRequest -Uri ($OllamaHost + "/api/tags") -UseBasicParsing -TimeoutSec 2
+                if ($resp.StatusCode -eq 200) {
+                    Write-Ok "Ollama started"
+                    $started = $true
+                    break
+                }
+            } catch {}
+
+            Start-Sleep -Seconds 1
+            $timeout--
+        }
+
+        if (-not $started) {
+            Write-Fail "Could not reach Ollama after starting. Is it installed?"
         }
     } else {
         Write-Fail ("Ollama not reachable at " + $OllamaHost + " (remote host). Confirm it is running there.")
@@ -216,6 +310,15 @@ if (Test-Path "ingest_alerts.py") {
 # ------------------------------------------------------------------
 if (-not $SkipAgent) {
     Write-Step "Launching Heimdall-CLI agent"
+
+    Write-Host ""
+    Write-Host "==============================================="
+    Write-Host "Supporting services are ready."
+    Write-Host "Launching Heimdall-CLI..."
+    Write-Host "Press Ctrl+C to exit the agent."
+    Write-Host "==============================================="
+    Write-Host ""
+
     python -m agent
     if ($LASTEXITCODE -ne 0) {
         Write-Warn "'python -m agent' exited non-zero, or the module is not implemented yet."
