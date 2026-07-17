@@ -1,0 +1,104 @@
+# ==============================================================================
+# docker-compose.yml
+#
+# OPTIONAL INFRASTRUCTURE ONLY.
+#
+# This project's required development path is native Python (see
+# docs/install.md and scripts/start_services.sh). Docker Compose is provided
+# purely as a convenience for contributors whose machines can run it —
+# nothing in the agent depends on Docker being present, and the codebase
+# detects its environment from AGENT_ENV / env vars, never from whether
+# Docker is running.
+#
+# All configuration is read from .env (copy .env.example -> .env first).
+# No values are hardcoded below.
+# ==============================================================================
+
+services:
+  wazuh:
+    image: wazuh/wazuh-manager:4.9.0
+    container_name: soc-agent-wazuh
+    restart: unless-stopped
+    ports:
+      - "55000:55000"
+    environment:
+      - WAZUH_API_USER=${WAZUH_API_USER}
+      - WAZUH_API_PASSWORD=${WAZUH_API_PASSWORD}
+    volumes:
+      - wazuh_data:/var/ossec/data
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "-k", "https://localhost:55000"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: soc-agent-ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      # Bind-mount host model weights so Ollama serves local models without
+      # re-downloading them inside the container.
+      - ${MODELS_DIR:-./models}:/root/.ollama/models
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:11434/api/tags"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: soc-agent-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: soc-agent
+    restart: unless-stopped
+    depends_on:
+      wazuh:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    environment:
+      - AGENT_ENV=docker
+      - WAZUH_API_URL=https://wazuh:55000
+      - WAZUH_API_USER=${WAZUH_API_USER}
+      - WAZUH_API_PASSWORD=${WAZUH_API_PASSWORD}
+      - WAZUH_VERIFY_TLS=${WAZUH_VERIFY_TLS:-false}
+      - OLLAMA_HOST=http://ollama:11434
+      - OLLAMA_MODEL=${OLLAMA_MODEL}
+      - POSTGRES_DSN=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - AGENT_HOST=0.0.0.0
+      - AGENT_PORT=${AGENT_PORT:-8765}
+    ports:
+      - "${AGENT_PORT:-8765}:${AGENT_PORT:-8765}"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:${AGENT_PORT:-8765}/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  wazuh_data:
+  postgres_data:

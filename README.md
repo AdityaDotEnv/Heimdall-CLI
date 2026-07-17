@@ -49,3 +49,56 @@ Sending raw security alerts and internal log data to a third-party API is a sign
 The immediate user is a Tier 1 SOC analyst who spends most of their shift doing repetitive triage on alerts that turn out to be nothing. The agent is designed to handle that 70–80% so the analyst can focus on the investigations that actually matter.
 
 It is also designed as a learning tool — the explanations and reasoning traces help junior analysts understand why something was flagged, building their intuition over time rather than replacing it.
+
+---
+
+## A note on the Wazuh integration
+
+Heimdall-CLI deliberately runs Wazuh's manager without its indexer/dashboard stack, since the indexer alone typically needs more RAM than this project's target hardware has in total. Instead of querying alerts through a REST API, the agent reads Wazuh's `alerts.json` output directly — the manager writes every alert there regardless of whether an indexer is attached. This keeps the footprint small without losing any alert fidelity.
+
+---
+
+## Getting Started
+
+Heimdall-CLI supports two setup strategies. Complete installation steps can be found in [docs/install.md](docs/install.md).
+
+### 1. Native Setup (Primary & Required)
+
+Wazuh's manager is Linux-only. On Linux/macOS everything below runs directly on your host. **On Windows, the Wazuh manager runs inside WSL2** while Ollama and PostgreSQL run natively on Windows — see [docs/install.md](docs/install.md) for the full per-service breakdown and why it's split this way.
+
+**Linux / macOS:**
+
+```bash
+# Clone the repository
+git clone https://github.com/AdityaDotEnv/Heimdall-CLI.git
+cd Heimdall-CLI
+
+# Create and activate virtual environment
+python3 -m venv .venv
+source .venv/bin/activate
+
+# Setup environment configuration
+cp .env.example .env
+
+# Verify host workspace configuration
+python scripts/check_env.py
+
+# Spin up native services and start the agent
+bash scripts/start_services.sh
+```
+
+**Windows 11:** after completing the one-time setup in [docs/install.md §1a](docs/install.md#1a-native-setup-windows-11) (WSL2 + Wazuh manager, PostgreSQL, Ollama, `.env`), every subsequent session is a single command:
+
+```powershell
+.\scripts\start_services.ps1
+```
+
+This starts the WSL2 Wazuh manager, refreshes the cross-boundary alert-file permissions, starts PostgreSQL and Ollama if needed, validates the environment, ingests any pending alerts, and launches the agent. Run `.\scripts\start_services.ps1 -SkipOllama` if `OLLAMA_HOST` points at a teammate's machine instead of localhost.
+
+### 2. Docker Compose (Optional)
+
+Alternatively, spin up optional supporting container infrastructure:
+
+```bash
+docker compose up -d
+```

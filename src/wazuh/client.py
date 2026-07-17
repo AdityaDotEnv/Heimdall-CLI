@@ -1,0 +1,215 @@
+"""Wazuh alert ingestion.
+
+The Wazuh 4.x manager REST API (port 55000) does NOT expose alert data —
+it only covers agent/rule/cluster management. Alerts are queryable via the
+Wazuh indexer's OpenSearch API (port 9200), which this project doesn't run
+due to hardware constraints (see DESIGN.md).
+
+Instead, `AlertFileReader` reads alerts directly from the manager's
+`alerts.json` file on disk, which is written regardless of whether an
+indexer is attached. `WazuhClient` is retained for authenticated manager
+API calls that DO work this way (agent status, manager info, etc.) — it
+does not fetch alerts.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional
+
+import requests
+
+from src.models import Alert, Severity
+
+# Wazuh numeric rule levels (0-15) mapped into our normalised Severity buckets.
+_LEVEL_TO_SEVERITY = [
+    (12, Severity.CRITICAL),
+    (9, Severity.HIGH),
+    (6, Severity.MEDIUM),
+    (3, Severity.LOW),
+    (0, Severity.INFO),
+]
+
+
+def _severity_from_level(level: Optional[int]) -> Severity:
+    if level is None:
+        return Severity.INFO
+    for threshold, sev in _LEVEL_TO_SEVERITY:
+        if level >= threshold:
+            return sev
+    return Severity.INFO
+
+
+def _parse_wazuh_timestamp(value: str) -> datetime:
+    # Wazuh timestamps are typically ISO 8601, e.g. "2026-06-30T10:15:00.123+0000".
+    normalized = value.replace("Z", "+00:00")
+    try:
+        return datetime.fromisoformat(normalized)
+    except ValueError:
+        # Fallback for the "+0000" (no colon) offset format.
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%S.%f%z")
+
+
+class WazuhAuthError(RuntimeError):
+    """Raised when authentication with the Wazuh API fails."""
+
+
+class WazuhClient:
+    """Thin client around the Wazuh manager REST API.
+
+    Covers authenticated calls the manager API actually supports (agent
+    status, manager info, etc.). Does NOT fetch alerts — see
+    `AlertFileReader` for that.
+    """
+
+    def __init__(
+        self,
+        base_url: str,
+        username: str,
+        password: str,
+        verify_tls: bool = False,
+        timeout: float = 10.0,
+        session: Optional[requests.Session] = None,
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.username = username
+        self.password = password
+        self.verify_tls = verify_tls
+        self.timeout = timeout
+        self.session = session or requests.Session()
+        self._token: Optional[str] = None
+
+    def _authenticate(self) -> str:
+        resp = self.session.post(
+            f"{self.base_url}/security/user/authenticate",
+            auth=(self.username, self.password),
+            verify=self.verify_tls,
+            timeout=self.timeout,
+        )
+        if resp.status_code != 200:
+            raise WazuhAuthError(f"Wazuh authentication failed: {resp.status_code} {resp.text}")
+        token = resp.json().get("data", {}).get("token")
+        if not token:
+            raise WazuhAuthError("Wazuh authentication response did not contain a token")
+        self._token = token
+        return token
+
+    def _auth_headers(self) -> dict[str, str]:
+        if self._token is None:
+            self._authenticate()
+        return {"Authorization": f"Bearer {self._token}"}
+
+    def get_manager_info(self) -> dict[str, Any]:
+        """Example of a real, working manager API call — confirms auth and
+        connectivity without touching alerts."""
+        resp = self.session.get(
+            f"{self.base_url}/",
+            headers=self._auth_headers(),
+            verify=self.verify_tls,
+            timeout=self.timeout,
+        )
+        if resp.status_code == 401:
+            self._authenticate()
+            resp = self.session.get(
+                f"{self.base_url}/",
+                headers=self._auth_headers(),
+                verify=self.verify_tls,
+                timeout=self.timeout,
+            )
+        resp.raise_for_status()
+        return resp.json()
+
+    @staticmethod
+    def _to_alert(raw: dict[str, Any]) -> Alert:
+        """Map a raw Wazuh JSON alert (from alerts.json) into our normalised
+        Alert model. Used by AlertFileReader."""
+        rule = raw.get("rule", {}) or {}
+        agent = raw.get("agent", {}) or {}
+        data = raw.get("data", {}) or {}
+
+        level = rule.get("level")
+        ts_raw = raw.get("timestamp")
+        ts = _parse_wazuh_timestamp(ts_raw) if ts_raw else datetime.now(timezone.utc)
+
+        return Alert(
+            id=str(raw.get("id") or raw.get("_id") or f"{agent.get('id','?')}-{ts.isoformat()}"),
+            ts=ts,
+            severity=_severity_from_level(level),
+            severity_raw=level,
+            rule_id=str(rule.get("id")) if rule.get("id") is not None else None,
+            rule_description=rule.get("description"),
+            agent_id=agent.get("id"),
+            agent_name=agent.get("name"),
+            source_ip=data.get("srcip"),
+            dest_ip=data.get("dstip"),
+            decoder=(raw.get("decoder") or {}).get("name"),
+            location=raw.get("location"),
+            mitre_tactics=(rule.get("mitre") or {}).get("tactic", []) or [],
+            mitre_techniques=(rule.get("mitre") or {}).get("id", []) or [],
+            raw_log=raw.get("full_log"),
+            full_log=raw,
+            source="wazuh",
+        )
+
+
+class AlertFileReader:
+    """Reads alerts directly from the Wazuh manager's alerts.json file.
+
+    Tracks (inode, offset) rather than a raw byte offset so it survives
+    Wazuh's periodic log rotation — if the inode changes or the file is
+    smaller than our last known offset, we treat it as a new file and
+    start from the beginning.
+    """
+
+    def __init__(self, alerts_json_path: str, state_path: str = ".wazuh_alert_offset"):
+        self.alerts_json_path = Path(alerts_json_path)
+        self.state_path = Path(state_path)
+
+    def _load_state(self) -> dict:
+        if self.state_path.exists():
+            try:
+                data = json.loads(self.state_path.read_text())
+            except (json.JSONDecodeError, ValueError):
+                return {}
+            if not isinstance(data, dict):
+                return {}  # old integer-only format from a previous version
+            return data
+        return {}
+
+    def _save_state(self, inode: int, offset: int) -> None:
+        self.state_path.write_text(json.dumps({"inode": inode, "offset": offset}))
+
+    def read_new_alerts(self) -> list[Alert]:
+        if not self.alerts_json_path.exists():
+            return []
+
+        stat = self.alerts_json_path.stat()
+        current_inode = stat.st_ino
+        current_size = stat.st_size
+
+        state = self._load_state()
+        offset = state.get("offset", 0)
+        last_inode = state.get("inode")
+
+        # Rotated (new inode) or truncated/replaced (file shrank) — start over.
+        if last_inode is not None and (current_inode != last_inode or current_size < offset):
+            offset = 0
+
+        alerts: list[Alert] = []
+        with open(self.alerts_json_path, "r", encoding="utf-8") as fh:
+            fh.seek(offset)
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    raw = json.loads(line)
+                except json.JSONDecodeError:
+                    continue  # mid-write line; complete next poll
+                alerts.append(WazuhClient._to_alert(raw))
+            offset = fh.tell()
+
+        self._save_state(current_inode, offset)
+        return alerts
