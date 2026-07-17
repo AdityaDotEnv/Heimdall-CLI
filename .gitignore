@@ -108,4 +108,4 @@ temp/
 *.tmp
 *.bak
 *.orig.wazuh_alert_offset
-.wazuh_alert_offset
+*.wazuh_alert_offset
