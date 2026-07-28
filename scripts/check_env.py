@@ -141,7 +141,7 @@ def check_wazuh_reachable(base_url: str, verify_tls: bool) -> CheckResult:
             ctx.check_hostname = False
             ctx.verify_mode = ssl.CERT_NONE
         req = urllib.request.Request(base_url, method="GET")
-        urllib.request.urlopen(req, timeout=5, context=ctx)
+        urllib.request.urlopen(req, timeout=15, context=ctx)
         return CheckResult("Wazuh API reachable", True, f"responded at {base_url}")
     except urllib.error.HTTPError:
         # Any HTTP response (even 401/403) means the host is reachable.
