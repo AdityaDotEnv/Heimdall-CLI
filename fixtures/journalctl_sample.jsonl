@@ -1,0 +1,3 @@
+{"source": "replay", "host": "test-host", "timestamp": "2026-01-01T00:00:00+00:00", "event_type": "syslog", "message": "sample event 0", "raw": {}}
+{"source": "replay", "host": "test-host", "timestamp": "2026-01-01T00:00:01+00:00", "event_type": "syslog", "message": "sample event 1", "raw": {}}
+{"source": "replay", "host": "test-host", "timestamp": "2026-01-01T00:00:02+00:00", "event_type": "syslog", "message": "sample event 2", "raw": {}}
