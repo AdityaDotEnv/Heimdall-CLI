@@ -178,8 +178,18 @@ class AlertFileReader:
             return data
         return {}
 
-    def _save_state(self, inode: int, offset: int) -> None:
-        self.state_path.write_text(json.dumps({"inode": inode, "offset": offset}))
+    def _save_state(self, inode: int, offset: int, head_sig: str) -> None:
+        self.state_path.write_text(json.dumps({"inode": inode, "offset": offset, "head_sig": head_sig}))
+
+    def _head_signature(self, size: int = 256) -> str:
+        """First up to `size` bytes of the file, as a hex digest. Since we
+        only ever append to alerts.json, this stays stable across polls —
+        if it changes, the file was replaced (rotated), even if the inode
+        number was coincidentally reused (common on tmpfs when a file is
+        removed and recreated at the same path in quick succession)."""
+        import hashlib
+        with open(self.alerts_json_path, "rb") as fh:
+            return hashlib.sha256(fh.read(size)).hexdigest()
 
     def read_new_alerts(self) -> list[Alert]:
         if not self.alerts_json_path.exists():
@@ -188,28 +198,48 @@ class AlertFileReader:
         stat = self.alerts_json_path.stat()
         current_inode = stat.st_ino
         current_size = stat.st_size
+        current_head_sig = self._head_signature()
 
         state = self._load_state()
         offset = state.get("offset", 0)
         last_inode = state.get("inode")
+        last_head_sig = state.get("head_sig")
 
-        # Rotated (new inode) or truncated/replaced (file shrank) — start over.
-        if last_inode is not None and (current_inode != last_inode or current_size < offset):
+        rotated = last_inode is not None and (
+            current_inode != last_inode
+            or current_size < offset
+            or (last_head_sig is not None and current_head_sig != last_head_sig)
+        )
+        if rotated:
             offset = 0
 
         alerts: list[Alert] = []
         with open(self.alerts_json_path, "r", encoding="utf-8") as fh:
             fh.seek(offset)
-            for line in fh:
-                line = line.strip()
+            consumed_offset = offset
+            while True:
+                line_start = fh.tell()
+                raw_line = fh.readline()
+                if not raw_line:
+                    break  # EOF
+                if not raw_line.endswith("\n"):
+                    # Incomplete line — Wazuh is still writing it. Don't
+                    # consume it; retry from line_start on the next poll.
+                    break
+                line = raw_line.strip()
                 if not line:
+                    consumed_offset = fh.tell()
                     continue
                 try:
                     raw = json.loads(line)
                 except json.JSONDecodeError:
-                    continue  # mid-write line; complete next poll
+                    # Fully-terminated but unparseable — a genuinely bad
+                    # line, not a truncated one. Skip permanently.
+                    consumed_offset = fh.tell()
+                    continue
                 alerts.append(WazuhClient._to_alert(raw))
-            offset = fh.tell()
+                consumed_offset = fh.tell()
+            offset = consumed_offset
 
-        self._save_state(current_inode, offset)
+        self._save_state(current_inode, offset, current_head_sig)
         return alerts
