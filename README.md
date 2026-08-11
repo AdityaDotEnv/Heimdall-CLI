@@ -102,3 +102,37 @@ Alternatively, spin up optional supporting container infrastructure:
 ```bash
 docker compose up -d
 ```
+
+---
+
+## Project status
+
+**Milestone 1 — Data Collection Layer: complete.**
+
+| Layer | Module | Status |
+|---|---|---|
+| Wazuh alert ingestion | `src/wazuh` | ✅ |
+| System log collection (journalctl, osquery) | `collectors/` | ✅ |
+| Threat intelligence enrichment (AbuseIPDB, URLScan.io, OTX) | `src/threat_intel` | ✅ |
+| Network traffic capture (tshark → CICIDS2017-shaped flows) | `src/network` | ✅ |
+
+Milestone 2 (CNN/LSTM detection, XAI, LLM reasoning, orchestration, terminal
+NLI) is next.
+
+### Running the collection layer manually
+
+Each collector/enrichment module has a standalone CLI for manual testing,
+independent of the full agent:
+
+```bash
+# Wazuh + system log collectors
+python scripts/run_log_collectors.py
+
+# Threat intel lookup against a single indicator (needs real API keys in .env)
+python scripts/ti_lookup.py --ip 1.1.1.1
+
+# Network capture — live or from a pcap file
+python scripts/run_network_capture.py --interface lo --duration 30
+python scripts/run_network_capture.py --pcap fixtures/sample.pcap
+```
+

@@ -85,6 +85,30 @@ class Settings(BaseSettings):
     agent_host: str = Field(default="127.0.0.1", alias="AGENT_HOST")
     agent_port: int = Field(default=8765, alias="AGENT_PORT")
 
+    # --- Threat intelligence enrichment (issue 6) ---
+    # DESIGN.md: TI enrichment is the only intentional outbound-to-third-party
+    # call the system makes, and it must be possible to disable it entirely.
+    ti_enabled: bool = Field(default=True, alias="TI_ENABLED")
+    abuseipdb_api_key: str = Field(default="", alias="ABUSEIPDB_API_KEY")
+    urlscan_api_key: str = Field(default="", alias="URLSCAN_API_KEY")
+    otx_api_key: str = Field(default="", alias="OTX_API_KEY")
+
+    ti_cache_backend: str = Field(default="sqlite", alias="TI_CACHE_BACKEND")  # "sqlite" | "redis"
+    ti_cache_ttl_seconds: int = Field(default=3600, alias="TI_CACHE_TTL_SECONDS")
+    ti_cache_sqlite_path: str = Field(default="./ti_cache.db", alias="TI_CACHE_SQLITE_PATH")
+    redis_url: str = Field(default="redis://localhost:6379/0", alias="REDIS_URL")
+
+    ti_rate_limit_per_minute: int = Field(default=30, alias="TI_RATE_LIMIT_PER_MINUTE")
+    ti_max_retries: int = Field(default=3, alias="TI_MAX_RETRIES")
+    ti_request_timeout: float = Field(default=10.0, alias="TI_REQUEST_TIMEOUT")
+
+    # --- Network traffic capture (issue 7) ---
+    tshark_bin: str = Field(default="tshark", alias="TSHARK_BIN")
+    network_capture_interface: str = Field(default="lo", alias="NETWORK_CAPTURE_INTERFACE")
+    network_flow_idle_timeout_seconds: float = Field(
+        default=120.0, alias="NETWORK_FLOW_IDLE_TIMEOUT_SECONDS"
+    )
+
     @classmethod
     def settings_customise_sources(
         cls,

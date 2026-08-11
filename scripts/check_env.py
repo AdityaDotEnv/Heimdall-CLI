@@ -50,6 +50,7 @@ REQUIRED_BINARIES = {
 OPTIONAL_BINARIES = {
     "docker": "Optional — only needed if you choose the Docker Compose path",
     "autopsy-cli": "Optional — required only for Autopsy-based forensic workflows",
+    "tshark": "Optional — required only for the network capture layer (src/network). Install with `sudo apt install tshark`",
 }
 
 

@@ -8,7 +8,9 @@ Import everything from here, e.g.:
 from .alert import Alert, Severity
 from .forensic_report import ForensicReport, IOC, InvestigationStatus, TimelineEvent
 from .llm_response import LLMResponse, ReasoningStep, ToolCall
+from .network_flow import NetworkFlow, Protocol
 from .threat_classification import FeatureAttribution, ModelFamily, ThreatClassification
+from .threat_intel import IndicatorType, SourceResult, ThreatIntelResult, Verdict
 
 __all__ = [
     "Alert",
@@ -23,4 +25,10 @@ __all__ = [
     "FeatureAttribution",
     "ModelFamily",
     "ThreatClassification",
+    "NetworkFlow",
+    "Protocol",
+    "IndicatorType",
+    "SourceResult",
+    "ThreatIntelResult",
+    "Verdict",
 ]
