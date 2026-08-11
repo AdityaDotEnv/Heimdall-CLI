@@ -291,6 +291,17 @@ one-line fix-up from PowerShell:
 ```powershell
 .\scripts\fix_wazuh_alert_perms.ps1
 ```
+**Rotation detection across the WSL2 boundary.** Because the permission
+fix-up above doesn't survive rotation, and Wazuh may rotate `alerts.json`
+at any point, `AlertFileReader` needs to reliably tell "this is a rotated
+file" apart from "this is the same file, just grown." It checks both the
+inode number and a hash of the file's first 256 bytes — inode alone isn't
+always enough, since a freed inode can be reused immediately by whatever
+file replaces it (observed on tmpfs; possible in principle across the
+WSL2/Windows filesystem boundary too). If you see alerts silently
+skipped or duplicated right after a rotation, confirm you're running the
+current version of `src/wazuh/client.py` — this was a real bug found and
+fixed during M1 verification.
 
 ### 1a.4 PostgreSQL (native Windows)
 
