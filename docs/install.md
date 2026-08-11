@@ -73,6 +73,18 @@ what each variable does — at minimum you need:
   same-host Linux this is just `/var/ossec/logs/alerts/alerts.json`.
 - `OLLAMA_HOST`, `OLLAMA_MODEL`
 - `POSTGRES_DSN` (or the individual `POSTGRES_*` fields)
+- `ABUSEIPDB_API_KEY`, `URLSCAN_API_KEY`, `OTX_API_KEY` — optional; TI
+  enrichment (`src/threat_intel`) skips any source whose key is missing
+  rather than failing. Set `TI_ENABLED=false` to disable outbound TI
+  calls entirely. Free-tier keys: [AbuseIPDB](https://www.abuseipdb.com/account/api),
+  [URLScan.io](https://urlscan.io/user/profile/), [OTX](https://otx.alienvault.com/api).
+- `TI_CACHE_BACKEND` — `sqlite` (default, zero-config) or `redis` (needs
+  `REDIS_URL` and a running Redis instance — install with
+  `sudo apt install redis-server` if you want it).
+- `TSHARK_BIN`, `NETWORK_CAPTURE_INTERFACE` — for the network capture layer
+  (`src/network`). Requires `tshark` (`sudo apt install tshark`); live
+  capture as a non-root user additionally needs
+  `sudo setcap cap_net_raw,cap_net_admin+eip $(readlink -f $(which dumpcap))`.
 
 ### 1.6 Validate the environment
 
@@ -279,6 +291,17 @@ one-line fix-up from PowerShell:
 ```powershell
 .\scripts\fix_wazuh_alert_perms.ps1
 ```
+**Rotation detection across the WSL2 boundary.** Because the permission
+fix-up above doesn't survive rotation, and Wazuh may rotate `alerts.json`
+at any point, `AlertFileReader` needs to reliably tell "this is a rotated
+file" apart from "this is the same file, just grown." It checks both the
+inode number and a hash of the file's first 256 bytes — inode alone isn't
+always enough, since a freed inode can be reused immediately by whatever
+file replaces it (observed on tmpfs; possible in principle across the
+WSL2/Windows filesystem boundary too). If you see alerts silently
+skipped or duplicated right after a rotation, confirm you're running the
+current version of `src/wazuh/client.py` — this was a real bug found and
+fixed during M1 verification.
 
 ### 1a.4 PostgreSQL (native Windows)
 

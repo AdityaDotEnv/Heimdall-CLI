@@ -56,6 +56,8 @@ It is also designed as a learning tool — the explanations and reasoning traces
 
 Heimdall-CLI deliberately runs Wazuh's manager without its indexer/dashboard stack, since the indexer alone typically needs more RAM than this project's target hardware has in total. Instead of querying alerts through a REST API, the agent reads Wazuh's `alerts.json` output directly — the manager writes every alert there regardless of whether an indexer is attached. This keeps the footprint small without losing any alert fidelity.
 
+`AlertFileReader` tracks file rotation by inode **and** a hash of the file's leading bytes, not inode alone — on some filesystems (tmpfs in particular) a deleted file's inode number can be reused immediately by its replacement, which a naive inode-only check would miss. It also only advances its read offset past complete, newline-terminated lines, so a log line caught mid-write is safely re-read on the next poll instead of being silently skipped.
+
 ---
 
 ## Getting Started
@@ -101,4 +103,42 @@ Alternatively, spin up optional supporting container infrastructure:
 
 ```bash
 docker compose up -d
+```
+
+---
+
+## Project status
+
+**Milestone 1 — Data Collection Layer: complete.**
+
+| Layer | Module | Status |
+|---|---|---|
+| Wazuh alert ingestion | `src/wazuh` | ✅ |
+| System log collection (journalctl, osquery) | `collectors/` | ✅ |
+| Threat intelligence enrichment (AbuseIPDB, URLScan.io, OTX) | `src/threat_intel` | ✅ |
+| Network traffic capture (tshark → CICIDS2017-shaped flows) | `src/network` | ✅ |
+
+Full test suite is clean: `pytest -q` → all green, no known failures.
+(`tests/test_wazuh_client.py` tested a REST-based `get_alerts()` method
+from before the project switched to file-based alert ingestion — see the
+note above — and was removed rather than resurrecting that approach.)
+
+Milestone 2 (CNN/LSTM detection, XAI, LLM reasoning, orchestration, terminal
+NLI) is next.
+
+### Running the collection layer manually
+
+Each collector/enrichment module has a standalone CLI for manual testing,
+independent of the full agent:
+
+```bash
+# Wazuh + system log collectors
+python scripts/run_log_collectors.py
+
+# Threat intel lookup against a single indicator (needs real API keys in .env)
+python scripts/ti_lookup.py --ip 1.1.1.1
+
+# Network capture — live or from a pcap file
+python scripts/run_network_capture.py --interface lo --duration 30
+python scripts/run_network_capture.py --pcap fixtures/sample.pcap
 ```

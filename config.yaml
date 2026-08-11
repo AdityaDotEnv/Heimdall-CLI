@@ -8,3 +8,16 @@ log_level: INFO
 wazuh_initial_lookback_seconds: 3600
 ollama_model: phi4:14b
 forensic_evidence_dir: ./evidence
+
+# Threat intelligence enrichment (issue 6). API keys are secrets and belong
+# in .env, never here — see .env.example. Set ti_enabled: false to disable
+# TI enrichment entirely (DESIGN.md: the only intentional outbound-to-
+# third-party call the system makes).
+ti_enabled: true
+ti_cache_backend: sqlite
+ti_cache_ttl_seconds: 3600
+ti_rate_limit_per_minute: 30
+
+# Network traffic capture (issue 7)
+network_capture_interface: lo
+network_flow_idle_timeout_seconds: 120
