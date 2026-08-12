@@ -1,0 +1,266 @@
+"""LSTM threat detector — model construction and inference.
+
+``build_lstm_model``
+    Constructs the Keras model with the architecture specified in the
+    issue: LSTM(64) → Dropout(0.2) → LSTM(32) → Dense(16) → Sigmoid.
+
+``LSTMDetector``
+    Loads a trained model + preprocessing artifacts and exposes:
+    - ``predict_sequence(window)``    — low-level, numpy input
+    - ``predict_from_alerts(alerts)`` — high-level, Heimdall Alert input
+
+tensorflow is imported lazily so that importing ``src.detection`` does
+not require it.
+"""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from .feature_extraction import (
+    N_FEATURES,
+    NSL_KDD_FEATURE_NAMES,
+    alert_to_features,
+)
+from .preprocessing import (
+    MODEL_FILENAME,
+    load_artifacts,
+    preprocess_event,
+)
+from .sequence import WINDOW_SIZE, SlidingWindowBuffer
+
+logger = logging.getLogger(__name__)
+
+
+# --------------------------------------------------------------------------- #
+# Model construction                                                           #
+# --------------------------------------------------------------------------- #
+
+
+def build_lstm_model(
+    n_features: int = N_FEATURES,
+    window_size: int = WINDOW_SIZE,
+) -> Any:
+    """Build the LSTM binary-classification model.
+
+    Architecture (from issue spec)::
+
+        Input (window_size, n_features)
+            ↓
+        LSTM(64, return_sequences=True)   # feed full sequence to next LSTM
+            ↓
+        Dropout(0.2)                      # regularisation
+            ↓
+        LSTM(32)                          # compress to final hidden state
+            ↓
+        Dense(16, relu)                   # intermediate dense
+            ↓
+        Dense(1, sigmoid)                 # anomaly probability
+
+    Parameters
+    ----------
+    n_features : int
+        Number of features per timestep (default 41 for NSL-KDD).
+    window_size : int
+        Sequence length (default 20).
+
+    Returns
+    -------
+    tf.keras.Model
+        Compiled model ready for training.
+    """
+    import tensorflow as tf
+
+    model = tf.keras.Sequential(
+        [
+            tf.keras.layers.Input(shape=(window_size, n_features)),
+            tf.keras.layers.LSTM(64, return_sequences=True),
+            tf.keras.layers.Dropout(0.2),
+            tf.keras.layers.LSTM(32),
+            tf.keras.layers.Dense(16, activation="relu"),
+            tf.keras.layers.Dense(1, activation="sigmoid"),
+        ]
+    )
+
+    model.compile(
+        optimizer=tf.keras.optimizers.Adam(learning_rate=1e-3),
+        loss="binary_crossentropy",
+        metrics=["accuracy", tf.keras.metrics.AUC(name="auc")],
+    )
+
+    return model
+
+
+# --------------------------------------------------------------------------- #
+# Detector class                                                               #
+# --------------------------------------------------------------------------- #
+
+
+class LSTMDetector:
+    """Load a trained LSTM model and preprocessing artifacts for inference.
+
+    Parameters
+    ----------
+    model_dir : str or Path, optional
+        Directory containing the model and artifact files.  Defaults to
+        ``models/lstm`` relative to the repo root, or the value of the
+        ``MODELS_DIR`` environment variable + ``/lstm``.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the model or any preprocessing artifact is missing.
+    """
+
+    def __init__(self, model_dir: str | Path | None = None) -> None:
+        if model_dir is None:
+            import os
+
+            base = os.environ.get("MODELS_DIR", "./models")
+            model_dir = Path(base) / "lstm"
+
+        self.model_dir = Path(model_dir)
+        self._model: Any = None
+        self._scaler: Any = None
+        self._encoders: dict[str, Any] = {}
+        self._feature_config: dict[str, Any] = {}
+        self._threshold: float = 0.5
+        self._loaded = False
+
+    def _ensure_loaded(self) -> None:
+        """Lazy-load model and artifacts on first use."""
+        if self._loaded:
+            return
+
+        import tensorflow as tf
+
+        model_path = self.model_dir / MODEL_FILENAME
+        if not model_path.exists():
+            raise FileNotFoundError(
+                f"Trained LSTM model not found at {model_path}. "
+                f"Train the model first (see the Colab notebook) and "
+                f"place the .keras file in {self.model_dir}."
+            )
+
+        self._model = tf.keras.models.load_model(str(model_path))
+
+        scaler, encoders, feature_config, threshold_config = load_artifacts(
+            self.model_dir
+        )
+        self._scaler = scaler
+        self._encoders = encoders
+        self._feature_config = feature_config
+        self._threshold = threshold_config.get("threshold", 0.5)
+        self._loaded = True
+
+        logger.info(
+            "LSTMDetector loaded from %s (threshold=%.4f)",
+            self.model_dir,
+            self._threshold,
+        )
+
+    # -- low-level API -------------------------------------------------------
+
+    def predict_sequence(
+        self,
+        window: np.ndarray,
+        alert_id: str = "unknown",
+    ) -> Any:
+        """Classify a pre-processed sequence window.
+
+        Parameters
+        ----------
+        window : np.ndarray
+            Shape ``(window_size, n_features)`` — already encoded and
+            scaled.
+        alert_id : str
+            ID of the most recent alert in the window (for tracing).
+
+        Returns
+        -------
+        ThreatClassification
+            Reuses the existing model from ``src.models``.
+        """
+        # Defer the import so this module can be loaded without tensorflow.
+        from src.models import ModelFamily, ThreatClassification
+
+        self._ensure_loaded()
+
+        # Validate shape
+        expected_window = self._feature_config.get("window_size", WINDOW_SIZE)
+        expected_feats = self._feature_config.get("n_features", N_FEATURES)
+        if window.shape != (expected_window, expected_feats):
+            raise ValueError(
+                f"Expected window shape ({expected_window}, {expected_feats}), "
+                f"got {window.shape}"
+            )
+
+        # Predict — add batch dimension
+        prob = float(self._model.predict(window[np.newaxis, ...], verbose=0)[0, 0])
+        is_anomaly = prob >= self._threshold
+
+        return ThreatClassification(
+            id=str(uuid.uuid4()),
+            alert_id=alert_id,
+            model_family=ModelFamily.LSTM_NSLKDD,
+            model_version=self._feature_config.get("model_version", "v1.0"),
+            predicted_class="anomaly" if is_anomaly else "benign",
+            confidence=prob if is_anomaly else (1.0 - prob),
+            class_probabilities={"anomaly": prob, "benign": 1.0 - prob},
+            false_positive_likelihood=(1.0 - prob) if is_anomaly else None,
+        )
+
+    # -- high-level API ------------------------------------------------------
+
+    def predict_from_alerts(self, alerts: list[Any]) -> Any:
+        """Classify a sequence of Heimdall Alerts.
+
+        Converts each Alert to a feature vector via ``alert_to_features``,
+        applies preprocessing, and runs the LSTM.
+
+        Parameters
+        ----------
+        alerts : list[Alert]
+            Must contain at least ``WINDOW_SIZE`` alerts.  If more are
+            provided, the last ``WINDOW_SIZE`` are used.
+
+        Returns
+        -------
+        ThreatClassification
+
+        Raises
+        ------
+        ValueError
+            If fewer than ``WINDOW_SIZE`` alerts are provided.
+        """
+        self._ensure_loaded()
+        ws = self._feature_config.get("window_size", WINDOW_SIZE)
+
+        if len(alerts) < ws:
+            raise ValueError(
+                f"Need at least {ws} alerts for prediction, got {len(alerts)}"
+            )
+
+        # Use the most recent `ws` alerts
+        recent = alerts[-ws:]
+
+        buf = SlidingWindowBuffer(
+            window_size=ws,
+            n_features=self._feature_config.get("n_features", N_FEATURES),
+        )
+
+        for a in recent:
+            feat_dict = alert_to_features(a)
+            vec = preprocess_event(feat_dict, self._encoders, self._scaler)
+            result = buf.add_event(vec)
+
+        if result is None:
+            raise RuntimeError("Buffer did not fill — unexpected state")
+
+        last_alert_id = getattr(recent[-1], "id", "unknown")
+        return self.predict_sequence(result, alert_id=str(last_alert_id))
