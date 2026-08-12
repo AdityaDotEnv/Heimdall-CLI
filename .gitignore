@@ -20,6 +20,7 @@ lib64/
 # Virtual environments
 venv/
 .venv/
+.venv-*/
 env/
 .env/
 ENV/
@@ -52,6 +53,10 @@ models/
 *.h5
 *.keras
 *.safetensors
+
+# Override: LSTM detection model artifacts (tracked via Git LFS when present)
+!models/lstm/
+!models/lstm/**
 
 # Datasets — never commit raw or processed data
 data/raw/
