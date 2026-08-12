@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
@@ -193,3 +192,94 @@ class TestDetectorMissingArtifacts:
         window = np.random.randn(WINDOW_SIZE, N_FEATURES).astype(np.float32)
         with pytest.raises(FileNotFoundError, match="Trained LSTM model not found"):
             detector.predict_sequence(window)
+
+
+# --------------------------------------------------------------------------- #
+# Live artifact smoke test (requires models/lstm/)                             #
+# --------------------------------------------------------------------------- #
+
+_MODEL_DIR = Path(__file__).parents[2] / "models" / "lstm"
+
+
+class _SyntheticAlert:
+    """Duck-typed alert for smoke-testing the inference pipeline."""
+
+    _SEVERITIES = [("info", 0), ("low", 1), ("medium", 2), ("high", 3), ("critical", 4)]
+
+    def __init__(self, index: int) -> None:
+        name, raw = self._SEVERITIES[index % len(self._SEVERITIES)]
+
+        class _Sev:
+            value = name
+
+        self.id = f"synthetic-{index + 1}"
+        self.severity = _Sev()
+        self.severity_raw = raw
+        self.source_ip = f"192.168.1.{100 + index}"
+        self.dest_ip = "10.0.0.1"
+        self.decoder = "tcp"
+
+
+@pytest.mark.lstm_model
+class TestLiveArtifactInference:
+    """Smoke tests that load the trained model and artifacts from models/lstm/.
+
+    Skipped automatically unless the lstm_model marker is enabled and the
+    model directory exists.  Run with::
+
+        pytest -m lstm_model tests/detection/test_lstm_detector.py
+
+    Requires TensorFlow (module-level importorskip applies).
+    """
+
+    @pytest.fixture(autouse=True)
+    def require_model_dir(self) -> None:
+        if not _MODEL_DIR.exists():
+            pytest.skip(f"Trained model not found at {_MODEL_DIR}")
+
+    def _detector(self) -> LSTMDetector:
+        return LSTMDetector(model_dir=_MODEL_DIR)
+
+    def _alerts(self, n: int = WINDOW_SIZE) -> list[_SyntheticAlert]:
+        return [_SyntheticAlert(i) for i in range(n)]
+
+    def test_predict_from_alerts_returns_classification(self) -> None:
+        from src.models import ThreatClassification
+
+        result = self._detector().predict_from_alerts(self._alerts())
+        assert isinstance(result, ThreatClassification)
+
+    def test_predicted_class_is_valid(self) -> None:
+        result = self._detector().predict_from_alerts(self._alerts())
+        assert result.predicted_class in ("anomaly", "benign")
+
+    def test_confidence_in_range(self) -> None:
+        result = self._detector().predict_from_alerts(self._alerts())
+        assert 0.0 <= result.confidence <= 1.0
+
+    def test_class_probabilities_sum_to_one(self) -> None:
+        result = self._detector().predict_from_alerts(self._alerts())
+        total = sum(result.class_probabilities.values())
+        assert total == pytest.approx(1.0, abs=1e-5)
+
+    def test_model_family_is_lstm_nslkdd(self) -> None:
+        result = self._detector().predict_from_alerts(self._alerts())
+        assert result.model_family.value == "lstm_nslkdd"
+
+    def test_model_version_is_set(self) -> None:
+        result = self._detector().predict_from_alerts(self._alerts())
+        assert result.model_version != ""
+
+    def test_alert_id_matches_last_alert(self) -> None:
+        alerts = self._alerts(WINDOW_SIZE)
+        result = self._detector().predict_from_alerts(alerts)
+        assert result.alert_id == alerts[-1].id
+
+    def test_too_few_alerts_raises(self) -> None:
+        with pytest.raises(ValueError, match="Need at least"):
+            self._detector().predict_from_alerts(self._alerts(WINDOW_SIZE - 1))
+
+    def test_extra_alerts_uses_last_window(self) -> None:
+        """predict_from_alerts accepts more than WINDOW_SIZE alerts."""
+        result = self._detector().predict_from_alerts(self._alerts(WINDOW_SIZE + 5))
+        assert result.predicted_class in ("anomaly", "benign")
