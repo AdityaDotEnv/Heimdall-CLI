@@ -20,6 +20,7 @@ lib64/
 # Virtual environments
 venv/
 .venv/
+.venv-*/
 env/
 .env/
 ENV/
@@ -43,15 +44,18 @@ Thumbs.db
 *.ipynb
 
 # ML models and weights — too large for git, use git-lfs or store separately
-models/
+models/*
 *.pt
 *.pth
 *.onnx
 *.pkl
 *.joblib
 *.h5
-*.keras
 *.safetensors
+
+# LSTM model artifacts are committed via Git LFS (see .gitattributes)
+!models/lstm/
+!models/lstm/*
 
 # Datasets — never commit raw or processed data
 data/raw/

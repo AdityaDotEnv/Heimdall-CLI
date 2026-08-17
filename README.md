@@ -124,7 +124,11 @@ from before the project switched to file-based alert ingestion — see the
 note above — and was removed rather than resurrecting that approach.)
 
 Milestone 2 (CNN/LSTM detection, XAI, LLM reasoning, orchestration, terminal
-NLI) is next.
+NLI) is in progress.
+
+| Layer | Module | Status |
+|---|---|---|
+| LSTM sequence anomaly detection | `src/detection` | ✅ Trained on NSL-KDD; FPR 6.57% (PASS) |
 
 ### Running the collection layer manually
 
