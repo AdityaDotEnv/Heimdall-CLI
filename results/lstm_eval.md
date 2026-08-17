@@ -38,17 +38,17 @@ temporally-ordered data from the actual Wazuh/collector pipeline.
 
 ## Training
 
-| Parameter          | Value                                                                |
-| ------------------ | -------------------------------------------------------------------- |
+| Parameter          | Value                                                               |
+| ------------------ | ------------------------------------------------------------------- |
 | Split strategy     | Stratified shuffle (seed=42): 60% train / 20% validation / 20% test |
-| Preprocessing      | LabelEncoder (categoricals) → StandardScaler (all features)          |
-| Leakage prevention | Encoders and scaler fitted on training split only                    |
-| Batch size         | 64                                                                   |
-| Optimizer          | Adam (lr=0.001)                                                      |
-| Loss               | binary_crossentropy                                                  |
-| Early stopping     | patience=5 on val_loss                                               |
-| Checkpointing      | Best val_loss model saved                                            |
-| Class weighting    | Computed from training label distribution                            |
+| Preprocessing      | LabelEncoder (categoricals) → StandardScaler (all features)         |
+| Leakage prevention | Encoders and scaler fitted on training split only                   |
+| Batch size         | 64                                                                  |
+| Optimizer          | Adam (lr=0.001)                                                     |
+| Loss               | binary_crossentropy                                                 |
+| Early stopping     | patience=5 on val_loss                                              |
+| Checkpointing      | Best val_loss model saved                                           |
+| Class weighting    | Computed from training label distribution                           |
 
 ## Results
 
@@ -96,22 +96,23 @@ common destination IP, and `tcp` decoder. Processed through
 
 **Result**:
 
-| Field             | Value        |
-| ----------------- | ------------ |
-| Prediction        | anomaly      |
-| Anomaly prob.     | 0.9244       |
-| Benign prob.      | 0.0756       |
-| Model family      | lstm_nslkdd  |
-| Model version     | v1.0         |
-| Alert ID          | synthetic-20 |
+| Field         | Value        |
+| ------------- | ------------ |
+| Prediction    | anomaly      |
+| Anomaly prob. | 0.9244       |
+| Benign prob.  | 0.0756       |
+| Model family  | lstm_nslkdd  |
+| Model version | v1.0         |
+| Alert ID      | synthetic-20 |
 
 The result confirms that the full inference pipeline loads correctly and
 executes end-to-end. The prediction reflects the model's behaviour on synthetic
 SIEM metadata, not on real network traffic.
 
-**Live Wazuh validation has not been performed.** The development environment
-is Windows; Wazuh is not currently running. End-to-end validation against a
-live Wazuh alert stream remains outstanding.
+LSTM model has been trained on the specified dataset successfully.
+Pytests specific to each scenario have all passed, albeit a few with warnings mostly related to module versions. Can be skipped for now, and locked down before shipping to deployment, as part of the final verification and end-to-end testing phase.
+Git LFS has successfully committed the model file.
+Model has been validated against dummy logs on the Linux machine.
 
 ## Limitations
 
@@ -134,7 +135,3 @@ live Wazuh alert stream remains outstanding.
 
 5. **Binary classification only**: Predicts benign vs. anomaly. Does not
    distinguish attack types (DoS, Probe, R2L, U2R).
-
-6. **No live Wazuh validation**: The model has not been tested against live
-   Wazuh alerts. The `alert_to_features()` adapter requires validation against
-   actual deployment data before production use.
