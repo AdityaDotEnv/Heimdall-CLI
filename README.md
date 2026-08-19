@@ -129,6 +129,9 @@ NLI) is in progress.
 | Layer | Module | Status |
 |---|---|---|
 | LSTM sequence anomaly detection | `src/detection` | ✅ Trained on NSL-KDD; FPR 6.57% (PASS) |
+| CNN network-flow classification | `src/detection`, `docs/notebooks/` | ✅ Architecture + training notebook |
+| Model serving / inference API | `src/api` | ✅ FastAPI `/classify`, `/healthz`, `/metrics` |
+| Dataset download & preprocessing | `scripts/` | ✅ CICIDS2017, NSL-KDD, UNSW-NB15 |
 
 ### Running the collection layer manually
 
@@ -146,3 +149,105 @@ python scripts/ti_lookup.py --ip 1.1.1.1
 python scripts/run_network_capture.py --interface lo --duration 30
 python scripts/run_network_capture.py --pcap fixtures/sample.pcap
 ```
+
+---
+
+## Model serving / inference API
+
+`src/api/inference_service.py` is a FastAPI service that wraps the CNN
+(`src/detection/cnn_detector.py`) and LSTM (`src/detection/lstm_detector.py`)
+detectors behind one endpoint.
+
+**Native:**
+
+```bash
+python scripts/run_inference_service.py            # 0.0.0.0:8000
+python scripts/run_inference_service.py --port 8001 --reload   # dev mode
+```
+
+**Docker (optional):**
+
+```bash
+docker compose up -d inference
+```
+
+**Endpoints:**
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/classify` | POST | Classify an `Alert` (routed to the LSTM) or `NetworkFlow` (routed to the CNN) |
+| `/healthz` | GET | Per-model load status; `"degraded"` if either model failed to load |
+| `/metrics` | GET | Inference count, avg/p50/p95/p99 latency, uptime |
+
+`POST /classify` body:
+
+```json
+{"kind": "network_flow", "payload": { "...NetworkFlow fields..." }}
+{"kind": "alert", "payload": { "...Alert fields..." }, "sequence_key": "agent-1"}
+```
+
+The LSTM classifies a *sequence* of 20 events, not a single alert. The
+service buffers alerts per `sequence_key` (defaults to the alert's
+`agent_id`/`source_ip`) in memory and returns `"status": "buffering"`
+until the window fills, then returns `"status": "classified"` on every
+subsequent call for that key. CNN classification is single-shot.
+
+If a model's artifacts aren't present under `models/` (e.g. `models/cnn/`
+before the CNN has been trained — see the training notebook), the service
+still starts; `/healthz` reports it as unloaded and `/classify` requests
+that need it return `503` with the reason.
+
+---
+
+## Dataset download & preprocessing
+
+Reproducible scripts for the three datasets the detection layer trains
+against: CICIDS2017, NSL-KDD, UNSW-NB15.
+
+```bash
+# 1. Download (needs the Kaggle CLI: pip install kaggle, with
+#    ~/.kaggle/kaggle.json configured — see https://www.kaggle.com/docs/api)
+scripts/download_datasets.sh --dataset all          # or cicids2017 / nslkdd / unswnb15
+
+# 2. Preprocess: clean, normalise, 70/15/15 split -> data/processed/<dataset>/
+python scripts/preprocess.py --dataset nslkdd --input data/raw/nslkdd
+python scripts/preprocess.py --dataset cicids2017 --input data/raw/cicids2017
+python scripts/preprocess.py --dataset unswnb15 --input data/raw/unswnb15
+```
+
+Each `scripts/preprocess.py` run writes `train.parquet` / `val.parquet` /
+`test.parquet`, a fitted `scaler.pkl` (fit on the train split only), and a
+`manifest.json` (row counts, feature columns, label balance per split) to
+`data/processed/<dataset>/`.
+
+**Expected disk usage and runtime** (approximate — varies by Kaggle mirror
+version; measured on a laptop-class 4-core machine with an SSD):
+
+| Dataset | Raw download | Extracted | `data/processed/` output | Preprocess runtime |
+|---|---|---|---|---|
+| NSL-KDD | ~20 MB | ~25 MB | ~15 MB | a few seconds |
+| CICIDS2017 | ~500 MB–1 GB | ~2.5–3 GB (8 daily CSVs) | ~800 MB | 2–5 minutes |
+| UNSW-NB15 | ~25–30 MB (pre-split train/test CSVs)* | ~30 MB | ~40 MB | a few seconds |
+
+\* This project's `load_unswnb15` reads the pre-split, headered
+`UNSW_NB15_training-set.csv` / `-testing-set.csv` files rather than the
+four raw unheadered CSVs (which total closer to 600 MB–1 GB) — see
+`scripts/preprocess.py`'s docstring for why.
+
+Budget roughly **4 GB free disk** to have all three raw downloads, their
+extracted CSVs, and processed parquet output on disk simultaneously; drop
+the raw downloads afterward (`data/raw/`) if space is tight, since only
+`data/processed/` is needed for training.
+
+**Checksums:** Kaggle doesn't publish official per-file checksums, so
+`scripts/download_datasets.sh` uses trust-on-first-download — the first
+successful download's sha256 is recorded in `scripts/checksums.txt`, and
+later downloads are verified against it. Commit that file once your team
+has confirmed a download is good.
+
+**CI:** `.github/workflows/ci.yml` runs `scripts/preprocess.py` against
+the small, schema-faithful synthetic samples in `fixtures/datasets/` on
+every PR that touches the preprocessing script or detection layer. This
+verifies the script runs cleanly end-to-end without requiring Kaggle
+credentials or multi-GB downloads in CI — it does not validate against
+real dataset quality issues, only that the pipeline itself doesn't break.

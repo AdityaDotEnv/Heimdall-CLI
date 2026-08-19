@@ -1,0 +1,37 @@
+# ==============================================================================
+# Dockerfile.inference
+#
+# Container image for the model-serving inference API (src/api/inference_service.py).
+# Separate from the main Dockerfile (which packages the terminal agent) because
+# this image needs the ML stack (torch, tensorflow-cpu) that the agent itself
+# does not — keeping them apart avoids bloating the agent image with ML deps
+# it never imports.
+#
+# Like the rest of the project's Docker support, this is OPTIONAL. The native
+# path is `python -m uvicorn src.api.inference_service:app` (see
+# scripts/run_inference_service.py and docs/install.md).
+# ==============================================================================
+
+FROM python:3.11.9-slim
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY src/ /app/src/
+COPY models/ /app/models/
+
+ENV PYTHONUNBUFFERED=1
+ENV MODELS_DIR=/app/models
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --retries=5 \
+    CMD curl -sf http://localhost:8000/healthz || exit 1
+
+CMD ["uvicorn", "src.api.inference_service:app", "--host", "0.0.0.0", "--port", "8000"]
