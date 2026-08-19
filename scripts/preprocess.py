@@ -136,31 +136,89 @@ def load_nslkdd(input_path: Path) -> tuple[pd.DataFrame, pd.Series]:
 
 
 def load_unswnb15(input_path: Path) -> tuple[pd.DataFrame, pd.Series]:
-    """Load + clean UNSW-NB15. Expects the pre-split, headered
-    UNSW_NB15_training-set.csv / UNSW_NB15_testing-set.csv files (as
-    published in the Kaggle mirror) rather than the 4 raw unheadered CSVs,
-    since those already carry a binary `label` column."""
-    csvs = _find_csvs(input_path)
-    logger.info("Loading %d UNSW-NB15 file(s)", len(csvs))
-    frames = [pd.read_csv(f, low_memory=False) for f in csvs]
+    """Load + clean UNSW-NB15.
+
+    Expects the pre-split, headered:
+      - UNSW_NB15_training-set.csv
+      - UNSW_NB15_testing-set.csv
+
+    Ignores the raw UNSW-NB15_1..4.csv files and metadata CSVs.
+    """
+
+    expected_files = [
+        input_path / "UNSW_NB15_training-set.csv",
+        input_path / "UNSW_NB15_testing-set.csv",
+    ]
+
+    missing = [f for f in expected_files if not f.exists()]
+    if missing:
+        raise FileNotFoundError(
+            "Missing expected UNSW-NB15 file(s): "
+            + ", ".join(str(f) for f in missing)
+        )
+
+    logger.info("Loading %d UNSW-NB15 file(s)", len(expected_files))
+
+    frames = []
+
+    for f in expected_files:
+        try:
+            df = pd.read_csv(
+                f,
+                low_memory=False,
+                encoding="utf-8-sig",
+            )
+        except UnicodeDecodeError:
+            logger.warning(
+                "UTF-8 decode failed for %s; retrying with cp1252", f
+            )
+            df = pd.read_csv(
+                f,
+                low_memory=False,
+                encoding="cp1252",
+            )
+
+        frames.append(df)
+
     data = pd.concat(frames, ignore_index=True)
 
     if "label" not in data.columns:
         raise ValueError(
-            "Expected a 'label' column — pass the UNSW_NB15_training-set.csv / "
-            "-testing-set.csv files, not the raw UNSW-NB15_{1..4}.csv files."
+            "Expected a 'label' column in UNSW_NB15 training/testing files."
         )
+
+    # Fail loudly instead of silently converting missing labels.
+    missing_labels = data["label"].isna().sum()
+    if missing_labels:
+        raise ValueError(
+            f"Found {missing_labels} rows with missing labels in UNSW-NB15."
+        )
+
     labels = data["label"].astype(int).rename("label")
 
     drop_cols = [c for c in ["id", "attack_cat", "label"] if c in data.columns]
     features = data.drop(columns=drop_cols)
 
-    # UNSW-NB15 has a handful of categorical columns (proto, service, state).
-    non_numeric_cols = [c for c in features.columns if not pd.api.types.is_numeric_dtype(features[c])]
-    for col in non_numeric_cols:
-        features[col] = features[col].astype("category").cat.codes.astype(float)
+    # Encode categorical columns numerically.
+    non_numeric_cols = [
+        c for c in features.columns
+        if not pd.api.types.is_numeric_dtype(features[c])
+    ]
 
-    features = features.replace([np.inf, -np.inf], np.nan).fillna(0.0)
+    for col in non_numeric_cols:
+        features[col] = (
+            features[col]
+            .astype("category")
+            .cat.codes
+            .astype(float)
+        )
+
+    features = (
+        features
+        .replace([np.inf, -np.inf], np.nan)
+        .fillna(0.0)
+    )
+
     return features, labels
 
 
