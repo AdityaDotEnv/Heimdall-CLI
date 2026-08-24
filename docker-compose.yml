@@ -66,6 +66,27 @@ services:
       timeout: 5s
       retries: 5
 
+  inference:
+    build:
+      context: .
+      dockerfile: Dockerfile.inference
+    container_name: soc-agent-inference
+    restart: unless-stopped
+    environment:
+      - MODELS_DIR=/app/models
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    volumes:
+      # Bind-mount so a newly-trained model (models/lstm, models/cnn) is
+      # picked up on container restart without rebuilding the image.
+      - ${MODELS_DIR:-./models}:/app/models
+    ports:
+      - "${INFERENCE_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
   agent:
     build:
       context: .
@@ -79,6 +100,8 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+      inference:
+        condition: service_healthy
     environment:
       - AGENT_ENV=docker
       - WAZUH_API_URL=https://wazuh:55000
@@ -87,6 +110,7 @@ services:
       - WAZUH_VERIFY_TLS=${WAZUH_VERIFY_TLS:-false}
       - OLLAMA_HOST=http://ollama:11434
       - OLLAMA_MODEL=${OLLAMA_MODEL}
+      - INFERENCE_SERVER_URL=http://inference:8000
       - POSTGRES_DSN=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - AGENT_HOST=0.0.0.0

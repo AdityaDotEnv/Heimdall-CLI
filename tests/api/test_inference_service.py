@@ -1,0 +1,277 @@
+"""Tests for src.api.inference_service.
+
+Builds lightweight, untrained CNN + LSTM artifacts in a tmp_path
+MODELS_DIR (same pattern as tests/detection/test_lstm_detector.py and
+tests/detection/test_cnn_detector.py) so the service can be exercised
+end-to-end without requiring real trained weights.
+
+Both torch and tensorflow are required for these tests; the whole module
+is skipped if either is missing.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+torch = pytest.importorskip("torch")
+tf = pytest.importorskip("tensorflow")
+
+from sklearn.preprocessing import LabelEncoder, StandardScaler
+
+from src.detection.cnn_detector import build_cnn_model
+from src.detection.feature_extraction import N_FEATURES
+from src.detection.lstm_detector import build_lstm_model
+from src.detection.sequence import WINDOW_SIZE
+
+CNN_FEATURE_COLUMNS = [
+    " Destination Port",
+    " Flow Duration",
+    " Total Fwd Packets",
+    " Total Backward Packets",
+    "Total Length of Fwd Packets",
+    " Total Length of Bwd Packets",
+    " Flow Packets/s",
+    " Flow Bytes/s",
+    " SYN Flag Count",
+    " ACK Flag Count",
+    " FIN Flag Count",
+    " RST Flag Count",
+    " PSH Flag Count",
+    " URG Flag Count",
+    "extra_col_1",
+    "extra_col_2",
+]
+
+
+def _build_artifacts(models_dir: Path) -> None:
+    import joblib
+
+    cnn_dir = models_dir / "cnn"
+    cnn_dir.mkdir(parents=True)
+    model = build_cnn_model(len(CNN_FEATURE_COLUMNS))
+    torch.save(
+        {
+            "model_state_dict": model.state_dict(),
+            "scaler_mean": np.zeros(len(CNN_FEATURE_COLUMNS)),
+            "scaler_scale": np.ones(len(CNN_FEATURE_COLUMNS)),
+            "num_features": len(CNN_FEATURE_COLUMNS),
+            "feature_columns": CNN_FEATURE_COLUMNS,
+        },
+        cnn_dir / "cnn_cicids.pt",
+    )
+
+    lstm_dir = models_dir / "lstm"
+    lstm_dir.mkdir(parents=True)
+    scaler = StandardScaler()
+    scaler.fit(np.random.randn(50, N_FEATURES))
+    joblib.dump(scaler, lstm_dir / "scaler.pkl")
+
+    encoders = {}
+    for col, classes in [
+        ("protocol_type", ["icmp", "tcp", "udp"]),
+        ("service", ["http", "ftp", "other"]),
+        ("flag", ["OTH", "REJ", "SF"]),
+    ]:
+        enc = LabelEncoder()
+        enc.fit(classes)
+        encoders[col] = enc
+    joblib.dump(encoders, lstm_dir / "label_encoders.pkl")
+
+    (lstm_dir / "feature_config.json").write_text(
+        json.dumps(
+            {
+                "feature_names": list(range(N_FEATURES)),
+                "window_size": WINDOW_SIZE,
+                "n_features": N_FEATURES,
+                "model_version": "test",
+            }
+        )
+    )
+    (lstm_dir / "threshold.json").write_text(json.dumps({"threshold": 0.5}))
+
+    lstm_model = build_lstm_model(n_features=N_FEATURES, window_size=WINDOW_SIZE)
+    lstm_model.save(str(lstm_dir / "lstm_threat_model.keras"))
+
+
+@pytest.fixture
+def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """A TestClient backed by fresh, isolated tmp_path model artifacts.
+
+    Reloads src.api.inference_service so module-level ModelState is rebuilt
+    per test (it would otherwise persist detectors/buffers across tests).
+    """
+    import importlib
+
+    _build_artifacts(tmp_path)
+    monkeypatch.setenv("MODELS_DIR", str(tmp_path))
+
+    from fastapi.testclient import TestClient
+
+    import src.api.inference_service as svc
+
+    importlib.reload(svc)
+
+    with TestClient(svc.app) as c:
+        yield c
+
+
+def _flow_payload(flow_id: str = "flow-1") -> dict:
+    return {
+        "id": flow_id,
+        "src_ip": "10.0.0.1",
+        "dst_ip": "10.0.0.2",
+        "src_port": 51000,
+        "dst_port": 443,
+        "protocol": "tcp",
+        "start_time": datetime.now(timezone.utc).isoformat(),
+        "end_time": datetime.now(timezone.utc).isoformat(),
+        "duration": 1.5,
+        "fwd_packet_count": 10,
+        "bwd_packet_count": 8,
+    }
+
+
+def _alert_payload(alert_id: str, agent_id: str = "agent-1") -> dict:
+    return {
+        "id": alert_id,
+        "ts": datetime.now(timezone.utc).isoformat(),
+        "severity": "medium",
+        "source_ip": "10.0.0.5",
+        "agent_id": agent_id,
+        "decoder": "tcp",
+    }
+
+
+class TestHealthz:
+    def test_reports_both_models_loaded(self, client) -> None:
+        r = client.get("/healthz")
+        assert r.status_code == 200
+        body = r.json()
+        assert body["status"] == "ok"
+        assert body["models"]["cnn"]["loaded"] is True
+        assert body["models"]["lstm"]["loaded"] is True
+
+
+class TestClassifyNetworkFlow:
+    def test_classifies_immediately(self, client) -> None:
+        r = client.post("/classify", json={"kind": "network_flow", "payload": _flow_payload()})
+        assert r.status_code == 200
+        body = r.json()
+        assert body["status"] == "classified"
+        assert body["classification"]["model_family"] == "cnn_cicids2017"
+        assert body["classification"]["predicted_class"] in ("attack", "benign")
+        assert body["latency_ms"] >= 0
+
+    def test_invalid_payload_returns_422(self, client) -> None:
+        r = client.post("/classify", json={"kind": "network_flow", "payload": {"src_ip": "1.1.1.1"}})
+        assert r.status_code == 422
+
+
+class TestClassifyAlert:
+    def test_buffers_until_window_full(self, client) -> None:
+        for i in range(WINDOW_SIZE - 1):
+            r = client.post(
+                "/classify", json={"kind": "alert", "payload": _alert_payload(f"a{i}")}
+            )
+            assert r.status_code == 200
+            assert r.json()["status"] == "buffering"
+            assert r.json()["buffer_count"] == i + 1
+            assert r.json()["buffer_required"] == WINDOW_SIZE
+
+        # WINDOW_SIZE-th alert completes the window
+        r = client.post(
+            "/classify",
+            json={"kind": "alert", "payload": _alert_payload(f"a{WINDOW_SIZE - 1}")},
+        )
+        assert r.status_code == 200
+        body = r.json()
+        assert body["status"] == "classified"
+        assert body["classification"]["model_family"] == "lstm_nslkdd"
+
+    def test_separate_sequence_keys_have_independent_buffers(self, client) -> None:
+        r1 = client.post(
+            "/classify",
+            json={"kind": "alert", "payload": _alert_payload("x1", agent_id="agent-A")},
+        )
+        r2 = client.post(
+            "/classify",
+            json={"kind": "alert", "payload": _alert_payload("y1", agent_id="agent-B")},
+        )
+        assert r1.json()["buffer_count"] == 1
+        assert r2.json()["buffer_count"] == 1
+
+    def test_invalid_payload_returns_422(self, client) -> None:
+        r = client.post("/classify", json={"kind": "alert", "payload": {"id": "a1"}})
+        assert r.status_code == 422
+
+
+class TestMetrics:
+    def test_tracks_inference_count_and_latency(self, client) -> None:
+        client.post("/classify", json={"kind": "network_flow", "payload": _flow_payload()})
+        client.post("/classify", json={"kind": "network_flow", "payload": _flow_payload("flow-2")})
+
+        r = client.get("/metrics")
+        assert r.status_code == 200
+        body = r.json()
+        assert body["inference_count"] == 2
+        assert body["avg_latency_ms"] >= 0
+        assert body["p99_latency_ms"] >= body["p50_latency_ms"]
+
+
+class TestMissingModel:
+    def test_classify_returns_503_when_model_absent(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        import importlib
+
+        # Only build LSTM artifacts — CNN checkpoint stays absent.
+        lstm_dir = tmp_path / "lstm"
+        lstm_dir.mkdir(parents=True)
+        import joblib
+
+        scaler = StandardScaler()
+        scaler.fit(np.random.randn(50, N_FEATURES))
+        joblib.dump(scaler, lstm_dir / "scaler.pkl")
+        encoders = {}
+        for col, classes in [
+            ("protocol_type", ["icmp", "tcp", "udp"]),
+            ("service", ["http", "ftp", "other"]),
+            ("flag", ["OTH", "REJ", "SF"]),
+        ]:
+            enc = LabelEncoder()
+            enc.fit(classes)
+            encoders[col] = enc
+        joblib.dump(encoders, lstm_dir / "label_encoders.pkl")
+        (lstm_dir / "feature_config.json").write_text(
+            json.dumps(
+                {
+                    "feature_names": list(range(N_FEATURES)),
+                    "window_size": WINDOW_SIZE,
+                    "n_features": N_FEATURES,
+                    "model_version": "test",
+                }
+            )
+        )
+        (lstm_dir / "threshold.json").write_text(json.dumps({"threshold": 0.5}))
+        lstm_model = build_lstm_model(n_features=N_FEATURES, window_size=WINDOW_SIZE)
+        lstm_model.save(str(lstm_dir / "lstm_threat_model.keras"))
+
+        monkeypatch.setenv("MODELS_DIR", str(tmp_path))
+
+        from fastapi.testclient import TestClient
+
+        import src.api.inference_service as svc
+
+        importlib.reload(svc)
+
+        with TestClient(svc.app) as c:
+            health = c.get("/healthz").json()
+            assert health["status"] == "degraded"
+            assert health["models"]["cnn"]["loaded"] is False
+
+            r = c.post("/classify", json={"kind": "network_flow", "payload": _flow_payload()})
+            assert r.status_code == 503
