@@ -150,6 +150,32 @@ python scripts/run_network_capture.py --interface lo --duration 30
 python scripts/run_network_capture.py --pcap fixtures/sample.pcap
 ```
 
+The live network capture path was successfully validated on Linux Mint:
+
+```bash
+python scripts/run_network_capture.py --interface lo --duration 10
+```
+
+Example output:
+
+```text
+[udp] 127.0.0.1:43035 -> 127.0.0.53:53 dur=0.066s pkts=2 bytes=352
+[udp] 127.0.0.1:52808 -> 127.0.0.53:53 dur=0.070s pkts=2 bytes=352
+[udp] 127.0.0.1:10237 -> 127.0.0.53:53 dur=0.059s pkts=2 bytes=307
+[udp] 127.0.0.1:28088 -> 127.0.0.53:53 dur=0.028s pkts=2 bytes=352
+[udp] 127.0.0.1:41246 -> 127.0.0.53:53 dur=0.032s pkts=2 bytes=352
+[udp] 127.0.0.1:65279 -> 127.0.0.53:53 dur=0.020s pkts=2 bytes=307
+[udp] 127.0.0.1:36252 -> 127.0.0.53:53 dur=0.010s pkts=4 bytes=719
+[tcp] 127.0.0.1:52182 -> 127.0.0.1:9200 dur=0.000s pkts=2 bytes=128
+[tcp] 127.0.0.1:52188 -> 127.0.0.1:9200 dur=0.000s pkts=2 bytes=128
+[tcp] 127.0.0.1:52576 -> 127.0.0.1:9200 dur=0.000s pkts=2 bytes=128
+[tcp] 127.0.0.1:52582 -> 127.0.0.1:9200 dur=0.000s pkts=2 bytes=128
+```
+
+This confirms successful TShark capture and flow extraction. For offline
+capture, `--pcap` must point to an actual PCAP/PCAPNG file; JSONL fixtures
+are not valid TShark capture inputs.
+
 ---
 
 ## Model serving / inference API
@@ -183,6 +209,7 @@ docker compose up -d inference
 
 ```json
 {"kind": "network_flow", "payload": { "...NetworkFlow fields..." }}
+
 {"kind": "alert", "payload": { "...Alert fields..." }, "sequence_key": "agent-1"}
 ```
 
@@ -192,10 +219,107 @@ service buffers alerts per `sequence_key` (defaults to the alert's
 until the window fills, then returns `"status": "classified"` on every
 subsequent call for that key. CNN classification is single-shot.
 
-If a model's artifacts aren't present under `models/` (e.g. `models/cnn/`
-before the CNN has been trained — see the training notebook), the service
-still starts; `/healthz` reports it as unloaded and `/classify` requests
-that need it return `503` with the reason.
+### End-to-end validation
+
+Start the inference service:
+
+```bash
+source /home/aditya/Projects/Heimdall-CLI/venv/bin/activate
+python scripts/run_inference_service.py --port 8000
+```
+
+The service was successfully validated with both CNN and LSTM models loaded:
+
+```bash
+curl -s localhost:8000/healthz | python3 -m json.tool
+```
+
+```json
+{
+    "status": "ok",
+    "models": {
+        "cnn": {
+            "loaded": true,
+            "error": null
+        },
+        "lstm": {
+            "loaded": true,
+            "error": null
+        }
+    }
+}
+```
+
+Initial metrics:
+
+```bash
+curl -s localhost:8000/metrics | python3 -m json.tool
+```
+
+```json
+{
+    "inference_count": 0,
+    "avg_latency_ms": 0.0,
+    "p50_latency_ms": 0.0,
+    "p95_latency_ms": 0.0,
+    "p99_latency_ms": 0.0,
+    "uptime_seconds": 312.8
+}
+```
+
+The LSTM sequence pipeline was then tested by sending 20 alerts with the
+same `sequence_key`:
+
+```bash
+for i in $(seq 1 20); do
+curl -s -X POST localhost:8000/classify -H "Content-Type: application/json" -d "{
+  \"kind\": \"alert\",
+  \"sequence_key\": \"test-1\",
+  \"payload\": {\"id\":\"a$i\",\"ts\":\"2026-08-19T00:00:00Z\",\"severity\":\"medium\",\"source_ip\":\"10.0.0.1\",\"agent_id\":\"agent-1\",\"decoder\":\"tcp\"}
+}" | python3 -m json.tool
+done
+```
+
+Requests 1–19 returned `"status": "buffering"` with the buffer progressing
+from 1 to 19. The 20th request returned a real trained-model classification:
+
+```json
+{
+    "status": "classified",
+    "classification": {
+        "id": "3f757919-b297-4145-bc90-3ceec2fafac2",
+        "alert_id": "a20",
+        "model_family": "lstm_nslkdd",
+        "model_version": "v1.0",
+        "predicted_class": "anomaly",
+        "confidence": 0.7129812240600586,
+        "class_probabilities": {
+            "anomaly": 0.7129812240600586,
+            "benign": 0.2870187759399414
+        },
+        "false_positive_likelihood": 0.2870187759399414,
+        "feature_attributions": [],
+        "classified_at": "2026-08-24T17:12:24.887164Z"
+    },
+    "buffer_count": null,
+    "buffer_required": null,
+    "latency_ms": 159.705
+}
+```
+
+This validates the complete inference path from alert ingestion through
+20-event sequence buffering and trained LSTM classification.
+
+The CNN model is expected under `models/cnn/`. If model artifacts are
+missing, the service still starts; `/healthz` reports the affected model
+as unloaded and `/classify` requests requiring it return `503` with the
+reason.
+
+> **Validation note:** The current LSTM inference path emits a
+> `StandardScaler` feature-name warning because the scaler was fitted with
+> feature names while inference supplies an array. This does not prevent
+> classification, but the preprocessing path should be made consistent in
+> a future cleanup.
 
 ---
 
