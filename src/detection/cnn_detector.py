@@ -159,6 +159,7 @@ class CNNDetector:
         self._scaler_scale: np.ndarray | None = None
         self._threshold: float = DEFAULT_THRESHOLD
         self._loaded = False
+        self._explainer: Any = None  # lazily-built src.xai.shap_explainer.CNNExplainer
 
     def _ensure_loaded(self) -> None:
         """Lazy-load the model checkpoint on first use."""
@@ -208,6 +209,8 @@ class CNNDetector:
         self,
         features: dict[str, float],
         flow_id: str = "unknown",
+        explain: bool = False,
+        top_n: int = 10,
     ) -> Any:
         """Classify a raw (unscaled) CICIDS2017-shaped feature dict.
 
@@ -219,6 +222,16 @@ class CNNDetector:
             zero-filled (see ``NetworkFlow.to_cicids2017_features``).
         flow_id : str
             ID of the flow being classified (for tracing).
+        explain : bool
+            If ``True``, compute SHAP feature attributions for this
+            prediction (see ``src.xai.shap_explainer.CNNExplainer``) and
+            populate ``ThreatClassification.feature_attributions`` with the
+            top ``top_n`` of them. Off by default since it's meaningfully
+            slower than a bare forward pass — the explainer is built lazily
+            and reused across calls once turned on.
+        top_n : int
+            Number of top-magnitude feature attributions to keep when
+            ``explain=True``.
 
         Returns
         -------
@@ -245,6 +258,10 @@ class CNNDetector:
 
         is_attack = prob >= self._threshold
 
+        attributions: list[Any] = []
+        if explain:
+            attributions = self._explain(features, top_n=top_n)
+
         return ThreatClassification(
             id=str(uuid.uuid4()),
             alert_id=flow_id,
@@ -254,11 +271,21 @@ class CNNDetector:
             confidence=prob if is_attack else (1.0 - prob),
             class_probabilities={"attack": prob, "benign": 1.0 - prob},
             false_positive_likelihood=(1.0 - prob) if is_attack else None,
+            feature_attributions=attributions,
         )
+
+    def _explain(self, features: dict[str, float], top_n: int) -> list[Any]:
+        """Lazily build (and reuse) a CNNExplainer, then return its top-N
+        feature attributions for ``features``."""
+        if self._explainer is None:
+            from src.xai.shap_explainer import CNNExplainer
+
+            self._explainer = CNNExplainer(self)
+        return self._explainer.explain_features(features, top_n=top_n)
 
     # -- high-level API ------------------------------------------------------
 
-    def predict_flow(self, flow: Any) -> Any:
+    def predict_flow(self, flow: Any, explain: bool = False, top_n: int = 10) -> Any:
         """Classify a Heimdall ``NetworkFlow``.
 
         Parameters
@@ -266,6 +293,10 @@ class CNNDetector:
         flow : NetworkFlow
             Must expose ``to_cicids2017_features()`` (see
             ``src/models/network_flow.py``).
+        explain : bool
+            See ``predict_features``.
+        top_n : int
+            See ``predict_features``.
 
         Returns
         -------
@@ -273,4 +304,9 @@ class CNNDetector:
         """
         self._ensure_loaded()
         features = flow.to_cicids2017_features()
-        return self.predict_features(features, flow_id=str(getattr(flow, "id", "unknown")))
+        return self.predict_features(
+            features,
+            flow_id=str(getattr(flow, "id", "unknown")),
+            explain=explain,
+            top_n=top_n,
+        )
