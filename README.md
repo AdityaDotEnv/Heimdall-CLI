@@ -132,6 +132,7 @@ NLI) is in progress.
 | CNN network-flow classification | `src/detection`, `docs/notebooks/` | ✅ Architecture + training notebook |
 | Model serving / inference API | `src/api` | ✅ FastAPI `/classify`, `/healthz`, `/metrics` |
 | Dataset download & preprocessing | `scripts/` | ✅ CICIDS2017, NSL-KDD, UNSW-NB15 |
+| SHAP explainability (CNN) | `src/xai` | ✅ GradientExplainer, top-N attributions, summary-plot export |
 
 ### Running the collection layer manually
 

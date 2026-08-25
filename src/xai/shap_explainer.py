@@ -1,0 +1,347 @@
+"""SHAP-based feature attribution for the CNN flow classifier.
+
+``CNNExplainer`` wraps a loaded ``CNNDetector`` with a SHAP explainer
+(``shap.GradientExplainer`` by default, ``shap.DeepExplainer`` optionally)
+and turns its output into ``FeatureAttribution`` objects that slot straight
+into ``ThreatClassification.feature_attributions`` — see DESIGN.md's
+Explainable AI layer: SHAP for the CNN because it provides globally
+consistent attributions grounded in game theory and the CNN's fixed input
+shape makes it a straightforward fit.
+
+shap and torch are imported lazily so importing this module (or
+``src.detection``, which imports it on demand) does not require either to
+be installed.
+"""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Literal
+
+import numpy as np
+
+if TYPE_CHECKING:
+    from src.detection.cnn_detector import CNNDetector
+    from src.models import FeatureAttribution
+
+logger = logging.getLogger(__name__)
+
+BACKGROUND_SAMPLES = 200
+"""Default background dataset size (issue AC: cache 200 samples)."""
+
+DEFAULT_TOP_N = 10
+
+BACKGROUND_CACHE_FILENAME = "shap_background.npy"
+
+
+class CNNExplainer:
+    """SHAP explainer for a ``CNNDetector``'s underlying model.
+
+    The background dataset and the explainer built from it are both
+    expensive to construct relative to a single inference call, so both
+    are memoized on the instance (first ``explain_features``/``warm_up``
+    call pays the cost, every call after is fast) and the background is
+    additionally cached to disk under ``<model_dir>/shap_background.npy``
+    so a fresh process doesn't have to rebuild it on every restart.
+
+    Parameters
+    ----------
+    detector : CNNDetector
+        A (possibly not-yet-loaded) detector; ``_ensure_loaded()`` is
+        called on it automatically the first time it's needed.
+    algorithm : {"gradient", "deep"}
+        Which SHAP explainer to build. ``"gradient"`` (the default) is
+        SHAP's own recommendation for architectures with BatchNorm layers
+        like this one; ``"deep"`` (DeepExplainer / DeepLIFT) is available
+        as an alternative per the issue's acceptance criteria, but note
+        that its PyTorch backend has been observed to raise a shape error
+        on this exact Conv1d/BatchNorm1d/MaxPool1d stack in some shap
+        versions — ``"gradient"`` is the tested, working default.
+    n_background : int
+        Background sample count when no cache/explicit background is
+        supplied.
+    cache_dir : str or Path, optional
+        Where to read/write the cached background. Defaults to the
+        detector's ``model_dir``.
+    """
+
+    def __init__(
+        self,
+        detector: "CNNDetector",
+        algorithm: Literal["gradient", "deep"] = "gradient",
+        n_background: int = BACKGROUND_SAMPLES,
+        random_state: int = 42,
+        cache_dir: str | Path | None = None,
+    ) -> None:
+        if algorithm not in ("gradient", "deep"):
+            raise ValueError(f"algorithm must be 'gradient' or 'deep', got {algorithm!r}")
+
+        self.detector = detector
+        self.algorithm = algorithm
+        self.n_background = n_background
+        self.random_state = random_state
+        self.cache_dir = Path(cache_dir) if cache_dir is not None else Path(detector.model_dir)
+
+        self._background: np.ndarray | None = None
+        self._explainer: Any = None
+
+    @property
+    def background_cache_path(self) -> Path:
+        return self.cache_dir / BACKGROUND_CACHE_FILENAME
+
+    # -- background dataset ---------------------------------------------------
+
+    def _synthesize_background(self, n_features: int) -> np.ndarray:
+        """Best-effort background when no real sample is available.
+
+        Heimdall doesn't ship a CICIDS2017 fixture the way it ships an
+        NSL-KDD one (see ``fixtures/datasets/``), so there's no
+        representative flow sample to draw a background from yet. Standard
+        normal noise in *scaled* feature space is a reasonable stand-in —
+        the bundled StandardScaler maps the training distribution to
+        mean 0 / std 1 by construction, so this approximates "an average
+        flow" without needing real data on disk.
+
+        Same caveat as ``feature_extraction.alert_to_features``: replace
+        this with a real sample of scaled training flows (or pass one via
+        ``background=`` / ``warm_up(background=...)``) once one ships.
+        """
+        rng = np.random.default_rng(self.random_state)
+        return rng.normal(loc=0.0, scale=1.0, size=(self.n_background, n_features)).astype(
+            np.float32
+        )
+
+    def _scale_batch(self, feature_dicts: list[dict[str, float]]) -> np.ndarray:
+        """Scale a batch of raw feature dicts the same way
+        ``CNNDetector.predict_features`` scales a single one."""
+        self.detector._ensure_loaded()
+        cols = self.detector._feature_columns
+        mean = self.detector._scaler_mean
+        scale = self.detector._scaler_scale
+
+        raw = np.array(
+            [[float(fd.get(col, 0.0)) for col in cols] for fd in feature_dicts],
+            dtype=np.float64,
+        )
+        scaled = (raw - mean) / scale
+        return np.nan_to_num(scaled, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
+
+    def _ensure_background(
+        self, background: list[dict[str, float]] | np.ndarray | None = None
+    ) -> None:
+        if self._background is not None:
+            return
+
+        self.detector._ensure_loaded()
+        n_features = len(self.detector._feature_columns)
+
+        if background is not None:
+            arr = background if isinstance(background, np.ndarray) else self._scale_batch(background)
+            arr = arr.astype(np.float32)
+        elif self.background_cache_path.exists():
+            arr = np.load(self.background_cache_path)
+            logger.info(
+                "Loaded cached SHAP background (%d samples) from %s",
+                arr.shape[0],
+                self.background_cache_path,
+            )
+        else:
+            arr = self._synthesize_background(n_features)
+
+        if arr.ndim != 2 or arr.shape[1] != n_features:
+            raise ValueError(
+                f"Background must have shape (n_samples, {n_features}); got {arr.shape}"
+            )
+
+        self._background = arr
+        self._write_cache(arr)
+
+    def _write_cache(self, arr: np.ndarray) -> None:
+        try:
+            self.background_cache_path.parent.mkdir(parents=True, exist_ok=True)
+            np.save(self.background_cache_path, arr)
+        except OSError as exc:
+            logger.warning(
+                "Could not cache SHAP background to %s: %s", self.background_cache_path, exc
+            )
+
+    # -- explainer init ---------------------------------------------------
+
+    def _ensure_explainer(
+        self, background: list[dict[str, float]] | np.ndarray | None = None
+    ) -> None:
+        if self._explainer is not None:
+            return
+
+        import shap
+        import torch
+
+        self.detector._ensure_loaded()
+        self._ensure_background(background)
+
+        bg_tensor = torch.tensor(self._background, dtype=torch.float32).reshape(
+            self._background.shape[0], 1, self._background.shape[1]
+        )
+
+        model = self.detector._model
+        model.eval()
+
+        if self.algorithm == "deep":
+            self._explainer = shap.DeepExplainer(model, bg_tensor)
+        else:
+            self._explainer = shap.GradientExplainer(model, bg_tensor)
+
+        logger.info(
+            "SHAP %s explainer initialised for CNNDetector (%d background samples, %d features)",
+            self.algorithm,
+            self._background.shape[0],
+            self._background.shape[1],
+        )
+
+    def warm_up(self, background: list[dict[str, float]] | np.ndarray | None = None) -> None:
+        """Build (and disk-cache) the background dataset and explainer
+        ahead of the first real request — mirrors the model warm-up already
+        done for the CNN/LSTM detectors in ``inference_service.py``."""
+        self._ensure_explainer(background)
+
+    # -- inference ---------------------------------------------------
+
+    def _raw_shap_values(self, x_scaled: np.ndarray) -> np.ndarray:
+        """SHAP values for a batch of already-scaled inputs, normalised to
+        a plain ``(n_samples, n_features)`` array.
+
+        Different shap versions/explainers return either a list of arrays
+        (one per model output) or a single array with a trailing
+        "num outputs" axis. The CNN has exactly one output (the sigmoid
+        "attack" probability), so both shapes collapse to the same thing.
+        """
+        import torch
+
+        self._ensure_explainer()
+        x_tensor = torch.tensor(x_scaled, dtype=torch.float32).reshape(
+            x_scaled.shape[0], 1, x_scaled.shape[1]
+        )
+        raw = self._explainer.shap_values(x_tensor)
+
+        if isinstance(raw, list):
+            raw = raw[0]
+        raw = np.asarray(raw)
+
+        if raw.ndim == 4:  # (n_samples, 1, n_features, n_outputs=1)
+            raw = raw[..., 0]
+        if raw.ndim == 3:  # (n_samples, 1, n_features)
+            raw = raw.reshape(raw.shape[0], -1)
+        return raw
+
+    def expected_value(self) -> float:
+        """The explainer's baseline ``E[f(x)]`` — mean model output over
+        the background dataset. Used by the SHAP efficiency property:
+        ``sum(shap_values) == f(x) - E[f(x)]``.
+
+        Computed directly from the model + background rather than read off
+        the shap explainer object, since where (and whether) that value is
+        exposed differs across shap explainer classes/versions —
+        ``GradientExplainer`` doesn't surface it as a public attribute at
+        all, and ``DeepExplainer`` does but the meaning of the background
+        is identical either way, so recomputing it ourselves is more
+        robust than depending on shap's internals.
+        """
+        import torch
+
+        self._ensure_explainer()
+        bg_tensor = torch.tensor(self._background, dtype=torch.float32).reshape(
+            self._background.shape[0], 1, self._background.shape[1]
+        )
+        self.detector._model.eval()
+        with torch.no_grad():
+            outputs = self.detector._model(bg_tensor)
+        return float(outputs.mean().item())
+
+    def shap_values(self, features: dict[str, float]) -> np.ndarray:
+        """SHAP values for one raw (unscaled) feature dict, in the
+        detector's feature-column order."""
+        x_scaled = self._scale_batch([features])
+        return self._raw_shap_values(x_scaled)[0]
+
+    def explain_features(
+        self, features: dict[str, float], top_n: int = DEFAULT_TOP_N
+    ) -> list["FeatureAttribution"]:
+        """Top-N feature attributions for one prediction, ranked by
+        magnitude (largest absolute SHAP value first)."""
+        from src.models import FeatureAttribution
+
+        values = self.shap_values(features)
+        cols = self.detector._feature_columns
+        order = np.argsort(-np.abs(values))[: min(top_n, len(cols))]
+
+        return [
+            FeatureAttribution(
+                feature_name=cols[i],
+                value=float(features.get(cols[i], 0.0)),
+                attribution=float(values[i]),
+            )
+            for i in order
+        ]
+
+
+# --------------------------------------------------------------------------- #
+# Reporting                                                                    #
+# --------------------------------------------------------------------------- #
+
+
+def export_shap_summary_plot(
+    explainer: CNNExplainer,
+    feature_samples: list[dict[str, float]],
+    output_path: str | Path,
+    max_display: int = 20,
+) -> Path:
+    """Render a SHAP beeswarm summary plot across ``feature_samples`` and
+    save it to a PNG, for inclusion in forensic/analyst reports.
+
+    Parameters
+    ----------
+    explainer : CNNExplainer
+    feature_samples : list[dict[str, float]]
+        Raw feature dicts to summarise, e.g. a batch of recently classified
+        flows. More samples give a more representative plot.
+    output_path : str or Path
+        Destination PNG path; parent directories are created as needed.
+    max_display : int
+        Max features shown (SHAP keeps the ones with the highest mean
+        |SHAP value| and folds the rest into "other features").
+
+    Returns
+    -------
+    Path
+        ``output_path``, for chaining.
+    """
+    if not feature_samples:
+        raise ValueError("feature_samples must contain at least one sample")
+
+    import matplotlib
+
+    matplotlib.use("Agg")  # headless: no display on the analyst box or in CI
+    import matplotlib.pyplot as plt
+    import shap
+
+    explainer._ensure_explainer()
+    x_scaled = explainer._scale_batch(feature_samples)
+    shap_vals = explainer._raw_shap_values(x_scaled)
+
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    plt.figure()
+    shap.summary_plot(
+        shap_vals,
+        x_scaled,
+        feature_names=explainer.detector._feature_columns,
+        max_display=max_display,
+        show=False,
+    )
+    plt.savefig(output_path, bbox_inches="tight", dpi=150)
+    plt.close()
+
+    logger.info("Wrote SHAP summary plot (%d samples) to %s", len(feature_samples), output_path)
+    return output_path

@@ -35,3 +35,7 @@ httpx>=0.27,<1
 # Dataset preprocessing (issue 11)
 pandas>=2.2,<3
 pyarrow>=17.0,<18
+
+# Explainable AI layer — SHAP feature attribution for the CNN detector
+shap>=0.46,<1
+matplotlib>=3.8,<4
