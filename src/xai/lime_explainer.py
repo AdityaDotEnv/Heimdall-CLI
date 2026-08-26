@@ -1,0 +1,399 @@
+"""LIME-based local feature attribution for the LSTM sequence detector.
+
+``LSTMExplainer`` wraps a loaded ``LSTMDetector`` with a
+``lime.lime_tabular.LimeTabularExplainer`` and turns its output into
+``FeatureAttribution`` objects that slot into
+``ThreatClassification.feature_attributions``, plus a plain-English
+narrative sentence — see DESIGN.md §Explainable AI layer.
+
+Why LimeTabularExplainer and not LimeTextExplainer
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+The LSTM's input is a ``(window_size=20, n_features=41)`` array of scaled
+numeric values drawn from the NSL-KDD feature schema.  There is no text,
+no token vocabulary, and no bag-of-words structure.  ``LimeTextExplainer``
+expects a string → tokenised-sequence pipeline; using it here would require
+artificially encoding numeric values as word tokens, which is both lossy
+and misleading.  ``LimeTabularExplainer`` perturbs continuous features
+directly in their numeric domain, which is the correct approach for this
+input.
+
+The window is flattened to ``(820,)`` before being passed to LIME so that
+each timestep-feature cell is treated as an independent tabular feature.
+The ``predict_fn`` callable reshapes the perturbed ``(n, 820)`` rows back
+to ``(n, 20, 41)`` before forwarding to the Keras model.
+
+Differences from CNNExplainer (src/xai/shap_explainer.py)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+1. **No background disk-cache.**  SHAP's GradientExplainer/DeepExplainer
+   needs a background dataset that is built once and reused for every
+   subsequent call (expensive to construct).  LIME builds a fresh local
+   linear approximation for each prediction and only needs ``training_data``
+   once at ``LimeTabularExplainer`` construction time — that object is
+   memoised on the instance, so training data is synthesised exactly once
+   per process and never written to disk.
+
+2. **Single call returns both attributions and narrative.**
+   ``CNNExplainer`` separates ``explain_features()`` (attributions) from
+   any narrative step (not yet implemented there).  ``LSTMExplainer``
+   combines both into ``explain_sequence()``, which returns a
+   ``(list[FeatureAttribution], str)`` tuple.  This avoids callers having
+   to run two round-trips through LIME for one prediction.
+
+3. **Signed aggregation across timesteps.**  LIME produces one weight per
+   flattened cell ``(timestep, feature)``.  Weights are summed *with sign*
+   across the 20 timesteps for each of the 41 base features before ranking.
+   This preserves the direction of the net effect (positive = increases
+   anomaly risk, negative = decreases it).  Top-N features are selected by
+   ``abs(signed_sum)`` so ranking is still by magnitude.
+
+4. **``explain=True`` wiring lives in LSTMDetector.predict_sequence,**
+   not here.  CNNExplainer is currently unwired from CNNDetector — that
+   pairing does not yet exist in the codebase.  LSTMExplainer is wired
+   into LSTMDetector.predict_sequence via an ``explain: bool`` parameter,
+   which is a deliberate divergence from CNNDetector's current state.
+
+lime is imported lazily so importing this module does not require it to
+be installed if only the SHAP path is used.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
+
+from src.detection.feature_extraction import N_FEATURES, NSL_KDD_FEATURE_NAMES
+from src.detection.sequence import WINDOW_SIZE
+
+if TYPE_CHECKING:
+    from src.detection.lstm_detector import LSTMDetector
+    from src.models import FeatureAttribution
+
+logger = logging.getLogger(__name__)
+
+# Number of flattened features passed to LimeTabularExplainer:
+#   window_size (20) x n_features (41) = 820
+_FLAT_SIZE: int = WINDOW_SIZE * N_FEATURES
+
+# Default number of synthetic training rows passed to LimeTabularExplainer.
+# LIME only uses these to fit the internal discretiser / scaler at
+# construction time; 500 is enough to characterise the scaled-normal
+# distribution without excessive memory use.
+_DEFAULT_N_TRAINING: int = 500
+
+# Default number of perturbed samples LIME generates per explanation.
+# Higher -> more stable weights, slower; 1000 is LIME's own default.
+_DEFAULT_N_LIME_SAMPLES: int = 1000
+
+
+class LSTMExplainer:
+    """LIME explainer for an ``LSTMDetector``'s Keras model.
+
+    The ``LimeTabularExplainer`` is expensive to construct relative to a
+    single inference call, so it is memoised on the instance the first time
+    ``explain_sequence`` or ``warm_up`` is called.  Every subsequent call
+    reuses the same explainer object.
+
+    Parameters
+    ----------
+    detector : LSTMDetector
+        A (possibly not-yet-loaded) detector; ``_ensure_loaded()`` is
+        called on it automatically the first time it is needed.
+    random_state : int
+        Seed for both the synthetic training data RNG and the LIME
+        perturbation sampler.  Fixing this makes explanations deterministic:
+        the same window input -> the same top features across >=3 runs (AC).
+    n_training_samples : int
+        Number of rows in the synthetic training array passed to
+        ``LimeTabularExplainer`` at construction time.
+    n_lime_samples : int
+        Number of perturbed neighbourhood samples LIME generates per
+        call to ``explain_instance``.  Increase for more stable weights
+        at the cost of latency.
+    """
+
+    def __init__(
+        self,
+        detector: "LSTMDetector",
+        random_state: int = 42,
+        n_training_samples: int = _DEFAULT_N_TRAINING,
+        n_lime_samples: int = _DEFAULT_N_LIME_SAMPLES,
+    ) -> None:
+        self.detector = detector
+        self.random_state = random_state
+        self.n_training_samples = n_training_samples
+        self.n_lime_samples = n_lime_samples
+
+        self._explainer: Any = None  # lime.lime_tabular.LimeTabularExplainer
+
+    # ------------------------------------------------------------------
+    # Training data synthesis
+    # ------------------------------------------------------------------
+
+    def _synthesize_training_data(self) -> np.ndarray:
+        """Return a ``(n_training_samples, 820)`` float32 array of
+        synthetic training data for ``LimeTabularExplainer``.
+
+        Standard-normal noise in *scaled* feature space is a reasonable
+        stand-in: the bundled ``StandardScaler`` maps the NSL-KDD training
+        distribution to mean 0 / std 1 by construction, so this
+        approximates "an average event" without requiring real data on disk.
+
+        Replace this with a real array of scaled training windows (flattened
+        to 820 columns) once a representative NSL-KDD fixture ships --
+        analogous to the ``background=`` parameter on
+        ``CNNExplainer._ensure_background``.
+
+        This is NOT cached to disk.  It is synthesised once per process
+        and held only in memory via ``self._explainer`` (which wraps it).
+        """
+        rng = np.random.default_rng(self.random_state)
+        return rng.standard_normal(
+            size=(self.n_training_samples, _FLAT_SIZE)
+        ).astype(np.float32)
+
+    # ------------------------------------------------------------------
+    # Explainer initialisation
+    # ------------------------------------------------------------------
+
+    def _build_predict_fn(self):
+        """Return a callable ``(n, 820) -> (n, 2)`` that reshapes flattened
+        rows back into windows and runs the Keras model.
+
+        Output column 0 = P(benign), column 1 = P(anomaly) so that LIME
+        (which explains class index 1 by default) explains the anomaly
+        probability -- matching the AC's "increases / decreases risk"
+        direction requirement.
+        """
+        detector = self.detector
+
+        def predict_fn(X: np.ndarray) -> np.ndarray:
+            # X shape: (n_samples, 820)
+            n = X.shape[0]
+            windows = X.reshape(n, WINDOW_SIZE, N_FEATURES).astype(np.float32)
+            # Keras model returns (n, 1) sigmoid probabilities
+            probs_anomaly = detector._model.predict(windows, verbose=0).reshape(n)
+            probs_benign = 1.0 - probs_anomaly
+            return np.column_stack([probs_benign, probs_anomaly])
+
+        return predict_fn
+
+    def _ensure_explainer(self) -> None:
+        """Build the ``LimeTabularExplainer`` on first call; no-op thereafter."""
+        if self._explainer is not None:
+            return
+
+        # Lazy import -- lime not required if only the SHAP path is used.
+        import lime.lime_tabular
+
+        self.detector._ensure_loaded()
+
+        training_data = self._synthesize_training_data()
+
+        # Feature names for the 820-element flat vector.
+        # Indexing convention (matches SlidingWindowBuffer append order):
+        #   t-0  = most recent event (window[-1], rows 780-819 in flat vector)
+        #   t-19 = oldest event in the window (window[0], rows 0-40)
+        #
+        # For flat index i:
+        #   timestep_idx = i // 41        (0 = oldest, 19 = newest)
+        #   feature_idx  = i % 41
+        #   offset       = (WINDOW_SIZE - 1) - timestep_idx   (t-0 .. t-19)
+        flat_feature_names: list[str] = []
+        for timestep_idx in range(WINDOW_SIZE):
+            offset = (WINDOW_SIZE - 1) - timestep_idx
+            for feat_name in NSL_KDD_FEATURE_NAMES:
+                flat_feature_names.append(f"{feat_name}_t-{offset}")
+
+        self._explainer = lime.lime_tabular.LimeTabularExplainer(
+            training_data=training_data,
+            feature_names=flat_feature_names,
+            class_names=["benign", "anomaly"],
+            mode="classification",
+            random_state=self.random_state,
+        )
+
+        logger.info(
+            "LSTMExplainer: LimeTabularExplainer built (%d training samples, %d flat features)",
+            self.n_training_samples,
+            _FLAT_SIZE,
+        )
+
+    def warm_up(self) -> None:
+        """Build the ``LimeTabularExplainer`` ahead of the first real
+        request -- mirrors ``CNNExplainer.warm_up()`` and is intended to be
+        called from ``inference_service.lifespan`` at startup.
+
+        Unlike ``CNNExplainer.warm_up()``, this does **not** perform a
+        dummy inference pass.  ``LimeTabularExplainer`` construction is
+        cheap relative to a full LIME perturbation loop (which would require
+        ``n_lime_samples`` model calls and is prohibitively slow at startup).
+        """
+        self._ensure_explainer()
+
+    # ------------------------------------------------------------------
+    # Aggregation helpers
+    # ------------------------------------------------------------------
+
+    def _aggregate_signed(
+        self,
+        lime_weights: list[tuple[str, float]],
+    ) -> dict[str, float]:
+        """Aggregate per-timestep LIME weights back to the 41 base features.
+
+        Weights are summed **with sign** across all timesteps for each base
+        feature.  Sign is preserved so that the caller can distinguish
+        features that increase anomaly risk (positive sum) from those that
+        decrease it (negative sum).
+
+        Parameters
+        ----------
+        lime_weights : list[tuple[str, float]]
+            ``(flat_feature_name, weight)`` pairs from LIME, e.g.
+            ``[("count_t-3", 0.12), ("src_bytes_t-0", -0.05), ...]``.
+            Only features returned by LIME (the subset it chose to explain)
+            appear here.
+
+        Returns
+        -------
+        dict[str, float]
+            ``{base_feature_name: signed_sum}`` for every base feature that
+            appeared in at least one timestep in ``lime_weights``.
+        """
+        aggregated: dict[str, float] = {}
+        for flat_name, weight in lime_weights:
+            # flat_name is "{base_feature}_t-{offset}".
+            # Base feature names may contain underscores (e.g. "src_bytes"),
+            # so split on "_t-" from the right exactly once.
+            base_name, sep, _ = flat_name.rpartition("_t-")
+            if not sep:
+                # Malformed name (should not happen); skip gracefully.
+                logger.warning(
+                    "LSTMExplainer: unrecognised flat feature name %r — skipped", flat_name
+                )
+                continue
+            aggregated[base_name] = aggregated.get(base_name, 0.0) + weight
+        return aggregated
+
+    # ------------------------------------------------------------------
+    # Core explanation API
+    # ------------------------------------------------------------------
+
+    def explain_sequence(
+        self,
+        window: np.ndarray,
+        alert_id: str = "unknown",
+        top_n: int = 5,
+    ) -> "tuple[list[FeatureAttribution], str]":
+        """Generate local LIME explanations for one LSTM prediction.
+
+        Parameters
+        ----------
+        window : np.ndarray
+            Shape ``(window_size, n_features)`` -- the same pre-processed,
+            scaled array that was passed to ``LSTMDetector.predict_sequence``.
+        alert_id : str
+            Used in the narrative string only; does not affect LIME output.
+        top_n : int
+            Number of top features to return.  Defaults to 5 (AC).
+
+        Returns
+        -------
+        attributions : list[FeatureAttribution]
+            Top-N features ranked by ``abs(signed_sum_of_LIME_weights)``.
+            ``FeatureAttribution.attribution`` = signed sum across all
+            timesteps for that feature (positive = increases anomaly risk,
+            negative = decreases it).
+            ``FeatureAttribution.value`` = the feature's value at **t-0**
+            (``window[-1]``, the most recent timestep).  t-0 is chosen
+            because it is the state that actually triggered the alert and
+            is more actionable to an analyst than a window-wide average.
+            This choice is intentional and documented here so it does not
+            need re-deriving later.
+        narrative : str
+            Plain-English sentence of the form
+            ``"Alert triggered because <feat> (up risk), ..."``.
+
+        Notes
+        -----
+        LIME's ``explain_instance`` is called with ``num_features=820`` so
+        that every flat cell gets a weight before aggregation.  Top-N
+        selection happens *after* signed aggregation to the 41 base features.
+        """
+        from src.models import FeatureAttribution
+
+        self._ensure_explainer()
+
+        flat_input = window.flatten().astype(np.float32)  # (820,)
+        predict_fn = self._build_predict_fn()
+
+        explanation = self._explainer.explain_instance(
+            data_row=flat_input,
+            predict_fn=predict_fn,
+            num_features=_FLAT_SIZE,  # all 820 cells; aggregate afterwards
+            num_samples=self.n_lime_samples,
+            top_labels=1,
+            labels=(1,),  # explain class 1 = anomaly
+        )
+
+        # LIME returns weights for the explained label (1 = anomaly).
+        lime_weights: list[tuple[str, float]] = explanation.as_list(label=1)
+
+        # Aggregate signed weights per base feature (up to 41 names).
+        aggregated = self._aggregate_signed(lime_weights)
+
+        # Rank by absolute signed sum, take top_n.
+        ranked = sorted(aggregated.items(), key=lambda kv: abs(kv[1]), reverse=True)
+        top_items = ranked[:top_n]
+
+        # t-0 values: window[-1] is the most recent row (timestep index 19).
+        t0_row = window[-1]  # shape (41,)
+        feat_index: dict[str, int] = {name: i for i, name in enumerate(NSL_KDD_FEATURE_NAMES)}
+
+        attributions: list[FeatureAttribution] = []
+        for base_name, signed_sum in top_items:
+            idx = feat_index.get(base_name)
+            t0_value = float(t0_row[idx]) if idx is not None else 0.0
+            attributions.append(
+                FeatureAttribution(
+                    feature_name=base_name,
+                    value=t0_value,
+                    attribution=float(signed_sum),
+                )
+            )
+
+        narrative = _build_narrative(attributions, alert_id)
+        return attributions, narrative
+
+
+# --------------------------------------------------------------------------- #
+# Narrative rendering                                                          #
+# --------------------------------------------------------------------------- #
+
+
+def _build_narrative(attributions: "list[FeatureAttribution]", alert_id: str) -> str:
+    """Render a plain-English explanation sentence.
+
+    Format (matching DESIGN.md §Information hierarchy per alert, item 5)::
+
+        Alert triggered because <feat> (up risk), <feat> (down risk), ...
+
+    The directional arrow follows the sign of ``attribution``:
+    positive -> increases risk (up), negative -> decreases risk (down).
+
+    An empty ``attributions`` list produces a fallback sentence so that
+    callers always receive a usable string.
+    """
+    if not attributions:
+        return "Alert triggered. No feature contributions available."
+
+    parts: list[str] = []
+    for fa in attributions:
+        direction = "increases risk" if fa.attribution >= 0.0 else "decreases risk"
+        # Replace underscores for readability: "src_bytes" -> "src bytes"
+        readable = fa.feature_name.replace("_", " ")
+        parts.append(f"{readable} ({direction})")
+
+    joined = ", ".join(parts)
+    return f"Alert triggered because {joined}."
