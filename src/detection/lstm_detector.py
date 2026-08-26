@@ -9,6 +9,16 @@
     - ``predict_sequence(window)``    — low-level, numpy input
     - ``predict_from_alerts(alerts)`` — high-level, Heimdall Alert input
 
+    Both methods accept an ``explain: bool = False`` keyword argument.  When
+    ``True``, a ``LSTMExplainer`` (LIME) is lazily constructed on the detector
+    and its output is written into ``ThreatClassification.feature_attributions``
+    and ``ThreatClassification.explanation``.
+
+    Note: this wiring diverges from ``CNNDetector``, which currently exposes
+    ``CNNExplainer`` (SHAP) as a separate, unwired class.  The ``explain``
+    parameter does not yet exist on ``CNNDetector.predict_features`` or
+    ``predict_flow`` — do not assume parity.
+
 tensorflow is imported lazily so that importing ``src.detection`` does
 not require it.
 """
@@ -131,6 +141,9 @@ class LSTMDetector:
         self._feature_config: dict[str, Any] = {}
         self._threshold: float = 0.5
         self._loaded = False
+        # Lazily constructed on first explain=True call.  None until then so
+        # importing this module never requires lime to be installed.
+        self._explainer: Any = None
 
     def _ensure_loaded(self) -> None:
         """Lazy-load model and artifacts on first use."""
@@ -170,6 +183,8 @@ class LSTMDetector:
         self,
         window: np.ndarray,
         alert_id: str = "unknown",
+        explain: bool = False,
+        top_n: int = 5,
     ) -> Any:
         """Classify a pre-processed sequence window.
 
@@ -180,11 +195,26 @@ class LSTMDetector:
             scaled.
         alert_id : str
             ID of the most recent alert in the window (for tracing).
+        explain : bool
+            When ``True``, run ``LSTMExplainer`` (LIME) and populate
+            ``ThreatClassification.feature_attributions`` and
+            ``ThreatClassification.explanation`` on the returned object.
+            The explainer is lazily built on first use and reused thereafter.
+            Requires ``lime`` to be installed.
+
+            Note: this parameter does not exist on ``CNNDetector.predict_features``
+            or ``predict_flow`` — ``CNNExplainer`` (SHAP) is currently an
+            unwired, separate class.  This wiring is a deliberate divergence
+            from CNNDetector's current state.
+        top_n : int
+            Number of top features to include in the explanation (default 5).
 
         Returns
         -------
         ThreatClassification
-            Reuses the existing model from ``src.models``.
+            Reuses the existing model from ``src.models``.  When
+            ``explain=True``, ``feature_attributions`` and ``explanation``
+            are populated; otherwise both are empty / None.
         """
         # Defer the import so this module can be loaded without tensorflow.
         from src.models import ModelFamily, ThreatClassification
@@ -204,7 +234,7 @@ class LSTMDetector:
         prob = float(self._model.predict(window[np.newaxis, ...], verbose=0)[0, 0])
         is_anomaly = prob >= self._threshold
 
-        return ThreatClassification(
+        result = ThreatClassification(
             id=str(uuid.uuid4()),
             alert_id=alert_id,
             model_family=ModelFamily.LSTM_NSLKDD,
@@ -215,9 +245,40 @@ class LSTMDetector:
             false_positive_likelihood=(1.0 - prob) if is_anomaly else None,
         )
 
+        if explain:
+            result.feature_attributions, result.explanation = (
+                self._explain(window, alert_id, top_n)
+            )
+
+        return result
+
+    def _explain(
+        self,
+        window: np.ndarray,
+        alert_id: str,
+        top_n: int,
+    ) -> Any:
+        """Lazily build ``LSTMExplainer`` and run it on ``window``.
+
+        Returns a ``(list[FeatureAttribution], str)`` tuple suitable for
+        unpacking directly into ``ThreatClassification`` fields.
+        """
+        from src.xai.lime_explainer import LSTMExplainer
+
+        if self._explainer is None:
+            self._explainer = LSTMExplainer(detector=self)
+            logger.info("LSTMDetector: LSTMExplainer created (lazy, first explain call)")
+
+        return self._explainer.explain_sequence(window, alert_id=alert_id, top_n=top_n)
+
     # -- high-level API ------------------------------------------------------
 
-    def predict_from_alerts(self, alerts: list[Any]) -> Any:
+    def predict_from_alerts(
+        self,
+        alerts: list[Any],
+        explain: bool = False,
+        top_n: int = 5,
+    ) -> Any:
         """Classify a sequence of Heimdall Alerts.
 
         Converts each Alert to a feature vector via ``alert_to_features``,
@@ -228,6 +289,12 @@ class LSTMDetector:
         alerts : list[Alert]
             Must contain at least ``WINDOW_SIZE`` alerts.  If more are
             provided, the last ``WINDOW_SIZE`` are used.
+        explain : bool
+            Forwarded to ``predict_sequence``.  When ``True``, populates
+            ``ThreatClassification.feature_attributions`` and
+            ``ThreatClassification.explanation`` via LIME.
+        top_n : int
+            Forwarded to ``predict_sequence``.
 
         Returns
         -------
@@ -263,4 +330,4 @@ class LSTMDetector:
             raise RuntimeError("Buffer did not fill — unexpected state")
 
         last_alert_id = getattr(recent[-1], "id", "unknown")
-        return self.predict_sequence(result, alert_id=str(last_alert_id))
+        return self.predict_sequence(result, alert_id=str(last_alert_id), explain=explain, top_n=top_n)
