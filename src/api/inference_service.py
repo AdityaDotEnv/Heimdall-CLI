@@ -88,12 +88,28 @@ def _warm_up_cnn(detector: CNNDetector) -> None:
 
 
 def _warm_up_lstm(detector: LSTMDetector) -> None:
-    """Run one dummy inference through the full WINDOW_SIZE x N_FEATURES path."""
+    """Run one dummy inference through the full WINDOW_SIZE x N_FEATURES path,
+    then warm up the LIME explainer so LimeTabularExplainer is built before
+    the first real request.
+
+    The explainer warm-up does *not* run a full LIME perturbation loop
+    (that would be ~1 000 model calls); it only constructs the
+    ``LimeTabularExplainer`` object from synthetic training data.  See
+    ``LSTMExplainer.warm_up()`` for the rationale.
+    """
     detector._ensure_loaded()
     n_features = detector._feature_config.get("n_features", N_FEATURES)
     window_size = detector._feature_config.get("window_size", WINDOW_SIZE)
     dummy = np.zeros((window_size, n_features), dtype=np.float32)
     detector.predict_sequence(dummy, alert_id="warmup")
+
+    # Warm up the LIME explainer separately — predict_sequence above used
+    # explain=False (the default) so the explainer isn't built yet.
+    from src.xai.lime_explainer import LSTMExplainer
+
+    if detector._explainer is None:
+        detector._explainer = LSTMExplainer(detector=detector)
+    detector._explainer.warm_up()
 
 
 @asynccontextmanager
@@ -114,7 +130,10 @@ async def lifespan(app: FastAPI):
     try:
         _warm_up_lstm(lstm)
         state.lstm = lstm
-        logger.info("LSTM detector loaded and warmed up from %s", lstm.model_dir)
+        logger.info(
+            "LSTM detector loaded, warmed up, and LIME explainer built from %s",
+            lstm.model_dir,
+        )
     except FileNotFoundError as exc:
         state.lstm_error = str(exc)
         logger.warning("LSTM detector unavailable at startup: %s", exc)
@@ -192,7 +211,20 @@ def _classify_alert(request: ClassifyRequest) -> ClassifyResponse:
             latency_ms=0.0,
         )
 
-    classification = state.lstm.predict_from_alerts(list(buf))
+    # Run with explain=True. If LIME raises, fall back to explain=False so a
+    # LIME failure never 500s the endpoint — classification is always returned,
+    # feature_attributions and explanation stay at their defaults ([] / None).
+    try:
+        classification = state.lstm.predict_from_alerts(list(buf), explain=True)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(
+            "LIME explanation failed for sequence_key=%r — returning classification "
+            "without explanation: %s",
+            key,
+            exc,
+        )
+        classification = state.lstm.predict_from_alerts(list(buf), explain=False)
+
     return ClassifyResponse(status="classified", classification=classification, latency_ms=0.0)
 
 
