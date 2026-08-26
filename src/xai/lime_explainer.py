@@ -211,6 +211,7 @@ class LSTMExplainer:
             feature_names=flat_feature_names,
             class_names=["benign", "anomaly"],
             mode="classification",
+            discretize_continuous=False,
             random_state=self.random_state,
         )
 
@@ -238,7 +239,7 @@ class LSTMExplainer:
 
     def _aggregate_signed(
         self,
-        lime_weights: list[tuple[str, float]],
+        lime_weights: list[tuple[int | str, float]],
     ) -> dict[str, float]:
         """Aggregate per-timestep LIME weights back to the 41 base features.
 
@@ -249,11 +250,8 @@ class LSTMExplainer:
 
         Parameters
         ----------
-        lime_weights : list[tuple[str, float]]
-            ``(flat_feature_name, weight)`` pairs from LIME, e.g.
-            ``[("count_t-3", 0.12), ("src_bytes_t-0", -0.05), ...]``.
-            Only features returned by LIME (the subset it chose to explain)
-            appear here.
+        lime_weights : list[tuple[int | str, float]]
+            ``(flat_feature_index_or_name, weight)`` pairs from LIME.
 
         Returns
         -------
@@ -262,18 +260,15 @@ class LSTMExplainer:
             appeared in at least one timestep in ``lime_weights``.
         """
         aggregated: dict[str, float] = {}
-        for flat_name, weight in lime_weights:
-            # flat_name is "{base_feature}_t-{offset}".
-            # Base feature names may contain underscores (e.g. "src_bytes"),
-            # so split on "_t-" from the right exactly once.
-            base_name, sep, _ = flat_name.rpartition("_t-")
-            if not sep:
-                # Malformed name (should not happen); skip gracefully.
-                logger.warning(
-                    "LSTMExplainer: unrecognised flat feature name %r — skipped", flat_name
-                )
-                continue
-            aggregated[base_name] = aggregated.get(base_name, 0.0) + weight
+        for feat_key, weight in lime_weights:
+            if isinstance(feat_key, (int, np.integer)):
+                base_name = NSL_KDD_FEATURE_NAMES[int(feat_key) % N_FEATURES]
+            else:
+                base_name, sep, _ = str(feat_key).rpartition("_t-")
+                if not sep:
+                    # Malformed name or discretized format; fallback to clean name
+                    base_name = str(feat_key)
+            aggregated[base_name] = aggregated.get(base_name, 0.0) + float(weight)
         return aggregated
 
     # ------------------------------------------------------------------
@@ -321,9 +316,18 @@ class LSTMExplainer:
         that every flat cell gets a weight before aggregation.  Top-N
         selection happens *after* signed aggregation to the 41 base features.
         """
+        from sklearn.utils import check_random_state
         from src.models import FeatureAttribution
 
         self._ensure_explainer()
+
+        # Reset RNG state to guarantee determinism across runs with the same input
+        if self.random_state is not None:
+            self._explainer.random_state = check_random_state(self.random_state)
+            if hasattr(self._explainer, "base"):
+                self._explainer.base.random_state = check_random_state(self.random_state)
+            if hasattr(self._explainer, "discretizer") and self._explainer.discretizer is not None:
+                self._explainer.discretizer.random_state = check_random_state(self.random_state)
 
         flat_input = window.flatten().astype(np.float32)  # (820,)
         predict_fn = self._build_predict_fn()
@@ -333,15 +337,14 @@ class LSTMExplainer:
             predict_fn=predict_fn,
             num_features=_FLAT_SIZE,  # all 820 cells; aggregate afterwards
             num_samples=self.n_lime_samples,
-            top_labels=1,
             labels=(1,),  # explain class 1 = anomaly
         )
 
         # LIME returns weights for the explained label (1 = anomaly).
-        lime_weights: list[tuple[str, float]] = explanation.as_list(label=1)
+        raw_local_exp = explanation.local_exp.get(1, [])
 
         # Aggregate signed weights per base feature (up to 41 names).
-        aggregated = self._aggregate_signed(lime_weights)
+        aggregated = self._aggregate_signed(raw_local_exp)
 
         # Rank by absolute signed sum, take top_n.
         ranked = sorted(aggregated.items(), key=lambda kv: abs(kv[1]), reverse=True)
@@ -365,6 +368,7 @@ class LSTMExplainer:
 
         narrative = _build_narrative(attributions, alert_id)
         return attributions, narrative
+
 
 
 # --------------------------------------------------------------------------- #
