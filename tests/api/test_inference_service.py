@@ -275,3 +275,78 @@ class TestMissingModel:
 
             r = c.post("/classify", json={"kind": "network_flow", "payload": _flow_payload()})
             assert r.status_code == 503
+
+
+# Skip the LIME-specific assertions if lime is not installed — the rest of the
+# inference service tests do not require it.
+lime = pytest.importorskip("lime", reason="lime not installed")  # type: ignore[assignment]
+
+
+class TestClassifyAlertExplanation:
+    """Assert that a full-window LSTM classification response carries a
+    non-empty explanation string and exactly 5 feature attributions when
+    LIME is available and the window buffer has been filled.
+    """
+
+    def _fill_window(self, client, agent_id: str = "agent-explain") -> None:
+        """Push WINDOW_SIZE - 1 alerts so the next one completes the window."""
+        for i in range(WINDOW_SIZE - 1):
+            client.post(
+                "/classify",
+                json={"kind": "alert", "payload": _alert_payload(f"pre-{i}", agent_id=agent_id)},
+            )
+
+    def test_explanation_is_non_empty_string(self, client) -> None:
+        self._fill_window(client)
+        r = client.post(
+            "/classify",
+            json={
+                "kind": "alert",
+                "payload": _alert_payload(f"final-{WINDOW_SIZE}", agent_id="agent-explain"),
+            },
+        )
+        assert r.status_code == 200
+        body = r.json()
+        assert body["status"] == "classified"
+
+        explanation = body["classification"].get("explanation")
+        assert isinstance(explanation, str), (
+            f"Expected explanation to be a str, got {type(explanation)}: {explanation!r}"
+        )
+        assert len(explanation) > 0, "explanation string is empty"
+        assert explanation.startswith("Alert triggered"), (
+            f"Unexpected explanation prefix: {explanation!r}"
+        )
+
+    def test_feature_attributions_has_five_entries(self, client) -> None:
+        self._fill_window(client, agent_id="agent-5feat")
+        r = client.post(
+            "/classify",
+            json={
+                "kind": "alert",
+                "payload": _alert_payload("final-5", agent_id="agent-5feat"),
+            },
+        )
+        assert r.status_code == 200
+        attributions = r.json()["classification"]["feature_attributions"]
+        assert len(attributions) == 5, (
+            f"Expected 5 feature attributions, got {len(attributions)}: {attributions}"
+        )
+
+    def test_feature_attributions_have_required_fields(self, client) -> None:
+        self._fill_window(client, agent_id="agent-fields")
+        r = client.post(
+            "/classify",
+            json={
+                "kind": "alert",
+                "payload": _alert_payload("final-fields", agent_id="agent-fields"),
+            },
+        )
+        assert r.status_code == 200
+        attributions = r.json()["classification"]["feature_attributions"]
+        for fa in attributions:
+            assert "feature_name" in fa
+            assert "value" in fa
+            assert "attribution" in fa
+            assert isinstance(fa["feature_name"], str)
+            assert isinstance(fa["attribution"], float)
