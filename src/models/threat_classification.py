@@ -45,5 +45,14 @@ class ThreatClassification(BaseModel):
     feature_attributions: list[FeatureAttribution] = Field(
         default_factory=list, description="Top contributing features from SHAP/LIME explainability"
     )
+    explanation: str | None = Field(
+        default=None,
+        description=(
+            "Plain-English narrative from the explainability layer, e.g. "
+            "'Alert triggered because src bytes (increases risk), ...'  "
+            "Populated by LSTMExplainer (LIME) when explain=True is passed to "
+            "LSTMDetector.predict_sequence.  None when no explanation was requested."
+        ),
+    )
 
     classified_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
