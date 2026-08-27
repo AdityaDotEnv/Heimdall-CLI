@@ -22,7 +22,7 @@ pytest-asyncio>=1.4.0,<2
 # ML detection layer (LSTM sequence anomaly detection + CNN flow classification)
 numpy>=1.24
 tensorflow-cpu>=2.15,<3
---index-url https://download.pytorch.org/whl/cpu
+--extra-index-url https://download.pytorch.org/whl/cpu
 torch>=2.2,<3
 scikit-learn==1.6.1
 joblib>=1.3,<2
@@ -36,6 +36,7 @@ httpx>=0.27,<1
 pandas>=2.2,<3
 pyarrow>=17.0,<18
 
-# Explainable AI layer — SHAP feature attribution for the CNN detector
+# Explainable AI layer — SHAP (CNN) and LIME (LSTM) feature attribution
 shap>=0.46,<1
+lime>=0.2,<1
 matplotlib>=3.8,<4
