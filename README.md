@@ -141,6 +141,39 @@ are both complete. Milestone 4 (LLM Reasoning Layer) is next.
 | LIME explainability (LSTM) | `src/xai/lime_explainer.py` | ✅ Flattened-window LIME, signed timestep aggregation, plain-English narrative, wired into `LSTMDetector`/`POST /classify` |
 | Terminal explanation renderer | `src/xai/render.py`, `scripts/render_explanation.py` | ✅ Colour-coded ASCII bar chart, `--no-color`, snapshot-tested |
 
+### Known gap: ingestion is not yet wired to classification
+
+Milestones 1–3 each work correctly **in isolation**, but nothing currently
+connects them end to end. Concretely:
+
+* `ingest_alerts.py` reads new Wazuh alerts and writes them to Postgres.
+  It is a one-shot script — run it, it processes whatever has accumulated
+  since the last run, then exits. It never calls the inference API.
+* `scripts/run_inference_service.py` classifies whatever you `POST` to
+  `/classify`. It has no awareness of Wazuh, Postgres, or anything else —
+  it only responds to requests it's sent.
+* `agent/__main__.py` — the thing that sounds like it should be the glue
+  between the two — is currently a placeholder: it prints the configured
+  endpoints and blocks in a `time.sleep(1)` loop. It does not read alerts,
+  does not call `/classify`, and does not do anything else yet.
+
+So today, getting an alert from Wazuh through to a `ThreatClassification`
+requires manually running `ingest_alerts.py` and then hand-crafting a
+`POST /classify` request yourself (see
+[End-to-end validation](#end-to-end-validation) below) — there is no
+automatic pipeline.
+
+**This is expected, not a regression or an oversight.** The component that
+should own this — continuously watching for new alerts, windowing them,
+forwarding them to the inference API, and routing the resulting
+classification onward — is the **Orchestration layer (Milestone 6,
+LangGraph/CrewAI)**, which depends on Milestone 4 (LLM Reasoning Layer) and
+Milestone 5 (Forensic Investigation Layer) landing first. `agent/__main__.py`
+is intentionally left as a bare stub until that work starts, rather than
+having ad hoc wiring bolted on early and then reworked. Until Milestone 6,
+treat ingestion, inference, and explainability as three independently
+testable services, not a working pipeline.
+
 ### Running the collection layer manually
 
 Each collector/enrichment module has a standalone CLI for manual testing,

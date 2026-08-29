@@ -211,6 +211,8 @@ The forensics layer assumes that memory images and disk images are already avail
 
 The system has no active response capability — it recommends actions but does not take them. This is intentional. Automated remediation in a security context carries significant risk and requires a level of validation beyond this project's scope.
 
+**Implementation status note (current as of Milestone 3):** the "Data flow" section above describes the target architecture once the orchestration layer exists — it does not describe the current state of the code. As of Milestone 3, the collection, detection, and explainability layers are each independently implemented and tested, but nothing yet moves an alert between them automatically: there is no polling loop, no LangGraph state machine, and `agent/__main__.py` is a placeholder that prints its configured endpoints and idles. Concretely, `ingest_alerts.py` (collection → storage) and the inference API's `/classify` (detection + explanation) must currently be invoked manually/separately; see README.md's "Known gap: ingestion is not yet wired to classification" for the operational detail. This note should be deleted once the Orchestration layer (Milestone 6) actually implements the data flow described above.
+
 ---
 
 ## Decisions still open
