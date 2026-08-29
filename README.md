@@ -123,8 +123,8 @@ Full test suite is clean: `pytest -q` → all green, no known failures.
 from before the project switched to file-based alert ingestion — see the
 note above — and was removed rather than resurrecting that approach.)
 
-Milestone 2 (CNN/LSTM detection, XAI, LLM reasoning, orchestration, terminal
-NLI) is in progress.
+Milestone 2 (Threat Detection Layer) and Milestone 3 (Explainable AI Layer)
+are both complete. Milestone 4 (LLM Reasoning Layer) is next.
 
 | Layer | Module | Status |
 |---|---|---|
@@ -132,7 +132,14 @@ NLI) is in progress.
 | CNN network-flow classification | `src/detection`, `docs/notebooks/` | ✅ Architecture + training notebook |
 | Model serving / inference API | `src/api` | ✅ FastAPI `/classify`, `/healthz`, `/metrics` |
 | Dataset download & preprocessing | `scripts/` | ✅ CICIDS2017, NSL-KDD, UNSW-NB15 |
-| SHAP explainability (CNN) | `src/xai` | ✅ GradientExplainer, top-N attributions, summary-plot export |
+
+**Milestone 3 — Explainable AI Layer: complete.**
+
+| Layer | Module | Status |
+|---|---|---|
+| SHAP explainability (CNN) | `src/xai/shap_explainer.py` | ✅ GradientExplainer, top-N attributions, summary-plot export |
+| LIME explainability (LSTM) | `src/xai/lime_explainer.py` | ✅ Flattened-window LIME, signed timestep aggregation, plain-English narrative, wired into `LSTMDetector`/`POST /classify` |
+| Terminal explanation renderer | `src/xai/render.py`, `scripts/render_explanation.py` | ✅ Colour-coded ASCII bar chart, `--no-color`, snapshot-tested |
 
 ### Running the collection layer manually
 
@@ -321,6 +328,66 @@ reason.
 > feature names while inference supplies an array. This does not prevent
 > classification, but the preprocessing path should be made consistent in
 > a future cleanup.
+
+---
+
+## Explainable AI layer
+
+`src/xai/` turns raw model output into attributions and narratives an
+analyst can act on, per DESIGN.md's "explainability over raw accuracy"
+principle — see `src/xai/shap_explainer.py` (CNN) and
+`src/xai/lime_explainer.py` (LSTM).
+
+**SHAP (CNN).** `CNNExplainer` wraps a loaded `CNNDetector` with
+`shap.GradientExplainer` (default) or `DeepExplainer`, caching a background
+dataset to disk so a fresh process doesn't rebuild it every restart.
+`explain_features()` returns the top-N `FeatureAttribution`s for one flow;
+`export_shap_summary_plot()` renders a beeswarm PNG across a batch of flows.
+
+**LIME (LSTM).** `LSTMExplainer` wraps a loaded `LSTMDetector` with
+`lime.lime_tabular.LimeTabularExplainer`. The `(20, 41)` sequence window is
+flattened to 820 cells, explained with continuous (non-discretised)
+perturbation, then the per-cell weights are aggregated back to the 41 base
+NSL-KDD features by signed sum across all 20 timesteps — this preserves
+direction (positive = increases anomaly risk) while ranking by magnitude.
+`explain_sequence()` returns `(list[FeatureAttribution], narrative: str)`.
+It's wired into `LSTMDetector.predict_sequence(explain=True)` /
+`predict_from_alerts(explain=True)`, and `POST /classify` calls it with a
+graceful fallback to an unannotated classification if explanation raises.
+
+**Terminal renderer.** `src/xai/render.py` pretty-prints either explainer's
+`FeatureAttribution` list (or a full `ThreatClassification`) as a
+colour-coded ASCII bar chart, matching DESIGN.md's Terminal UI palette:
+`bright_red` for risk-increasing features, `steel_blue` for risk-decreasing,
+with `↑`/`↓` directional arrows and feature names truncated to 30 characters.
+
+```bash
+# Render a saved ThreatClassification JSON (e.g. a POST /classify response body)
+python scripts/render_explanation.py results/classification.json
+
+# --no-color for piping to a file or a non-colour terminal
+python scripts/render_explanation.py results/classification.json --no-color > report.txt
+
+# from stdin
+cat results/classification.json | python scripts/render_explanation.py -
+```
+
+Example output:
+
+```text
+╭─ Feature attributions — alert alert-42 ──────────────────────────────────╮
+│ Alert triggered because dst bytes (increases risk), count (increases    │
+│ risk), same srv rate over a very long window (decreases risk).          │
+│                                                                          │
+│   ↑ dst_bytes                       ##############################  +0.842  (value=4.82e+04) │
+│   ↑ count                           ######################          +0.623  (value=17)        │
+│   ↓ same_srv_rate_over_a_very_l...  ###########                     -0.318  (value=0.12)       │
+╰──────────────────────────────────────────────────────────────────────────╯
+```
+
+Library callers (e.g. the future terminal NLI layer) use
+`render_attributions()` / `render_explanation()` to get the rendered string
+directly, or `print_explanation()` to write straight to a stream.
 
 ---
 
