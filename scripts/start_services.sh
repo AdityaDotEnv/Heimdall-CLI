@@ -261,19 +261,74 @@ if [[ -f "ingest_alerts.py" ]]; then
 fi
 
 # ------------------------------------------------------------------------------
-# 6. Inference / agent internal server
+# 6. Model-serving inference API (src/api/inference_service.py — CNN/LSTM,
+#    the actual service issue #10/#11 built). This is what agent/__main__.py
+#    means by INFERENCE_SERVER_URL; docker-compose.yml already runs it as its
+#    own "inference" container — this is the native-path equivalent, which
+#    was previously missing entirely from this script.
 # ------------------------------------------------------------------------------
-step "Starting agent inference server on ${AGENT_HOST:-127.0.0.1}:${AGENT_PORT:-8765}"
-nohup python -m agent.server \
-  --host "${AGENT_HOST:-127.0.0.1}" \
-  --port "${AGENT_PORT:-8765}" \
-  > "$PID_DIR/agent_server.log" 2>&1 &
-echo $! > "$PID_DIR/agent_server.pid"
-sleep 1
-ok "inference server started (PID $(cat "$PID_DIR/agent_server.pid"))"
+INFERENCE_HOST="${INFERENCE_HOST:-127.0.0.1}"
+INFERENCE_PORT="${INFERENCE_PORT:-8000}"
+export INFERENCE_SERVER_URL="http://${INFERENCE_HOST}:${INFERENCE_PORT}"
+
+step "Starting model-serving inference API on ${INFERENCE_HOST}:${INFERENCE_PORT}"
+if curl -sf "${INFERENCE_SERVER_URL}/healthz" >/dev/null 2>&1; then
+  ok "inference API already responding at ${INFERENCE_SERVER_URL}"
+else
+  nohup python scripts/run_inference_service.py \
+    --host "$INFERENCE_HOST" \
+    --port "$INFERENCE_PORT" \
+    > "$PID_DIR/inference_service.log" 2>&1 &
+  echo $! > "$PID_DIR/inference_service.pid"
+
+  timeout=60
+  waited=0
+  started=false
+  while (( waited < timeout )); do
+    sleep 2
+    waited=$(( waited + 2 ))
+    if curl -sf "${INFERENCE_SERVER_URL}/healthz" >/dev/null 2>&1; then
+      started=true
+      break
+    fi
+  done
+
+  if [[ "$started" == "true" ]]; then
+    ok "inference API started (PID $(cat "$PID_DIR/inference_service.pid")) after ${waited}s"
+  else
+    fail "inference API did not respond at ${INFERENCE_SERVER_URL}/healthz within ${timeout}s."
+    fail "Check $PID_DIR/inference_service.log — a missing models/lstm or models/cnn checkpoint is the usual cause."
+  fi
+fi
 
 # ------------------------------------------------------------------------------
-# 7. Terminal agent (foreground)
+# 7. Agent-internal control server (agent/server.py) — Milestone 5
+#    (LangGraph/CrewAI orchestration) hasn't landed yet, so this module
+#    doesn't exist in the repo. Guard on it explicitly rather than
+#    backgrounding a command that fails instantly and unconditionally
+#    printing [OK] regardless — that false positive is what made this look
+#    like a working "inference server" that agent/__main__.py then couldn't
+#    find an endpoint for.
+# ------------------------------------------------------------------------------
+if python -c "import agent.server" >/dev/null 2>&1; then
+  step "Starting agent control server on ${AGENT_HOST:-127.0.0.1}:${AGENT_PORT:-8765}"
+  nohup python -m agent.server \
+    --host "${AGENT_HOST:-127.0.0.1}" \
+    --port "${AGENT_PORT:-8765}" \
+    > "$PID_DIR/agent_server.log" 2>&1 &
+  echo $! > "$PID_DIR/agent_server.pid"
+  sleep 1
+  if kill -0 "$(cat "$PID_DIR/agent_server.pid")" 2>/dev/null; then
+    ok "agent control server started (PID $(cat "$PID_DIR/agent_server.pid"))"
+  else
+    fail "agent control server exited immediately. Check $PID_DIR/agent_server.log"
+  fi
+else
+  warn "agent/server.py not implemented yet (Milestone 5 orchestration layer) — skipping."
+fi
+
+# ------------------------------------------------------------------------------
+# 8. Terminal agent (foreground)
 # ------------------------------------------------------------------------------
 if [[ "$SKIP_AGENT" == "false" ]]; then
   step "Launching Heimdall-CLI agent"

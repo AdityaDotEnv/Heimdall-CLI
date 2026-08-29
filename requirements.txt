@@ -40,3 +40,9 @@ pyarrow>=17.0,<18
 shap>=0.46,<1
 lime>=0.2,<1
 matplotlib>=3.8,<4
+
+# Terminal explanation renderer (issue: explanation renderer for terminal output).
+# Also the output-rendering half of the natural language interface layer
+# (DESIGN.md § Natural language interface) — pulled in now since the XAI
+# renderer needs it, ahead of the terminal REPL issue that adds prompt_toolkit.
+rich>=13.7,<14

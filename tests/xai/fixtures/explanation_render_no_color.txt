@@ -1,0 +1,11 @@
+╭─ Feature attributions — alert alert-42 ──────────────────────────────────────────────────────────╮
+│ Alert triggered because dst bytes (increases risk), count (increases risk), same srv rate over a │
+│ very long window (decreases risk).                                                               │
+│                                                                                                  │
+│   ↑ dst_bytes                       ##############################  +0.842  (value=4.82e+04)     │
+│   ↑ count                           ######################          +0.623  (value=17)           │
+│   ↓ same_srv_rate_over_a_very_l...  ###########                     -0.318  (value=0.12)         │
+│   ↓ logged_in                       ###                             -0.090  (value=0)            │
+│   ↑ serror_rate                     #                               +0.020  (value=0)            │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
