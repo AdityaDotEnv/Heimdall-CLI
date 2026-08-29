@@ -131,24 +131,40 @@ def check_required_vars(values: dict[str, str]) -> list[CheckResult]:
     return results, merged
 
 
-def check_wazuh_reachable(base_url: str, verify_tls: bool) -> CheckResult:
+def check_wazuh_reachable(base_url: str, verify_tls: bool, retries: int = 3, retry_wait: float = 5.0) -> CheckResult:
     if not base_url:
         return CheckResult("Wazuh API reachable", False, "WAZUH_API_URL not set, skipping")
-    try:
-        import ssl
 
-        ctx = ssl.create_default_context()
-        if not verify_tls:
-            ctx.check_hostname = False
-            ctx.verify_mode = ssl.CERT_NONE
-        req = urllib.request.Request(base_url, method="GET")
-        urllib.request.urlopen(req, timeout=15, context=ctx)
-        return CheckResult("Wazuh API reachable", True, f"responded at {base_url}")
-    except urllib.error.HTTPError:
-        # Any HTTP response (even 401/403) means the host is reachable.
-        return CheckResult("Wazuh API reachable", True, f"responded at {base_url} (auth not checked here)")
-    except Exception as exc:  # noqa: BLE001
-        return CheckResult("Wazuh API reachable", False, f"could not connect to {base_url}: {exc}")
+    import ssl
+    import time
+
+    ctx = ssl.create_default_context()
+    if not verify_tls:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+
+    last_exc: Exception | None = None
+    for attempt in range(1, retries + 1):
+        try:
+            req = urllib.request.Request(base_url, method="GET")
+            urllib.request.urlopen(req, timeout=15, context=ctx)
+            return CheckResult("Wazuh API reachable", True, f"responded at {base_url}")
+        except urllib.error.HTTPError:
+            # Any HTTP response (even 401/403) means the host is reachable.
+            return CheckResult("Wazuh API reachable", True, f"responded at {base_url} (auth not checked here)")
+        except Exception as exc:  # noqa: BLE001
+            last_exc = exc
+            # wazuh-manager's systemd unit is Type=forking, so it can report
+            # ActiveState=active — and even accept the TCP connection — a few
+            # seconds before wazuh-apid has finished setting up its TLS
+            # context, which shows up here as a handshake timeout rather than
+            # a connection refusal. Retry a few times before failing so a
+            # `check_env.py` run right after `systemctl start wazuh-manager`
+            # doesn't report a false negative.
+            if attempt < retries:
+                time.sleep(retry_wait)
+
+    return CheckResult("Wazuh API reachable", False, f"could not connect to {base_url}: {last_exc}")
 
 
 def check_ollama_reachable(host: str) -> CheckResult:

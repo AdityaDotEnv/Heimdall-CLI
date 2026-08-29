@@ -11,7 +11,10 @@ def main():
     print(f"Environment: {agent_env}")
     
     wazuh_url = os.environ.get("WAZUH_API_URL")
-    ollama_url = os.environ.get("OLLAMA_API_URL")
+    # NOTE: was OLLAMA_API_URL, which nothing in the project ever sets —
+    # .env / check_env.py / docker-compose.yml / start_services.sh all use
+    # OLLAMA_HOST. That mismatch is why this always printed "None".
+    ollama_url = os.environ.get("OLLAMA_HOST")
     inference_url = os.environ.get("INFERENCE_SERVER_URL")
     
     print(f"Wazuh API Endpoint: {wazuh_url}")
