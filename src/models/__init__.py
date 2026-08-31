@@ -6,6 +6,7 @@ Import everything from here, e.g.:
 """
 
 from .alert import Alert, Severity
+from .campaign_correlation import CampaignCorrelation
 from .forensic_report import ForensicReport, IOC, InvestigationStatus, TimelineEvent
 from .llm_response import LLMResponse, ReasoningStep, ToolCall
 from .network_flow import NetworkFlow, Protocol
@@ -15,6 +16,7 @@ from .threat_intel import IndicatorType, SourceResult, ThreatIntelResult, Verdic
 __all__ = [
     "Alert",
     "Severity",
+    "CampaignCorrelation",
     "ForensicReport",
     "IOC",
     "InvestigationStatus",

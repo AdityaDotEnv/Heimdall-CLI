@@ -48,6 +48,11 @@ class Alert(BaseModel):
     source_ip: Optional[str] = Field(default=None, description="Source IP address, if applicable")
     dest_ip: Optional[str] = Field(default=None, description="Destination IP address, if applicable")
 
+    user: Optional[str] = Field(
+        default=None,
+        description="Username associated with the event (e.g. SSH login target), if applicable",
+    )
+
     decoder: Optional[str] = Field(default=None, description="Name of the log decoder that parsed this event")
     location: Optional[str] = Field(default=None, description="Log file / source location on the monitored host")
 

@@ -8,12 +8,23 @@ enforced at the database level via a unique constraint on alert ID.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import Optional
 
-from sqlalchemy import JSON, Column, DateTime, String, create_engine
+from sqlalchemy import JSON, Column, DateTime, String, create_engine, select
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import DeclarativeBase, Session
 
 from src.models import Alert
+
+# Upper bound on how many recent rows find_related() will pull from the DB
+# and filter in Python before giving up. Alert correlation only needs to
+# reach back a bounded distance in time (recent history, not the whole
+# table), and filtering in Python (rather than querying into the `payload`
+# JSON blob) keeps this simple and DB-agnostic (SQLite/Postgres both
+# supported — see module docstring). Fine for this project's scale; a
+# dedicated (source_ip, user, agent_id) index would be the next step if
+# the alerts table grows large enough for this to matter.
+_RELATED_SCAN_LIMIT = 500
 
 
 class Base(DeclarativeBase):
@@ -72,3 +83,56 @@ class AlertStore:
     def get(self, alert_id: str) -> AlertRecord | None:
         with Session(self.engine) as session:
             return session.get(AlertRecord, alert_id)
+
+    def find_related(
+        self,
+        *,
+        source_ip: Optional[str] = None,
+        user: Optional[str] = None,
+        host: Optional[str] = None,
+        exclude_alert_id: Optional[str] = None,
+        before: Optional[datetime] = None,
+        limit: int = 10,
+        scan_limit: int = _RELATED_SCAN_LIMIT,
+    ) -> list[Alert]:
+        """Return up to `limit` most recent alerts that share a source IP,
+        user, or host with the given values, newest first.
+
+        Matching is on ANY of the three keys, not all of them — an attacker
+        might pivot from one IP to another while reusing the same
+        credential, or move across hosts under the same account, so
+        requiring every key to match would miss exactly the kind of lateral
+        movement this correlation is meant to catch. `host` matches against
+        either `agent_id` or `agent_name`, since either may be what the
+        caller has on hand.
+
+        At least one of source_ip/user/host must be given, or nothing can
+        match and an empty list is returned immediately.
+        """
+        if not any([source_ip, user, host]):
+            return []
+
+        with Session(self.engine) as session:
+            stmt = select(AlertRecord).order_by(AlertRecord.ts.desc()).limit(scan_limit)
+            if before is not None:
+                stmt = stmt.where(AlertRecord.ts < before)
+            records = session.execute(stmt).scalars().all()
+
+        matched: list[Alert] = []
+        for record in records:
+            if exclude_alert_id is not None and record.id == exclude_alert_id:
+                continue
+            payload = record.payload
+            if source_ip is not None and payload.get("source_ip") == source_ip:
+                pass
+            elif user is not None and payload.get("user") == user:
+                pass
+            elif host is not None and host in (payload.get("agent_id"), payload.get("agent_name")):
+                pass
+            else:
+                continue
+            matched.append(Alert.model_validate(payload))
+            if len(matched) >= limit:
+                break
+
+        return matched
