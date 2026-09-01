@@ -36,17 +36,39 @@ services:
     image: ollama/ollama:latest
     container_name: soc-agent-ollama
     restart: unless-stopped
+    # Pulls LLM_PRIMARY_MODEL (phi4-mini) and LLM_VALIDATOR_MODEL
+    # (Antares-350M, tagged locally as cisco-antares-350m) on startup —
+    # see scripts/ollama-entrypoint.sh for what each pull does and how
+    # failures are handled.
+    entrypoint: ["/entrypoint.sh"]
     ports:
       - "11434:11434"
+    environment:
+      - LLM_PRIMARY_MODEL=${LLM_PRIMARY_MODEL:-phi4-mini}
+      - LLM_VALIDATOR_MODEL=${LLM_VALIDATOR_MODEL:-cisco-antares-350m}
+      # Required for the Antares pull if fdtn-ai/antares-350m access hasn't
+      # been made public yet — a Hugging Face token with access granted to
+      # the gated model. Leave unset to skip the validator model pull.
+      - HF_TOKEN=${HF_TOKEN:-}
     volumes:
       # Bind-mount host model weights so Ollama serves local models without
       # re-downloading them inside the container.
       - ${MODELS_DIR:-./models}:/root/.ollama/models
+      - ./scripts/ollama-entrypoint.sh:/entrypoint.sh:ro
     healthcheck:
-      test: ["CMD", "curl", "-sf", "http://localhost:11434/api/tags"]
-      interval: 30s
+      # Checks that the daemon is up AND the primary model has actually
+      # finished pulling — `agent` waits on this (service_healthy), and a
+      # multi-GB model pull can easily outlast a plain daemon-reachability
+      # check, which would let `agent` start before phi4-mini exists.
+      # Doesn't require the validator (Antares) model: that pull is allowed
+      # to fail gracefully (see scripts/ollama-entrypoint.sh), so requiring
+      # it here would make the whole stack unhealthy over a degraded-but-
+      # non-blocking condition.
+      test: ["CMD-SHELL", "ollama list | grep -q \"${LLM_PRIMARY_MODEL:-phi4-mini}\""]
+      interval: 15s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 300s
 
   postgres:
     image: postgres:16-alpine
@@ -110,6 +132,11 @@ services:
       - WAZUH_VERIFY_TLS=${WAZUH_VERIFY_TLS:-false}
       - OLLAMA_HOST=http://ollama:11434
       - OLLAMA_MODEL=${OLLAMA_MODEL}
+      - LLM_PRIMARY_MODEL=${LLM_PRIMARY_MODEL:-phi4-mini}
+      - LLM_VALIDATOR_MODEL=${LLM_VALIDATOR_MODEL:-cisco-antares-350m}
+      - LLM_REQUEST_TIMEOUT=${LLM_REQUEST_TIMEOUT:-60}
+      - ANTARES_MAX_TERMINAL_CALLS=${ANTARES_MAX_TERMINAL_CALLS:-15}
+      - ANTARES_TOKENIZER_PATH=${ANTARES_TOKENIZER_PATH:-}
       - INFERENCE_SERVER_URL=http://inference:8000
       - POSTGRES_DSN=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}

@@ -37,9 +37,31 @@ def test_settings_defaults_applied(monkeypatch):
     monkeypatch.setenv("POSTGRES_DSN", "postgresql://u:p@localhost/db")
     monkeypatch.delenv("OLLAMA_HOST", raising=False)
     monkeypatch.delenv("AGENT_PORT", raising=False)
+    monkeypatch.delenv("LLM_PRIMARY_MODEL", raising=False)
+    monkeypatch.delenv("LLM_VALIDATOR_MODEL", raising=False)
+    monkeypatch.delenv("ANTARES_MAX_TERMINAL_CALLS", raising=False)
 
     settings = Settings()  # type: ignore[call-arg]
 
     assert settings.ollama_host == "http://localhost:11434"
     assert settings.agent_port == 8765
     assert settings.wazuh_verify_tls is False
+    assert settings.llm_primary_model == "phi4-mini"
+    assert settings.llm_validator_model == "cisco-antares-350m"
+    assert settings.antares_max_terminal_calls == 15
+
+
+def test_llm_model_selection_from_env(monkeypatch):
+    monkeypatch.setenv("WAZUH_API_URL", "https://wazuh.example.com:55000")
+    monkeypatch.setenv("WAZUH_API_USER", "admin")
+    monkeypatch.setenv("WAZUH_API_PASSWORD", "secret")
+    monkeypatch.setenv("POSTGRES_DSN", "postgresql://u:p@localhost/db")
+    monkeypatch.setenv("LLM_PRIMARY_MODEL", "phi4-mini:3.8b")
+    monkeypatch.setenv("LLM_VALIDATOR_MODEL", "cisco-antares-350m:latest")
+    monkeypatch.setenv("ANTARES_MAX_TERMINAL_CALLS", "10")
+
+    settings = Settings()  # type: ignore[call-arg]
+
+    assert settings.llm_primary_model == "phi4-mini:3.8b"
+    assert settings.llm_validator_model == "cisco-antares-350m:latest"
+    assert settings.antares_max_terminal_calls == 10

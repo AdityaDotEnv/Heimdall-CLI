@@ -6,6 +6,7 @@ Import everything from here, e.g.:
 """
 
 from .alert import Alert, Severity
+from .antares_result import AntaresResult, AntaresToolCall
 from .campaign_correlation import CampaignCorrelation
 from .forensic_report import ForensicReport, IOC, InvestigationStatus, TimelineEvent
 from .llm_response import LLMResponse, ReasoningStep, ToolCall
@@ -16,6 +17,8 @@ from .threat_intel import IndicatorType, SourceResult, ThreatIntelResult, Verdic
 __all__ = [
     "Alert",
     "Severity",
+    "AntaresResult",
+    "AntaresToolCall",
     "CampaignCorrelation",
     "ForensicReport",
     "IOC",
