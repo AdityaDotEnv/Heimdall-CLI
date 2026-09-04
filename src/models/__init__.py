@@ -13,6 +13,7 @@ from .llm_response import LLMResponse, ReasoningStep, ToolCall
 from .network_flow import NetworkFlow, Protocol
 from .threat_classification import FeatureAttribution, ModelFamily, ThreatClassification
 from .threat_intel import IndicatorType, SourceResult, ThreatIntelResult, Verdict
+from .triage_result import ExtractedIOC, TriageResult, TriageVerdict
 
 __all__ = [
     "Alert",
@@ -20,6 +21,7 @@ __all__ = [
     "AntaresResult",
     "AntaresToolCall",
     "CampaignCorrelation",
+    "ExtractedIOC",
     "ForensicReport",
     "IOC",
     "InvestigationStatus",
@@ -35,5 +37,7 @@ __all__ = [
     "IndicatorType",
     "SourceResult",
     "ThreatIntelResult",
+    "TriageResult",
+    "TriageVerdict",
     "Verdict",
 ]
