@@ -7,6 +7,11 @@ reason about attack *chains* rather than isolated events.
 `CampaignCorrelator` wires that context into a prompt, calls the local
 Ollama model, and parses the verdict into a `CampaignCorrelation`.
 
+Chain-of-thought triage: `AlertTriager` builds a structured triage prompt
+covering relevance indicators, alert history, log correlation, and IOC
+extraction, sends it to the local Ollama model, and validates the response
+against the `TriageResult` Pydantic schema (with up to 2 format retries).
+
 Local LLM client: `LLMClient` is the general-purpose, retry/timeout-aware
 client for calling models served by a local Ollama daemon, selecting the
 model per call (`Settings.llm_primary_model` for general reasoning,
@@ -26,8 +31,14 @@ from .llm_client import GenerationResult, LLMClient, LLMClientError
 from .ollama_client import OllamaClient
 from .prompts import CAMPAIGN_QUESTION, build_campaign_prompt
 from .sandbox import CommandResult, SandboxExecutor
+from .triage import AlertTriager, TriageError
+from .triage_prompts import build_retry_prompt, build_triage_prompt
 
 __all__ = [
+    "AlertTriager",
+    "TriageError",
+    "build_triage_prompt",
+    "build_retry_prompt",
     "ContextWindow",
     "CorrelationContext",
     "RelatedAlert",
@@ -49,3 +60,4 @@ __all__ = [
     "SandboxExecutor",
     "CommandResult",
 ]
+
