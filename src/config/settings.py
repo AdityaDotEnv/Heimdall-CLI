@@ -76,6 +76,34 @@ class Settings(BaseSettings):
     ollama_model: str = Field(default="phi4:14b", alias="OLLAMA_MODEL")
     models_dir: str = Field(default="./models", alias="MODELS_DIR")
 
+    # --- LLM reasoning layer model selection (issue: local LLM client) ---
+    # Two roles, not two interchangeable general-purpose models: `primary`
+    # does the general reasoning pass (triage, correlation), `validator` is
+    # Antares-350M, a small model specialised for vulnerability
+    # localization — see src/reasoning/antares_client.py. Both are chosen
+    # to run on normal laptop hardware (see DESIGN.md § LLM reasoning layer).
+    llm_primary_model: str = Field(default="phi4-mini", alias="LLM_PRIMARY_MODEL")
+    llm_validator_model: str = Field(default="cisco-antares-350m", alias="LLM_VALIDATOR_MODEL")
+
+    llm_request_timeout: float = Field(default=60.0, alias="LLM_REQUEST_TIMEOUT")
+    llm_max_retries: int = Field(default=3, alias="LLM_MAX_RETRIES")
+    llm_retry_backoff_seconds: float = Field(default=1.0, alias="LLM_RETRY_BACKOFF_SECONDS")
+
+    # --- Antares vulnerability-localization agent ---
+    # The model card's recommended tool-call budget — see
+    # src/reasoning/antares_client.py for why this is enforced strictly.
+    antares_max_terminal_calls: int = Field(default=15, alias="ANTARES_MAX_TERMINAL_CALLS")
+    # Root directory Antares' terminal tool is allowed to operate under.
+    # Analysis always runs against a disposable copy of the target repo
+    # inside this directory, never the host filesystem at large.
+    antares_sandbox_root: str = Field(default="./sandbox", alias="ANTARES_SANDBOX_ROOT")
+    antares_command_timeout: float = Field(default=15.0, alias="ANTARES_COMMAND_TIMEOUT")
+    # Local path to the Antares tokenizer files (config.json, tokenizer.json,
+    # etc.) for tokenizer.apply_chat_template(). Antares-350M is gated on
+    # Hugging Face, so this is a local path, not a repo id — see
+    # docs/install.md for how to obtain it.
+    antares_tokenizer_path: str = Field(default="", alias="ANTARES_TOKENIZER_PATH")
+
     postgres_dsn: str = Field(..., alias="POSTGRES_DSN")
 
     volatility3_bin: str = Field(default="vol", alias="VOLATILITY3_BIN")

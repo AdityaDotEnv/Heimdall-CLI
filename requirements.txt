@@ -46,3 +46,11 @@ matplotlib>=3.8,<4
 # (DESIGN.md § Natural language interface) — pulled in now since the XAI
 # renderer needs it, ahead of the terminal REPL issue that adds prompt_toolkit.
 rich>=13.7,<14
+
+# LLM reasoning layer — local LLM client (issue: local LLM client + Antares
+# integration). Only the tokenizer half of `transformers` is used here
+# (AntaresClient.tokenizer.apply_chat_template) — no model weights are
+# loaded in this process, inference happens via the Ollama HTTP API, so
+# this stays a light dependency rather than pulling in torch/tensorflow
+# again on top of what Dockerfile.inference already needs.
+transformers>=4.44,<5

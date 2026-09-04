@@ -15,6 +15,9 @@ Pick the section that matches your OS:
   you're used to "native setup" meaning no VMs — the split is intentional
   and explained below.
 - **Anyone, optionally** → [Section 2](#2-docker-compose-optional-path)
+- **Everyone, before your first Milestone 4 run** → [Section 1b](#1b-local-llm-setup-phi4-mini--antares-350m)
+  — pulling `phi4-mini` and `cisco-antares-350m` into Ollama, same steps
+  regardless of OS
 
 ---
 
@@ -97,6 +100,12 @@ This checks the Python version, required binaries (`ollama`, `vol`),
 reported as `FAIL` before continuing — `WARN` items are optional.
 
 ### 1.7 Start services
+
+`./scripts/start_services.sh` pulls `phi4-mini` automatically the first
+time it runs. **It does not pull `cisco-antares-350m`** — that model is
+gated on Hugging Face and needs a one-time manual setup; see
+[Section 1b](#1b-local-llm-setup-phi4-mini--antares-350m) before your
+first Milestone 4 run, then come back here.
 
 ```bash
 ./scripts/start_services.sh
@@ -348,6 +357,11 @@ ollama pull phi4-mini
 If you're offloading inference to a teammate's machine instead, skip the
 local pull and point `OLLAMA_HOST` at their LAN IP in `.env`.
 
+The validator model, `cisco-antares-350m`, is **not** covered by the pull
+above — it's gated on Hugging Face and needs a one-time manual setup. See
+[Section 1b](#1b-local-llm-setup-phi4-mini--antares-350m), which is the
+same regardless of OS.
+
 ### 1a.6 Configure `.env` and validate
 
 ```powershell
@@ -388,6 +402,127 @@ If Wazuh's WSL2 instance isn't already running:
 wsl -d Ubuntu
 sudo systemctl start wazuh-manager
 ```
+
+---
+
+## 1b. Local LLM setup: phi4-mini + Antares-350M
+
+This section is the same on Linux, macOS, and Windows — it's plain
+`hf`/`ollama` CLI usage, not tied to WSL2 or any OS-specific step
+elsewhere in this doc. It covers **Milestone 4 / issue #15**: Ollama
+serves both `phi4-mini` (primary reasoning) and `cisco-antares-350m`
+(vulnerability-localization validator, see `src/reasoning/antares_client.py`).
+
+### 1b.1 `phi4-mini` (primary)
+
+Not gated, no account needed. `./scripts/start_services.sh` (Linux/macOS)
+pulls this automatically; on Windows, or to pull it manually anywhere:
+
+```bash
+ollama pull phi4-mini
+```
+
+### 1b.2 `cisco-antares-350m` (validator) — requires Hugging Face access
+
+Antares-350M ([`fdtn-ai/antares-350m`](https://huggingface.co/fdtn-ai/antares-350m))
+is Apache-2.0 licensed, but the repo itself is **gated behind a manual
+access-request review** — approval is not instant, so request access
+before you need the model, not the day of.
+
+1. **Install the HF CLI** (the old `huggingface-cli` binary is deprecated
+   and no longer works — use `hf`):
+
+   ```bash
+   pip install -U "huggingface_hub[cli]"
+   ```
+
+2. **Request access** on the model page: visit
+   [huggingface.co/fdtn-ai/antares-350m](https://huggingface.co/fdtn-ai/antares-350m),
+   log in, and accept the access conditions. This is reviewed manually —
+   there's no guaranteed turnaround, so treat it as an external dependency
+   with unknown latency, not a same-day unblock.
+
+3. **Authenticate** once access is approved:
+
+   ```bash
+   hf auth login
+   ```
+
+   The resulting token is what `HF_TOKEN` in `.env` / `docker-compose.yml`
+   should be set to — a generic HF token without approved access to this
+   specific gated repo will fail with a 403, even if it's otherwise valid.
+
+4. **Get the model into Ollama.** The official repo ships safetensors
+   only, no GGUF — Ollama's `ollama pull hf.co/<repo>:<tag>` shortcut
+   only works against repos that already contain GGUF files, so it
+   **cannot** pull `fdtn-ai/antares-350m` directly. Pick one:
+
+   **Path A — convert the official weights yourself (recommended, slower):**
+
+   ```bash
+   hf download fdtn-ai/antares-350m --local-dir ./antares-350m-hf
+   cat > ./antares-350m-hf/Modelfile <<'EOF'
+   FROM .
+   EOF
+   ollama create cisco-antares-350m -f ./antares-350m-hf/Modelfile --quantize q4_K_M
+   ```
+
+   **Path B — pull a community GGUF conversion (faster, unverified provenance):**
+
+   ```bash
+   ollama pull hf.co/DevQuasar/fdtn-ai.antares-350m-GGUF
+   ollama cp hf.co/DevQuasar/fdtn-ai.antares-350m-GGUF cisco-antares-350m
+   ```
+
+   Path B skips the gating/review wait entirely, since it's a third-party
+   repo, not the original gated one — useful for unblocking local dev
+   while an access request is pending. If you use it, re-pull from Path A
+   once your official access is approved; don't treat a community
+   conversion as the long-term source for this model.
+
+5. **Get the tokenizer.** `AntaresClient` builds every prompt itself via
+   `tokenizer.apply_chat_template(...)` and sends the fully-rendered
+   prompt to Ollama with `raw=True` — Ollama's own baked-in chat template
+   is bypassed, so whichever path you used in step 4 doesn't affect
+   correctness here, but you do need the actual HF tokenizer files
+   locally:
+
+   ```bash
+   hf download fdtn-ai/antares-350m \
+     --include "tokenizer*" "config.json" \
+     --local-dir ./antares-350m-tokenizer
+   ```
+
+   Set in `.env`:
+
+   ```
+   ANTARES_TOKENIZER_PATH=./antares-350m-tokenizer
+   ```
+
+### 1b.3 Verify both models
+
+```bash
+ollama list   # should show phi4-mini and cisco-antares-350m
+```
+
+```bash
+python -c "
+from src.reasoning.llm_client import LLMClient
+import time
+c = LLMClient(host='http://localhost:11434')
+for model in ('phi4-mini', 'cisco-antares-350m'):
+    t0 = time.time()
+    r = c.generate('Reply with the single word: pong', model=model)
+    print(f'{model}: {time.time() - t0:.1f}s -> {r.text!r}')
+"
+```
+
+Both calls should return well under 60s on 8GB-RAM / 4GB-VRAM class
+hardware — this is the AC check for issue #15. If `cisco-antares-350m`
+is missing or the pull failed silently, `start_services.sh` / the Docker
+entrypoint (`scripts/ollama-entrypoint.sh`) will have logged a `WARNING`
+and continued without it rather than failing the whole startup — check
+those logs if `ollama list` doesn't show it.
 
 ---
 

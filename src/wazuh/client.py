@@ -144,6 +144,9 @@ class WazuhClient:
             agent_name=agent.get("name"),
             source_ip=data.get("srcip"),
             dest_ip=data.get("dstip"),
+            # dstuser is the account being targeted (e.g. failed SSH login);
+            # srcuser is rarer but covers rules that log the acting user instead.
+            user=data.get("dstuser") or data.get("srcuser"),
             decoder=(raw.get("decoder") or {}).get("name"),
             location=raw.get("location"),
             mitre_tactics=(rule.get("mitre") or {}).get("tactic", []) or [],

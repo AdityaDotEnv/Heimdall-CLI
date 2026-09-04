@@ -68,6 +68,8 @@ data/external/
 
 # Ollama local model cache
 .ollama/
+antares-350m-tokenizer/
+antares-350m-hf/
 
 # MLflow / experiment tracking
 mlruns/
