@@ -124,7 +124,7 @@ from before the project switched to file-based alert ingestion — see the
 note above — and was removed rather than resurrecting that approach.)
 
 Milestone 2 (Threat Detection Layer) and Milestone 3 (Explainable AI Layer)
-are both complete. Milestone 4 (LLM Reasoning Layer) is next.
+are both complete. Milestone 4 (LLM Reasoning Layer) is in progress.
 
 | Layer | Module | Status |
 |---|---|---|
@@ -140,6 +140,20 @@ are both complete. Milestone 4 (LLM Reasoning Layer) is next.
 | SHAP explainability (CNN) | `src/xai/shap_explainer.py` | ✅ GradientExplainer, top-N attributions, summary-plot export |
 | LIME explainability (LSTM) | `src/xai/lime_explainer.py` | ✅ Flattened-window LIME, signed timestep aggregation, plain-English narrative, wired into `LSTMDetector`/`POST /classify` |
 | Terminal explanation renderer | `src/xai/render.py`, `scripts/render_explanation.py` | ✅ Colour-coded ASCII bar chart, `--no-color`, snapshot-tested |
+
+**Milestone 4 — LLM Reasoning Layer: in progress.**
+
+| Layer | Module | Status |
+|---|---|---|
+| `LLMClient` (retry, timeout, token-usage logging) | `src/reasoning/llm_client.py` | ✅ |
+| Antares-350M agent loop (chat-template prompts, `<think>`/`<tool_call>` parsing, sandboxed terminal execution, 15-call budget) | `src/reasoning/antares_client.py`, `src/reasoning/sandbox.py` | ✅ |
+| Model selection config (`primary=phi4-mini`, `validator=cisco-antares-350m`) | `src/config/settings.py` | ✅ |
+| Ollama pulls both models automatically on startup | `scripts/ollama-entrypoint.sh` | ⚠️ `phi4-mini` only — `cisco-antares-350m` is gated on Hugging Face and needs a one-time manual pull, see [docs/install.md §1b](docs/install.md#1b-local-llm-setup-phi4-mini--antares-350m) |
+| Chain-of-thought triage reasoning over detection + XAI output | — | ⏳ not started |
+
+Issue #15 (Ollama + phi4-mini + Antares-350M setup) is implemented and
+tested — `pytest tests/reasoning` is green. The remainder of Milestone 4
+(wiring reasoning into actual triage decisions) is still open.
 
 ### Known gap: ingestion is not yet wired to classification
 
