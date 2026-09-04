@@ -73,7 +73,6 @@ class Settings(BaseSettings):
     wazuh_alerts_json_path: str = Field(default="", alias="WAZUH_ALERTS_JSON_PATH")
 
     ollama_host: str = Field(default="http://localhost:11434", alias="OLLAMA_HOST")
-    ollama_model: str = Field(default="phi4:14b", alias="OLLAMA_MODEL")
     models_dir: str = Field(default="./models", alias="MODELS_DIR")
 
     # --- LLM reasoning layer model selection (issue: local LLM client) ---
