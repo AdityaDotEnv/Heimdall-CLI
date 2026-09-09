@@ -18,6 +18,9 @@ Pick the section that matches your OS:
 - **Everyone, before your first Milestone 4 run** → [Section 1b](#1b-local-llm-setup-phi4-mini--antares-350m)
   — pulling `phi4-mini` and `cisco-antares-350m` into Ollama, same steps
   regardless of OS
+- **Everyone, before running the hallucination guard (issue #18)** →
+  [Section 1c](#1c-hallucination-guard-secondary-validator) — the
+  secondary validator model used to arbitrate flagged conflicts
 
 ---
 
@@ -88,6 +91,11 @@ what each variable does — at minimum you need:
   (`src/network`). Requires `tshark` (`sudo apt install tshark`); live
   capture as a non-root user additionally needs
   `sudo setcap cap_net_raw,cap_net_admin+eip $(readlink -f $(which dumpcap))`.
+- `LLM_PRIMARY_MODEL`, `LLM_VALIDATOR_MODEL` — see [Section 1b](#1b-local-llm-setup-phi4-mini--antares-350m).
+- `LLM_SECONDARY_VALIDATOR_MODEL`, `LLM_SECONDARY_VALIDATION_ENABLED`,
+  `LLM_SECONDARY_VALIDATION_TIMEOUT`, `CONFLICT_LOG_DSN` — hallucination
+  guard (issue #18) secondary validator; see
+  [Section 1c](#1c-hallucination-guard-secondary-validator).
 
 ### 1.6 Validate the environment
 
@@ -523,6 +531,92 @@ is missing or the pull failed silently, `start_services.sh` / the Docker
 entrypoint (`scripts/ollama-entrypoint.sh`) will have logged a `WARNING`
 and continued without it rather than failing the whole startup — check
 those logs if `ollama list` doesn't show it.
+
+---
+
+## 1c. Hallucination guard secondary validator
+
+Covers **Milestone 4 / issue #18** (LLM response validation and
+hallucination guard, `src/reasoning/hallucination_guard.py`). This is a
+**third** model role — distinct from `phi4-mini` (primary) and
+`cisco-antares-350m` (validator, vulnerability localization only). It is
+only called when the guard actually flags something (a primary-vs-ML
+verdict conflict, or a hallucinated IOC), not on every triage, so its
+latency/resource budget is more forgiving than the primary model's.
+
+### 1c.1 Hardware reality check
+
+Issue #18 names **Llama 3.3 70B** as the reference model for this role.
+That does not fit this project's 8GB-RAM / 4GB-VRAM target hardware — see
+DESIGN.md § LLM reasoning layer, which already dropped a Llama 3.3 70B
+tier for the same reason on the primary/validator pair. Pick one:
+
+- **Run it on the teammate's RTX 4050 machine** and point
+  `OLLAMA_HOST` (or a separate host if you split it out — see
+  `LLM_SECONDARY_VALIDATOR_MODEL` below) at that machine, the same way
+  `start_services.ps1 -SkipOllama` already supports pointing at a
+  teammate's Ollama instance for other models.
+- **Substitute a smaller model** that fits local hardware — e.g.
+  `llama3.2` (3B) or `llama3.2:1b` — by setting
+  `LLM_SECONDARY_VALIDATOR_MODEL` accordingly. This is the practical
+  default for solo local dev on the 1050-class machine.
+- **Disable secondary validation entirely** with
+  `LLM_SECONDARY_VALIDATION_ENABLED=false` if a third model genuinely
+  isn't feasible. The guard still runs its verdict cross-check and IOC
+  grounding check and persists conflicts either way — you just lose the
+  arbitration opinion on top.
+
+### 1c.2 Pull the model
+
+```bash
+# Pick whichever you decided on above; smaller models pull faster and are
+# what most contributors on 8GB-RAM/4GB-VRAM hardware should actually use.
+ollama pull llama3.2        # smaller substitute (recommended for 1050-class hardware)
+# or, on hardware/hosts that can actually serve it:
+ollama pull llama3.3
+```
+
+### 1c.3 Configure `.env`
+
+```
+LLM_SECONDARY_VALIDATOR_MODEL=llama3.2
+LLM_SECONDARY_VALIDATION_ENABLED=true
+LLM_SECONDARY_VALIDATION_TIMEOUT=180
+CONFLICT_LOG_DSN=
+```
+
+Leave `CONFLICT_LOG_DSN` blank to reuse `POSTGRES_DSN` for the conflict
+audit log (same DB, separate `triage_conflicts` table via
+`ConflictStore`); set it explicitly only if you want the audit log in a
+different database.
+
+### 1c.4 Verify
+
+```bash
+ollama list   # should show whichever model you set LLM_SECONDARY_VALIDATOR_MODEL to
+```
+
+```bash
+python -c "
+from src.reasoning.llm_client import LLMClient
+import os, time
+c = LLMClient(host=os.environ.get('OLLAMA_HOST', 'http://localhost:11434'))
+model = os.environ.get('LLM_SECONDARY_VALIDATOR_MODEL', 'llama3.2')
+t0 = time.time()
+r = c.generate('Reply with the single word: pong', model=model)
+print(f'{model}: {time.time() - t0:.1f}s -> {r.text!r}')
+"
+```
+
+Then run the full guard demo against real Ollama:
+
+```bash
+python scripts/demo_hallucination_guard.py
+```
+
+See the [README §Verification](../README.md#verification-issue-18-hallucination-guard)
+for the unit-test commands (no live Ollama needed) and what the demo
+script's output should look like.
 
 ---
 
