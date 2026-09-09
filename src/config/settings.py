@@ -88,6 +88,32 @@ class Settings(BaseSettings):
     llm_max_retries: int = Field(default=3, alias="LLM_MAX_RETRIES")
     llm_retry_backoff_seconds: float = Field(default=1.0, alias="LLM_RETRY_BACKOFF_SECONDS")
 
+    # --- Hallucination guard secondary validation (issue 18) ---
+    # A THIRD model role, distinct from `llm_validator_model` (Antares,
+    # which is narrow/vulnerability-localization only and can't produce a
+    # triage arbitration verdict). This one arbitrates when the primary
+    # LLM's triage verdict conflicts with the CNN/LSTM detection layer's
+    # classification for the same alert — see
+    # src/reasoning/hallucination_guard.py.
+    #
+    # The issue names Llama 3.3 (70B) as the reference model; that does
+    # not fit this project's 8GB-RAM / 4GB-VRAM target hardware (see
+    # DESIGN.md § LLM reasoning layer, which already dropped a Llama 3.3
+    # 70B "more capable hardware" tier for the same reason). In practice
+    # this should point at whatever model is actually available for
+    # secondary opinions on the machine running the guard — e.g. a
+    # smaller Llama 3.x variant on a teammate's GPU, or disabled via
+    # `llm_secondary_validation_enabled: false` on hardware that can't
+    # run a third model at all. See docs/install.md §1c.
+    llm_secondary_validator_model: str = Field(default="llama3.3", alias="LLM_SECONDARY_VALIDATOR_MODEL")
+    llm_secondary_validation_enabled: bool = Field(default=True, alias="LLM_SECONDARY_VALIDATION_ENABLED")
+    # Larger/slower models (esp. on CPU-only or borrowed hardware) need a
+    # longer budget than the default llm_request_timeout.
+    llm_secondary_validation_timeout: float = Field(
+        default=180.0, alias="LLM_SECONDARY_VALIDATION_TIMEOUT"
+    )
+    conflict_log_dsn: str = Field(default="", alias="CONFLICT_LOG_DSN")
+
     # --- Antares vulnerability-localization agent ---
     # The model card's recommended tool-call budget — see
     # src/reasoning/antares_client.py for why this is enforced strictly.

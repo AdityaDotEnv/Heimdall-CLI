@@ -65,3 +65,35 @@ def test_llm_model_selection_from_env(monkeypatch):
     assert settings.llm_primary_model == "phi4-mini:3.8b"
     assert settings.llm_validator_model == "cisco-antares-350m:latest"
     assert settings.antares_max_terminal_calls == 10
+
+
+def test_secondary_validator_defaults(monkeypatch):
+    monkeypatch.setenv("WAZUH_API_URL", "https://wazuh.example.com:55000")
+    monkeypatch.setenv("WAZUH_API_USER", "admin")
+    monkeypatch.setenv("WAZUH_API_PASSWORD", "secret")
+    monkeypatch.setenv("POSTGRES_DSN", "postgresql://u:p@localhost/db")
+    monkeypatch.delenv("LLM_SECONDARY_VALIDATOR_MODEL", raising=False)
+    monkeypatch.delenv("LLM_SECONDARY_VALIDATION_ENABLED", raising=False)
+    monkeypatch.delenv("LLM_SECONDARY_VALIDATION_TIMEOUT", raising=False)
+
+    settings = Settings()  # type: ignore[call-arg]
+
+    assert settings.llm_secondary_validator_model == "llama3.3"
+    assert settings.llm_secondary_validation_enabled is True
+    assert settings.llm_secondary_validation_timeout == 180.0
+
+
+def test_secondary_validator_from_env(monkeypatch):
+    monkeypatch.setenv("WAZUH_API_URL", "https://wazuh.example.com:55000")
+    monkeypatch.setenv("WAZUH_API_USER", "admin")
+    monkeypatch.setenv("WAZUH_API_PASSWORD", "secret")
+    monkeypatch.setenv("POSTGRES_DSN", "postgresql://u:p@localhost/db")
+    monkeypatch.setenv("LLM_SECONDARY_VALIDATOR_MODEL", "llama3.2")
+    monkeypatch.setenv("LLM_SECONDARY_VALIDATION_ENABLED", "false")
+    monkeypatch.setenv("LLM_SECONDARY_VALIDATION_TIMEOUT", "30")
+
+    settings = Settings()  # type: ignore[call-arg]
+
+    assert settings.llm_secondary_validator_model == "llama3.2"
+    assert settings.llm_secondary_validation_enabled is False
+    assert settings.llm_secondary_validation_timeout == 30.0

@@ -12,11 +12,19 @@ covering relevance indicators, alert history, log correlation, and IOC
 extraction, sends it to the local Ollama model, and validates the response
 against the `TriageResult` Pydantic schema (with up to 2 format retries).
 
+LLM response validation / hallucination guard: `HallucinationGuard` cross-
+checks the primary LLM's triage verdict against the CNN/LSTM detection
+layer's classification for the same alert, independently re-checks every
+extracted IOC against the source data, and — when either check finds a
+problem — asks a secondary validator model to arbitrate. Conflicts are
+logged with the full triage prompt/response via `ConflictStore` for audit.
+
 Local LLM client: `LLMClient` is the general-purpose, retry/timeout-aware
 client for calling models served by a local Ollama daemon, selecting the
 model per call (`Settings.llm_primary_model` for general reasoning,
 `Settings.llm_validator_model` — Antares — for vulnerability
-localization). `AntaresClient` drives Antares' own agent loop
+localization, `Settings.llm_secondary_validator_model` for hallucination-
+guard arbitration). `AntaresClient` drives Antares' own agent loop
 (chat-template prompting, `<think>`/`<tool_call>` parsing, sandboxed
 terminal execution) on top of `LLMClient`, since that loop doesn't fit the
 simple prompt-in/text-out shape `LLMClient.generate()` and
@@ -26,7 +34,15 @@ simple prompt-in/text-out shape `LLMClient.generate()` and
 from .antares_client import AntaresClient, AntaresConfigError, load_tokenizer
 from .antares_prompts import ANTARES_SYSTEM_PROMPT, ANTARES_TOOLS_SCHEMA, build_vulnerability_user_message
 from .campaign_correlator import CampaignCorrelationError, CampaignCorrelator, parse_campaign_response
+from .conflict_store import ConflictLogRecord, ConflictStore
 from .context_window import ContextWindow, CorrelationContext, RelatedAlert
+from .guard_prompts import build_secondary_validation_prompt
+from .hallucination_guard import (
+    HallucinationGuard,
+    collect_alert_text,
+    compare_verdicts,
+    find_hallucinated_iocs,
+)
 from .llm_client import GenerationResult, LLMClient, LLMClientError
 from .ollama_client import OllamaClient
 from .prompts import CAMPAIGN_QUESTION, build_campaign_prompt
@@ -45,6 +61,13 @@ __all__ = [
     "CampaignCorrelator",
     "CampaignCorrelationError",
     "parse_campaign_response",
+    "HallucinationGuard",
+    "collect_alert_text",
+    "compare_verdicts",
+    "find_hallucinated_iocs",
+    "build_secondary_validation_prompt",
+    "ConflictStore",
+    "ConflictLogRecord",
     "OllamaClient",
     "LLMClient",
     "LLMClientError",
