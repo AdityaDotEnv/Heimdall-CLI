@@ -44,6 +44,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from src.config.settings import get_settings
 from src.models import Alert, Severity
 from src.models.threat_classification import ModelFamily, ThreatClassification
 from src.models.triage_result import ExtractedIOC, TriageResult, TriageVerdict
@@ -101,7 +102,8 @@ def main() -> None:
     args = parser.parse_args()
 
     ollama_host = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
-    secondary_model = os.environ.get("LLM_SECONDARY_VALIDATOR_MODEL", "llama3.3")
+    settings = get_settings()
+    secondary_model = settings.llm_secondary_validator_model
 
     print(f"Ollama host:      {ollama_host}")
     print(f"Secondary model:  {secondary_model}")
@@ -109,7 +111,13 @@ def main() -> None:
 
     llm_client = LLMClient(host=ollama_host, timeout=180.0, max_retries=1)
     store = None if args.no_store else ConflictStore(dsn="sqlite:///demo_conflicts.db")
-    guard = HallucinationGuard(llm_client=llm_client, secondary_model=secondary_model, store=store)
+    guard = HallucinationGuard(
+        llm_client=llm_client,
+        secondary_model=secondary_model,
+        store=store,
+        secondary_validation_enabled=settings.llm_secondary_validation_enabled,
+        secondary_timeout=settings.llm_secondary_validation_timeout,
+    )
 
     alert = _alert()
     ml_classification = ThreatClassification(
