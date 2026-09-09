@@ -46,6 +46,9 @@ class GenerationResult:
     total_tokens: Optional[int]
     duration_seconds: float
     retries: int
+    # SHA-256 hex digest of the registered prompt artifact used for this call,
+    # or None when the call was made with an ad-hoc/unregistered prompt.
+    prompt_hash: Optional[str] = None
 
 
 class LLMClient:
@@ -74,6 +77,7 @@ class LLMClient:
         max_retries: Optional[int] = None,
         json_format: bool = True,
         raw: bool = False,
+        prompt_hash: Optional[str] = None,
     ) -> GenerationResult:
         """Call `model` with `prompt` and return its response plus token
         accounting.
@@ -139,17 +143,20 @@ class LLMClient:
                 else None
             )
 
-            # One structured line per request — the intended source for
-            # cost/resource tracking (AC: "Log token usage per request").
+            # One structured line per request — source for cost/resource
+            # tracking and prompt reproducibility (AC: "Log token usage per
+            # request", "Hash each prompt and log the hash alongside every
+            # LLM call").
             logger.info(
                 "llm_request model=%s prompt_tokens=%s completion_tokens=%s total_tokens=%s "
-                "duration_s=%.2f retries=%d",
+                "duration_s=%.2f retries=%d prompt_hash=%s",
                 model,
                 prompt_tokens,
                 completion_tokens,
                 total_tokens,
                 duration,
                 attempt,
+                prompt_hash,
             )
 
             return GenerationResult(
@@ -160,6 +167,7 @@ class LLMClient:
                 total_tokens=total_tokens,
                 duration_seconds=duration,
                 retries=attempt,
+                prompt_hash=prompt_hash,
             )
 
         # Unreachable — the loop above always returns or raises — but keeps

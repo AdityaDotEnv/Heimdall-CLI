@@ -14,6 +14,8 @@ from src.models import Alert
 from src.models.threat_classification import ModelFamily
 from src.models.triage_result import TriageResult
 
+from .prompt_registry import PromptArtifact, get_prompt_registry
+
 _OUTPUT_SCHEMA = """\
 {
   "verdict": "<agrees_with_llm | agrees_with_ml | inconclusive>",
@@ -70,6 +72,11 @@ Produce ONLY a JSON object with no other text, in this exact schema:
 """
 
 
+def get_secondary_validation_prompt_artifact() -> PromptArtifact:
+    """Return the current secondary-validation prompt artifact from the registry."""
+    return get_prompt_registry().get("secondary-validation")
+
+
 def build_secondary_validation_prompt(
     alert: Alert,
     triage_result: TriageResult,
@@ -77,7 +84,11 @@ def build_secondary_validation_prompt(
     ml_predicted_class: str,
     ml_confidence: float,
 ) -> str:
-    """Build the arbitration prompt sent to the secondary validator model."""
+    """Build the arbitration prompt sent to the secondary validator model.
+
+    Returns the rendered prompt string.  To obtain the prompt hash for LLM
+    logging, call ``get_secondary_validation_prompt_artifact().hash``.
+    """
     host = alert.agent_id or alert.agent_name or "unknown"
     llm_reasoning = (
         "\n".join(f"- {step}" for step in triage_result.reasoning_steps)
@@ -85,7 +96,8 @@ def build_secondary_validation_prompt(
         else "(none provided)"
     )
 
-    return _SECONDARY_VALIDATION_TEMPLATE.format(
+    template = get_secondary_validation_prompt_artifact().template
+    return template.format(
         severity=alert.severity.value,
         rule=alert.rule_description or alert.rule_id or "unknown",
         source_ip=alert.source_ip or "unknown",

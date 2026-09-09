@@ -17,6 +17,7 @@ from typing import Optional
 from src.models import Alert
 
 from .context_window import CorrelationContext
+from .prompt_registry import PromptArtifact, get_prompt_registry
 
 # The exact JSON schema the LLM must produce.  Kept as a constant so that
 # both the initial prompt and the retry prompt reference the same schema.
@@ -143,6 +144,22 @@ Ensure:
 "value", and optionally "context"
 """
 
+# ---------------------------------------------------------------------------
+# Registry accessors — callers use these to get the prompt artifact (and
+# its hash) without changing the str-returning build_*() API.
+# ---------------------------------------------------------------------------
+
+
+def get_triage_prompt_artifact() -> PromptArtifact:
+    """Return the current triage prompt artifact from the registry."""
+    return get_prompt_registry().get("triage")
+
+
+def get_retry_prompt_artifact() -> PromptArtifact:
+    """Return the current triage-retry prompt artifact from the registry."""
+    return get_prompt_registry().get("triage-retry")
+
+
 
 def build_triage_prompt(
     alert: Alert,
@@ -154,6 +171,9 @@ def build_triage_prompt(
     ``log_entries`` accepts additional log lines for the log-correlation
     stage.  If not provided, only the alert's own ``raw_log`` / ``full_log``
     are used.
+
+    Returns the rendered prompt string.  To obtain the prompt hash for LLM
+    logging, call ``get_triage_prompt_artifact().hash``.
     """
     host = alert.agent_id or alert.agent_name or "unknown"
     truncated_note = (
@@ -167,7 +187,8 @@ def build_triage_prompt(
     full_log_text = json.dumps(alert.full_log, indent=2, default=str) if alert.full_log else "(none)"
     log_entries_text = "\n".join(log_entries) if log_entries else "(none)"
 
-    return _TRIAGE_PROMPT_TEMPLATE.format(
+    template = get_triage_prompt_artifact().template
+    return template.format(
         severity=alert.severity.value,
         severity_raw=alert.severity_raw if alert.severity_raw is not None else "n/a",
         rule=alert.rule_description or alert.rule_id or "unknown",
@@ -190,8 +211,13 @@ def build_triage_prompt(
 
 
 def build_retry_prompt(raw_response: str, error_message: str) -> str:
-    """Build the format-reminder prompt sent after a validation failure."""
-    return _RETRY_PROMPT_TEMPLATE.format(
+    """Build the format-reminder prompt sent after a validation failure.
+
+    Returns the rendered prompt string.  To obtain the prompt hash for LLM
+    logging, call ``get_retry_prompt_artifact().hash``.
+    """
+    template = get_retry_prompt_artifact().template
+    return template.format(
         raw_response=raw_response,
         error_message=error_message,
         output_schema=_OUTPUT_SCHEMA,

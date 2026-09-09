@@ -36,7 +36,7 @@ from .antares_prompts import ANTARES_SYSTEM_PROMPT, ANTARES_TOOLS_SCHEMA, build_
 from .campaign_correlator import CampaignCorrelationError, CampaignCorrelator, parse_campaign_response
 from .conflict_store import ConflictLogRecord, ConflictStore
 from .context_window import ContextWindow, CorrelationContext, RelatedAlert
-from .guard_prompts import build_secondary_validation_prompt
+from .guard_prompts import build_secondary_validation_prompt, get_secondary_validation_prompt_artifact
 from .hallucination_guard import (
     HallucinationGuard,
     collect_alert_text,
@@ -45,16 +45,26 @@ from .hallucination_guard import (
 )
 from .llm_client import GenerationResult, LLMClient, LLMClientError
 from .ollama_client import OllamaClient
-from .prompts import CAMPAIGN_QUESTION, build_campaign_prompt
+from .prompt_registry import (
+    PromptArtifact,
+    PromptNotFoundError,
+    PromptRegistry,
+    PromptValidationError,
+    PromptVersionError,
+    get_prompt_registry,
+)
+from .prompts import CAMPAIGN_QUESTION, build_campaign_prompt, get_campaign_prompt_artifact
 from .sandbox import CommandResult, SandboxExecutor
 from .triage import AlertTriager, TriageError
-from .triage_prompts import build_retry_prompt, build_triage_prompt
+from .triage_prompts import build_retry_prompt, build_triage_prompt, get_retry_prompt_artifact, get_triage_prompt_artifact
 
 __all__ = [
     "AlertTriager",
     "TriageError",
     "build_triage_prompt",
     "build_retry_prompt",
+    "get_triage_prompt_artifact",
+    "get_retry_prompt_artifact",
     "ContextWindow",
     "CorrelationContext",
     "RelatedAlert",
@@ -66,13 +76,21 @@ __all__ = [
     "compare_verdicts",
     "find_hallucinated_iocs",
     "build_secondary_validation_prompt",
+    "get_secondary_validation_prompt_artifact",
     "ConflictStore",
     "ConflictLogRecord",
     "OllamaClient",
     "LLMClient",
     "LLMClientError",
     "GenerationResult",
+    "PromptRegistry",
+    "PromptArtifact",
+    "PromptNotFoundError",
+    "PromptVersionError",
+    "PromptValidationError",
+    "get_prompt_registry",
     "build_campaign_prompt",
+    "get_campaign_prompt_artifact",
     "CAMPAIGN_QUESTION",
     "AntaresClient",
     "AntaresConfigError",

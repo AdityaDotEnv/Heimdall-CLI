@@ -60,7 +60,7 @@ from src.models.triage_result import ExtractedIOC, TriageResult, TriageVerdict
 
 from .context_window import CorrelationContext
 from .conflict_store import ConflictStore
-from .guard_prompts import build_secondary_validation_prompt
+from .guard_prompts import build_secondary_validation_prompt, get_secondary_validation_prompt_artifact
 from .llm_client import LLMClient, LLMClientError
 
 logger = logging.getLogger(__name__)
@@ -258,11 +258,13 @@ class HallucinationGuard:
         )
 
         try:
+            sv_hash = get_secondary_validation_prompt_artifact().hash
             gen = self.llm_client.generate(
                 prompt,
                 model=self.secondary_model,
                 timeout=self.secondary_timeout,
                 json_format=True,
+                prompt_hash=sv_hash,
             )
         except LLMClientError as exc:
             logger.warning(

@@ -10,6 +10,7 @@ from __future__ import annotations
 from src.models import Alert
 
 from .context_window import CorrelationContext
+from .prompt_registry import PromptArtifact, get_prompt_registry
 
 CAMPAIGN_QUESTION = "Given these related alerts, does this indicate a campaign?"
 
@@ -37,9 +38,18 @@ part of the same campaign, if any>], "reasoning": "<one or two sentence justific
 """
 
 
+def get_campaign_prompt_artifact() -> PromptArtifact:
+    """Return the current campaign prompt artifact from the registry."""
+    return get_prompt_registry().get("campaign")
+
+
 def build_campaign_prompt(alert: Alert, context: CorrelationContext) -> str:
     """Build the LLM prompt for the campaign-correlation question, embedding
-    the alert and its summarised correlation context."""
+    the alert and its summarised correlation context.
+
+    Returns the rendered prompt string.  To obtain the prompt hash for LLM
+    logging, call ``get_campaign_prompt_artifact().hash``.
+    """
     truncated_note = (
         " — older related alerts were dropped to stay within the context budget"
         if context.truncated
@@ -47,7 +57,8 @@ def build_campaign_prompt(alert: Alert, context: CorrelationContext) -> str:
     )
     related_summary = context.summary_text or "(no related alerts found)"
 
-    return _PROMPT_TEMPLATE.format(
+    template = get_campaign_prompt_artifact().template
+    return template.format(
         alert_id=alert.id,
         alert_ts=alert.ts.isoformat(),
         alert_severity=alert.severity.value,
