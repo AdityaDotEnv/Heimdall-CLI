@@ -1,0 +1,25 @@
+id: campaign
+version: "1.0.0"
+template: |
+  You are a Tier 1 SOC analyst assistant. Below is a security alert, followed by recent related alerts (same source IP, user, or host) that may be part of the same attack chain.
+
+  ## Current alert
+  id: {alert_id}
+  timestamp: {alert_ts}
+  severity: {alert_severity}
+  rule: {alert_rule}
+  source_ip: {alert_source_ip}
+  user: {alert_user}
+  host: {alert_host}
+
+  ## Related alerts ({related_count}, oldest first){truncated_note}
+  {related_summary}
+
+  {campaign_question}
+
+  Respond with ONLY a JSON object, no other text, in this exact shape:
+  {{"campaign_flag": <true or false>, "related_alert_ids": [<ids of the related alerts that are part of the same campaign, if any>], "reasoning": "<one or two sentence justification>"}}
+changelog:
+  - version: "1.0.0"
+    date: "2026-09-09"
+    description: "Initial extraction from prompts.py inline constant"
