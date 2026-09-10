@@ -14,28 +14,10 @@ from .prompt_registry import PromptArtifact, get_prompt_registry
 
 CAMPAIGN_QUESTION = "Given these related alerts, does this indicate a campaign?"
 
-_PROMPT_TEMPLATE = """You are a Tier 1 SOC analyst assistant. Below is a security alert, \
-followed by recent related alerts (same source IP, user, or host) that may be part of the \
-same attack chain.
-
-## Current alert
-id: {alert_id}
-timestamp: {alert_ts}
-severity: {alert_severity}
-rule: {alert_rule}
-source_ip: {alert_source_ip}
-user: {alert_user}
-host: {alert_host}
-
-## Related alerts ({related_count}, oldest first){truncated_note}
-{related_summary}
-
-{campaign_question}
-
-Respond with ONLY a JSON object, no other text, in this exact shape:
-{{"campaign_flag": <true or false>, "related_alert_ids": [<ids of the related alerts that are \
-part of the same campaign, if any>], "reasoning": "<one or two sentence justification>"}}
-"""
+# NOTE: the campaign prompt body now lives in prompts/campaign.yaml, loaded
+# via PromptRegistry (see get_campaign_prompt_artifact below). It was
+# previously an inline string constant here; edit the YAML artifact, not
+# this module, to change prompt content.
 
 
 def get_campaign_prompt_artifact() -> PromptArtifact:

@@ -23,53 +23,11 @@ _OUTPUT_SCHEMA = """\
   "reasoning": "<short justification grounded only in the data below>"
 }"""
 
-_SECONDARY_VALIDATION_TEMPLATE = """\
-You are a second-opinion reviewer in a SOC alert-triage pipeline. Two \
-independent classifiers disagree about the same alert, and your job is to \
-arbitrate — NOT to re-run triage from scratch, and NOT to introduce facts \
-that are not present below.
-
----
-
-## Alert summary
-
-- Severity: {severity}
-- Rule: {rule}
-- Source IP: {source_ip}
-- Destination IP: {dest_ip}
-- User: {user}
-- Host: {host}
-
----
-
-## Classifier A — LLM triage (primary reasoning model)
-
-Verdict: {llm_verdict}
-Confidence: {llm_confidence}
-
-Reasoning steps:
-{llm_reasoning}
-
----
-
-## Classifier B — {ml_model_family} (ML detection model)
-
-Predicted class: {ml_predicted_class}
-Confidence: {ml_confidence}
-
----
-
-## Your task
-
-Decide which classifier's call is better supported by the alert summary \
-above, or whether the disagreement is genuinely inconclusive given the \
-available evidence. Do not invent additional evidence. Do not simply \
-average the two confidences — reason about which conclusion the alert \
-data actually supports.
-
-Produce ONLY a JSON object with no other text, in this exact schema:
-{output_schema}
-"""
+# NOTE: the secondary-validation prompt body now lives in
+# prompts/secondary-validation.yaml, loaded via PromptRegistry (see
+# get_secondary_validation_prompt_artifact below). It was previously an
+# inline string constant here; edit the YAML artifact, not this module,
+# to change prompt content.
 
 
 def get_secondary_validation_prompt_artifact() -> PromptArtifact:
