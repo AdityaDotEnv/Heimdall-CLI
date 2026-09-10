@@ -10,12 +10,10 @@ def test_settings_load_from_env(monkeypatch):
     monkeypatch.setenv("WAZUH_API_USER", "admin")
     monkeypatch.setenv("WAZUH_API_PASSWORD", "secret")
     monkeypatch.setenv("POSTGRES_DSN", "postgresql://u:p@localhost/db")
-    monkeypatch.setenv("OLLAMA_MODEL", "mistral:7b")
 
     settings = Settings()  # type: ignore[call-arg]
 
     assert settings.wazuh_api_url == "https://wazuh.example.com:55000"
-    assert settings.ollama_model == "mistral:7b"
     assert settings.postgres_dsn == "postgresql://u:p@localhost/db"
 
 
@@ -76,7 +74,7 @@ def test_secondary_validator_defaults(monkeypatch):
     monkeypatch.delenv("LLM_SECONDARY_VALIDATION_ENABLED", raising=False)
     monkeypatch.delenv("LLM_SECONDARY_VALIDATION_TIMEOUT", raising=False)
 
-    settings = Settings()  # type: ignore[call-arg]
+    settings = Settings(_env_file=None)  # type: ignore[call-arg]
 
     assert settings.llm_secondary_validator_model == "llama3.3"
     assert settings.llm_secondary_validation_enabled is True

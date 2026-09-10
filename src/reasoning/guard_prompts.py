@@ -14,6 +14,8 @@ from src.models import Alert
 from src.models.threat_classification import ModelFamily
 from src.models.triage_result import TriageResult
 
+from .prompt_registry import PromptArtifact, get_prompt_registry
+
 _OUTPUT_SCHEMA = """\
 {
   "verdict": "<agrees_with_llm | agrees_with_ml | inconclusive>",
@@ -21,53 +23,16 @@ _OUTPUT_SCHEMA = """\
   "reasoning": "<short justification grounded only in the data below>"
 }"""
 
-_SECONDARY_VALIDATION_TEMPLATE = """\
-You are a second-opinion reviewer in a SOC alert-triage pipeline. Two \
-independent classifiers disagree about the same alert, and your job is to \
-arbitrate — NOT to re-run triage from scratch, and NOT to introduce facts \
-that are not present below.
+# NOTE: the secondary-validation prompt body now lives in
+# prompts/secondary-validation.yaml, loaded via PromptRegistry (see
+# get_secondary_validation_prompt_artifact below). It was previously an
+# inline string constant here; edit the YAML artifact, not this module,
+# to change prompt content.
 
----
 
-## Alert summary
-
-- Severity: {severity}
-- Rule: {rule}
-- Source IP: {source_ip}
-- Destination IP: {dest_ip}
-- User: {user}
-- Host: {host}
-
----
-
-## Classifier A — LLM triage (primary reasoning model)
-
-Verdict: {llm_verdict}
-Confidence: {llm_confidence}
-
-Reasoning steps:
-{llm_reasoning}
-
----
-
-## Classifier B — {ml_model_family} (ML detection model)
-
-Predicted class: {ml_predicted_class}
-Confidence: {ml_confidence}
-
----
-
-## Your task
-
-Decide which classifier's call is better supported by the alert summary \
-above, or whether the disagreement is genuinely inconclusive given the \
-available evidence. Do not invent additional evidence. Do not simply \
-average the two confidences — reason about which conclusion the alert \
-data actually supports.
-
-Produce ONLY a JSON object with no other text, in this exact schema:
-{output_schema}
-"""
+def get_secondary_validation_prompt_artifact() -> PromptArtifact:
+    """Return the current secondary-validation prompt artifact from the registry."""
+    return get_prompt_registry().get("secondary-validation")
 
 
 def build_secondary_validation_prompt(
@@ -77,7 +42,11 @@ def build_secondary_validation_prompt(
     ml_predicted_class: str,
     ml_confidence: float,
 ) -> str:
-    """Build the arbitration prompt sent to the secondary validator model."""
+    """Build the arbitration prompt sent to the secondary validator model.
+
+    Returns the rendered prompt string.  To obtain the prompt hash for LLM
+    logging, call ``get_secondary_validation_prompt_artifact().hash``.
+    """
     host = alert.agent_id or alert.agent_name or "unknown"
     llm_reasoning = (
         "\n".join(f"- {step}" for step in triage_result.reasoning_steps)
@@ -85,7 +54,8 @@ def build_secondary_validation_prompt(
         else "(none provided)"
     )
 
-    return _SECONDARY_VALIDATION_TEMPLATE.format(
+    template = get_secondary_validation_prompt_artifact().template
+    return template.format(
         severity=alert.severity.value,
         rule=alert.rule_description or alert.rule_id or "unknown",
         source_ip=alert.source_ip or "unknown",
