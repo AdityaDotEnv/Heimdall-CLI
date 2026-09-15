@@ -9,6 +9,13 @@ from .alert import Alert, Severity
 from .antares_result import AntaresResult, AntaresToolCall
 from .campaign_correlation import CampaignCorrelation
 from .disk_forensics import DiskForensicResult
+from .conflict import (
+    ConflictRecord,
+    ConflictStatus,
+    HallucinatedIOC,
+    SecondaryValidation,
+    SecondaryValidationVerdict,
+)
 from .forensic_report import ForensicReport, IOC, InvestigationStatus, TimelineEvent
 from .llm_response import LLMResponse, ReasoningStep, ToolCall
 from .network_flow import NetworkFlow, Protocol
@@ -23,6 +30,11 @@ __all__ = [
     "AntaresToolCall",
     "CampaignCorrelation",
     "DiskForensicResult",
+    "ConflictRecord",
+    "ConflictStatus",
+    "HallucinatedIOC",
+    "SecondaryValidation",
+    "SecondaryValidationVerdict",
     "ExtractedIOC",
     "ForensicReport",
     "IOC",

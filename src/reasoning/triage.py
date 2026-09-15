@@ -26,7 +26,7 @@ from src.models.triage_result import TriageResult
 
 from .context_window import CorrelationContext
 from .llm_client import LLMClient
-from .triage_prompts import build_retry_prompt, build_triage_prompt
+from .triage_prompts import build_retry_prompt, build_triage_prompt, get_retry_prompt_artifact, get_triage_prompt_artifact
 
 logger = logging.getLogger(__name__)
 
@@ -163,9 +163,10 @@ class AlertTriager:
         """
         prompt = build_triage_prompt(alert, context, log_entries)
         input_text = _collect_input_text(alert, context, log_entries)
+        triage_hash = get_triage_prompt_artifact().hash
 
         # Initial attempt.
-        gen = self.llm_client.generate(prompt, model=self.model, json_format=True)
+        gen = self.llm_client.generate(prompt, model=self.model, json_format=True, prompt_hash=triage_hash)
         raw_text = gen.text
 
         last_error: str = ""
@@ -194,8 +195,9 @@ class AlertTriager:
                 # If retries remain, send a format-reminder prompt.
                 if attempt < self.max_format_retries:
                     retry_prompt = build_retry_prompt(raw_text, last_error)
+                    retry_hash = get_retry_prompt_artifact().hash
                     gen = self.llm_client.generate(
-                        retry_prompt, model=self.model, json_format=True
+                        retry_prompt, model=self.model, json_format=True, prompt_hash=retry_hash
                     )
                     raw_text = gen.text
 

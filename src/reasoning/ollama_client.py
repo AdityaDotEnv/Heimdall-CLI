@@ -40,9 +40,10 @@ class OllamaClient:
         self.session = session or requests.Session()
         self._client = LLMClient(host=host, timeout=timeout, max_retries=max_retries, session=self.session)
 
-    def generate(self, prompt: str, json_format: bool = True) -> str:
+    def generate(self, prompt: str, json_format: bool = True, prompt_hash: Optional[str] = None) -> str:
         """Send `prompt` to the configured model and return its raw response
         text. `json_format=True` sets Ollama's `format: "json"` option, which
         constrains the model to emit valid JSON — used by the campaign
         correlation prompt, which asks for a structured verdict."""
-        return self._client.generate(prompt, model=self.model, json_format=json_format).text
+        return self._client.generate(prompt, model=self.model, json_format=json_format, prompt_hash=prompt_hash).text
+

@@ -164,11 +164,52 @@ are both complete. Milestone 4 (LLM Reasoning Layer) is in progress.
 | Antares-350M agent loop (chat-template prompts, `<think>`/`<tool_call>` parsing, sandboxed terminal execution, 15-call budget) | `src/reasoning/antares_client.py`, `src/reasoning/sandbox.py` | ✅ |
 | Model selection config (`primary=phi4-mini`, `validator=cisco-antares-350m`) | `src/config/settings.py` | ✅ |
 | Ollama pulls both models automatically on startup | `scripts/ollama-entrypoint.sh` | ⚠️ `phi4-mini` only — `cisco-antares-350m` is gated on Hugging Face and needs a one-time manual pull, see [docs/install.md §1b](docs/install.md#1b-local-llm-setup-phi4-mini--antares-350m) |
-| Chain-of-thought triage reasoning over detection + XAI output | — | ⏳ not started |
+| Cross-alert campaign correlation | `src/reasoning/campaign_correlator.py` | ✅ |
+| Chain-of-thought triage reasoning (Kersten 4-stage: relevance, history, log correlation, IOC extraction) over detection + XAI output | `src/reasoning/triage.py`, `src/reasoning/triage_prompts.py` | ✅ |
+| LLM response validation / hallucination guard (verdict cross-check vs CNN/LSTM, IOC grounding check, secondary-model arbitration, audit log) | `src/reasoning/hallucination_guard.py`, `src/reasoning/conflict_store.py` | ✅ |
 
-Issue #15 (Ollama + phi4-mini + Antares-350M setup) is implemented and
-tested — `pytest tests/reasoning` is green. The remainder of Milestone 4
-(wiring reasoning into actual triage decisions) is still open.
+Issues #15 (Ollama + phi4-mini + Antares-350M setup), #16 (chain-of-thought
+triage prompt), #17 (cross-alert campaign correlation), and #18 (LLM
+response validation / hallucination guard) are implemented and tested —
+`pytest tests/reasoning` is green (one unrelated pre-existing failure in
+`tests/test_config.py::test_settings_load_from_env` references a dead
+`Settings.ollama_model` field that was already removed before issue #18;
+not touched here).
+
+### Hallucination guard (issue #18)
+
+`HallucinationGuard` runs two independent checks on every triage result:
+
+1. **Verdict cross-check** — the primary LLM's `TriageVerdict`
+   (escalate/monitor → "malicious", benign → "benign") is compared against
+   the CNN/LSTM detection layer's `ThreatClassification.predicted_class`
+   (anything other than `"benign"` → "malicious") for the same alert.
+   Disagreement is flagged `CONFLICT`; `insufficient_data` verdicts are
+   marked `INSUFFICIENT_DATA` rather than forced into a false
+   agreement/conflict.
+2. **IOC grounding check** — every IOC the LLM claims to have extracted is
+   independently re-checked against the alert/log/context text it was
+   given. A value that doesn't actually appear there is recorded as a
+   `HallucinatedIOC`. This runs independently of the lighter grounding
+   check `AlertTriager` already does internally (see
+   `src/reasoning/triage.py` docstring) — the guard's version is the
+   auditable, standalone one.
+
+When either check finds a problem, a **secondary validator model**
+arbitrates (`Settings.llm_secondary_validator_model`, distinct from
+`Settings.llm_validator_model`/Antares — see
+[docs/install.md §1c](docs/install.md#1c-hallucination-guard-secondary-validator)
+for why and how to configure it on constrained hardware). The secondary
+call is best-effort: transport failures or unparseable responses are
+logged and the guard still returns a usable `ConflictRecord` with
+`secondary_validation=None` rather than failing the whole check.
+
+Every non-`AGREEMENT` result (or one with hallucinated IOCs) is persisted
+via `ConflictStore` with the full triage prompt and raw response, for
+audit. Run `pytest tests/reasoning/test_hallucination_guard.py` for the
+full test suite, or `python scripts/demo_hallucination_guard.py` against a
+real Ollama instance for a live sanity check — see
+[Verification](#verification-issue-18-hallucination-guard) below.
 
 ### Known gap: ingestion is not yet wired to classification
 
@@ -390,6 +431,36 @@ reason.
 > feature names while inference supplies an array. This does not prevent
 > classification, but the preprocessing path should be made consistent in
 > a future cleanup.
+
+---
+
+### Verification (issue #18: hallucination guard)
+
+```bash
+# Full guard test suite (mocked Ollama HTTP layer, no live model needed)
+pytest tests/reasoning/test_hallucination_guard.py tests/reasoning/test_conflict_store.py -v
+
+# Settings for the secondary validator model
+pytest tests/test_config.py -k secondary_validator -v
+
+# Whole reasoning-layer suite, to confirm nothing else regressed
+pytest tests/reasoning -q
+```
+
+For a live sanity check against a real Ollama instance (requires
+`phi4-mini` and the configured `LLM_SECONDARY_VALIDATOR_MODEL` both
+pulled — see [docs/install.md §1c](docs/install.md#1c-hallucination-guard-secondary-validator)):
+
+```bash
+python scripts/demo_hallucination_guard.py
+```
+
+This runs two canned scenarios end to end — a verdict conflict (LLM says
+benign, ML model says attack) and a hallucinated IOC (verdicts agree, but
+one extracted IOC never appeared in the alert data) — and prints the
+resulting `ConflictRecord` for each, including the secondary validator's
+arbitration. Pass `--no-store` to skip writing to the demo SQLite
+conflict log (`demo_conflicts.db`).
 
 ---
 

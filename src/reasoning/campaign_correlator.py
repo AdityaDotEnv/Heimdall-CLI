@@ -17,7 +17,7 @@ from src.wazuh.storage import AlertStore
 
 from .context_window import ContextWindow
 from .ollama_client import OllamaClient
-from .prompts import build_campaign_prompt
+from .prompts import build_campaign_prompt, get_campaign_prompt_artifact
 
 # Strips ```json ... ``` / ``` ... ``` fences some models wrap JSON in
 # despite being asked for raw JSON.
@@ -84,7 +84,8 @@ class CampaignCorrelator:
     def correlate(self, alert: Alert) -> CampaignCorrelation:
         context = self.context_window.build(alert)
         prompt = build_campaign_prompt(alert, context)
-        response_text = self.llm.generate(prompt)
+        campaign_hash = get_campaign_prompt_artifact().hash
+        response_text = self.llm.generate(prompt, prompt_hash=campaign_hash)
 
         known_ids = {related.alert.id for related in context.related_alerts}
         result = parse_campaign_response(

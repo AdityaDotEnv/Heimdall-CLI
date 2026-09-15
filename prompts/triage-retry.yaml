@@ -1,0 +1,23 @@
+id: triage-retry
+version: "1.0.0"
+template: |
+  Your previous response could not be parsed as valid JSON matching the required schema.
+
+  Error: {error_message}
+
+  Your raw response was:
+  {raw_response}
+
+  Respond with ONLY a JSON object matching this exact schema — no other text, no markdown fences, no commentary:
+  {output_schema}
+
+  Ensure:
+  - "verdict" is one of: escalate, monitor, benign, insufficient_data
+  - "confidence" is a float between 0.0 and 1.0
+  - "reasoning_steps" is a non-empty list of strings
+  - "recommended_actions" is a non-empty list of strings
+  - "extracted_iocs" is a list (can be empty) of objects with "ioc_type", "value", and optionally "context"
+changelog:
+  - version: "1.0.0"
+    date: "2026-09-09"
+    description: "Initial extraction from triage_prompts.py inline constant"

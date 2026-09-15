@@ -17,6 +17,7 @@ from typing import Optional
 from src.models import Alert
 
 from .context_window import CorrelationContext
+from .prompt_registry import PromptArtifact, get_prompt_registry
 
 # The exact JSON schema the LLM must produce.  Kept as a constant so that
 # both the initial prompt and the retry prompt reference the same schema.
@@ -32,116 +33,27 @@ _OUTPUT_SCHEMA = """\
   ]
 }"""
 
-_TRIAGE_PROMPT_TEMPLATE = """\
-You are a Tier 1 SOC analyst assistant performing structured alert triage.
+# NOTE: the triage and triage-retry prompt bodies now live in
+# prompts/triage.yaml and prompts/triage-retry.yaml, loaded via
+# PromptRegistry (see get_triage_prompt_artifact / get_retry_prompt_artifact
+# below). They were previously inline string constants here; edit the YAML
+# artifacts, not this module, to change prompt content.
 
-Analyse the alert below by working through the following four stages in order. \
-After completing all four stages, produce a single JSON verdict.
+# ---------------------------------------------------------------------------
+# Registry accessors — callers use these to get the prompt artifact (and
+# its hash) without changing the str-returning build_*() API.
+# ---------------------------------------------------------------------------
 
----
 
-## Stage 1 — Relevance Indicators
+def get_triage_prompt_artifact() -> PromptArtifact:
+    """Return the current triage prompt artifact from the registry."""
+    return get_prompt_registry().get("triage")
 
-Evaluate how relevant and significant this alert is based on the available fields:
 
-- Severity: {severity} (raw: {severity_raw})
-- Rule: {rule}
-- MITRE ATT&CK tactics: {mitre_tactics}
-- MITRE ATT&CK techniques: {mitre_techniques}
-- Source IP: {source_ip}
-- Destination IP: {dest_ip}
-- User: {user}
-- Host: {host}
-- Source: {source}
-- Decoder: {decoder}
+def get_retry_prompt_artifact() -> PromptArtifact:
+    """Return the current triage-retry prompt artifact from the registry."""
+    return get_prompt_registry().get("triage-retry")
 
-Consider whether the alert involves privileged accounts, critical assets, \
-known-dangerous rule categories, or high-severity indicators.
-
----
-
-## Stage 2 — Alert History
-
-Consider the following recent related alerts (same source IP, user, or host) \
-and whether historical context increases or decreases the significance of the \
-current alert.
-
-Related alerts ({related_count}, oldest first){truncated_note}:
-{related_summary}
-
-Look for:
-- Repeated activity from the same source
-- Escalating severity over time
-- Patterns consistent with multi-stage attacks
-- Evidence that this is routine/expected activity
-
----
-
-## Stage 3 — Log Correlation
-
-Correlate the alert with the available log data below. Look for supporting \
-events, temporal relationships, related entities, suspicious sequences, \
-contradictory evidence, or evidence that the alert is benign.
-
-### Alert raw log
-{raw_log}
-
-### Alert full log (structured)
-{full_log}
-
-### Additional correlated log entries
-{log_entries}
-
----
-
-## Stage 4 — IOC Extraction
-
-Identify Indicators of Compromise from the data provided in the previous \
-stages. Potential IOC types: IP addresses, domains, URLs, hashes, file paths, \
-usernames, email addresses.
-
-CRITICAL RULE: Only report an IOC when its value is explicitly present in \
-the supplied alert, alert history, or log data. Never invent, infer, \
-fabricate, or complete an IOC. If no IOCs are present, return an empty list.
-
----
-
-## Output
-
-Produce ONLY a JSON object with no other text, in this exact schema:
-{output_schema}
-
-The ``reasoning_steps`` must contain concise, auditable, evidence-based \
-summaries of the reasoning used to reach the verdict. For example:
-- "Alert involves a privileged account."
-- "A related failed-login sequence occurred within the same time window."
-- "The source IP is present in the supplied IOC data."
-
-Do not include internal chain-of-thought or private reasoning. Only include \
-decision-relevant observations supported by the supplied data.
-"""
-
-_RETRY_PROMPT_TEMPLATE = """\
-Your previous response could not be parsed as valid JSON matching the \
-required schema.
-
-Error: {error_message}
-
-Your raw response was:
-{raw_response}
-
-Respond with ONLY a JSON object matching this exact schema — no other text, \
-no markdown fences, no commentary:
-{output_schema}
-
-Ensure:
-- "verdict" is one of: escalate, monitor, benign, insufficient_data
-- "confidence" is a float between 0.0 and 1.0
-- "reasoning_steps" is a non-empty list of strings
-- "recommended_actions" is a non-empty list of strings
-- "extracted_iocs" is a list (can be empty) of objects with "ioc_type", \
-"value", and optionally "context"
-"""
 
 
 def build_triage_prompt(
@@ -154,6 +66,9 @@ def build_triage_prompt(
     ``log_entries`` accepts additional log lines for the log-correlation
     stage.  If not provided, only the alert's own ``raw_log`` / ``full_log``
     are used.
+
+    Returns the rendered prompt string.  To obtain the prompt hash for LLM
+    logging, call ``get_triage_prompt_artifact().hash``.
     """
     host = alert.agent_id or alert.agent_name or "unknown"
     truncated_note = (
@@ -167,7 +82,8 @@ def build_triage_prompt(
     full_log_text = json.dumps(alert.full_log, indent=2, default=str) if alert.full_log else "(none)"
     log_entries_text = "\n".join(log_entries) if log_entries else "(none)"
 
-    return _TRIAGE_PROMPT_TEMPLATE.format(
+    template = get_triage_prompt_artifact().template
+    return template.format(
         severity=alert.severity.value,
         severity_raw=alert.severity_raw if alert.severity_raw is not None else "n/a",
         rule=alert.rule_description or alert.rule_id or "unknown",
@@ -190,8 +106,13 @@ def build_triage_prompt(
 
 
 def build_retry_prompt(raw_response: str, error_message: str) -> str:
-    """Build the format-reminder prompt sent after a validation failure."""
-    return _RETRY_PROMPT_TEMPLATE.format(
+    """Build the format-reminder prompt sent after a validation failure.
+
+    Returns the rendered prompt string.  To obtain the prompt hash for LLM
+    logging, call ``get_retry_prompt_artifact().hash``.
+    """
+    template = get_retry_prompt_artifact().template
+    return template.format(
         raw_response=raw_response,
         error_message=error_message,
         output_schema=_OUTPUT_SCHEMA,

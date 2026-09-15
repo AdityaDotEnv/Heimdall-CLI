@@ -21,3 +21,11 @@ ti_rate_limit_per_minute: 30
 # Network traffic capture (issue 7)
 network_capture_interface: lo
 network_flow_idle_timeout_seconds: 120
+
+# Hallucination guard secondary validator (issue 18). Not a secret — the
+# model name/toggle/timeout are convenience defaults; the audit-log DSN
+# (CONFLICT_LOG_DSN) is left unset here since it belongs in .env when set
+# at all (falls back to POSTGRES_DSN when blank).
+llm_secondary_validator_model: llama3.2
+llm_secondary_validation_enabled: true
+llm_secondary_validation_timeout: 180
