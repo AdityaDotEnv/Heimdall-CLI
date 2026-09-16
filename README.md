@@ -62,6 +62,21 @@ Heimdall-CLI deliberately runs Wazuh's manager without its indexer/dashboard sta
 
 ## Getting Started
 
+### Disk image forensics
+
+Install native forensic dependencies with `./setup_env.sh`, then analyze an
+E01, raw, DD, or IMG image without loading it into memory:
+
+```bash
+python -m disk_forensics analyze evidence.E01 --output result.json
+```
+
+Use `--recover-content` only when recovered deleted-file content is required;
+it streams each file to `evidence.E01.recovered/`. Filesystem traversal uses
+1 MiB chunks. Evidence lists cap at 500,000 records by default; surplus rows
+go to an adjacent `.forensics.jsonl` sidecar. Tune the cap and materialisation
+guard with `--entry-cap` and `--max-memory-mb`.
+
 Heimdall-CLI supports two setup strategies. Complete installation steps can be found in [docs/install.md](docs/install.md).
 
 ### 1. Native Setup (Primary & Required)
