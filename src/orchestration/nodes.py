@@ -19,6 +19,12 @@ from datetime import datetime, timezone
 from typing import Any
 
 from src.models.alert import Alert
+from src.orchestration.agents import (
+    AnalysisAgent,
+    DetectionAgent,
+    ForensicsAgent,
+    ReportingAgent,
+)
 from src.orchestration.state import InvestigationState, NodeStatus, NodeTiming
 
 logger = logging.getLogger(__name__)
@@ -115,6 +121,18 @@ class InvestigationNodes:
         self.report_generator = report_generator
         self.volatility_plugins = tuple(volatility_plugins)
 
+        # The nodes are adapters: LangGraph state plumbing and latency
+        # recording live here, the actual responsibilities live on the agents,
+        # so the graph and the crew can never drift apart.
+        self.detection_agent = DetectionAgent(detector=detector, explainer=explainer)
+        self.analysis_agent = AnalysisAgent(triager=triager, context_window=context_window)
+        self.forensics_agent = ForensicsAgent(
+            forensics_client=forensics_client,
+            disk_client=disk_client,
+            volatility_plugins=self.volatility_plugins,
+        )
+        self.reporting_agent = ReportingAgent(report_generator=report_generator)
+
     # --- ingest ----------------------------------------------------------- #
 
     @timed_node("ingest")
@@ -133,11 +151,13 @@ class InvestigationNodes:
     @timed_node("detect")
     def detect(self, state: InvestigationState) -> NodeResult:
         """Run the ML detection layer over the alert."""
-        if self.detector is None:
+        if not self.detection_agent.available:
             return skipped("no detector configured")
 
         alert = Alert.model_validate(state["alert"])
-        classification = self.detector.predict_from_alerts([alert])
+        # The explain node attaches attributions separately, so detection runs
+        # without them here rather than doing the work twice.
+        classification = self.detection_agent.run(alert, explain=False)
         return {
             "classification": _as_dict(classification),
             "__detail__": _describe(classification, "classification"),
@@ -161,12 +181,11 @@ class InvestigationNodes:
     @timed_node("reason")
     def reason(self, state: InvestigationState) -> NodeResult:
         """Ask the LLM for a triage verdict, with correlation context."""
-        if self.triager is None:
+        if not self.analysis_agent.available:
             return skipped("no triager configured")
 
         alert = Alert.model_validate(state["alert"])
-        context = self.context_window.build(alert) if self.context_window is not None else None
-        result = self.triager.triage(alert, context)
+        result = self.analysis_agent.run(alert)
         payload = _as_dict(result)
         verdict = payload.get("verdict")
         confidence = payload.get("confidence")
@@ -185,25 +204,9 @@ class InvestigationNodes:
         if not memory_path and not disk_path:
             return skipped("no memory or disk image supplied")
 
-        evidence: dict[str, Any] = {}
-        problems: list[str] = []
-
-        if memory_path and self.forensics_client is not None:
-            try:
-                evidence["volatility"] = {
-                    plugin: self.forensics_client.run_plugin(memory_path, plugin)
-                    for plugin in self.volatility_plugins
-                }
-                evidence["volatility_plugins_run"] = list(self.volatility_plugins)
-            except Exception as exc:
-                # One unusable image must not cost us the other.
-                problems.append(f"memory: {type(exc).__name__}: {exc}")
-
-        if disk_path and self.disk_client is not None:
-            try:
-                evidence["disk"] = _as_dict(self.disk_client.analyze(disk_path))
-            except Exception as exc:
-                problems.append(f"disk: {type(exc).__name__}: {exc}")
+        # One unusable image must not cost us the other, so the agent returns
+        # problems alongside whatever evidence it did recover.
+        evidence, problems = self.forensics_agent.run(memory_path, disk_path)
 
         if not evidence:
             return skipped("; ".join(problems) or "no forensic client configured")
@@ -221,29 +224,18 @@ class InvestigationNodes:
     @timed_node("report")
     def report(self, state: InvestigationState) -> NodeResult:
         """Build the final ForensicReport from everything gathered."""
-        if self.report_generator is None:
+        if not self.reporting_agent.available:
             return skipped("no report generator configured")
-
-        from src.forensics.timeline import build_timeline
-        from src.models.disk_forensics import DiskForensicResult
 
         alert = Alert.model_validate(state["alert"])
         evidence = state.get("forensics") or {}
+        timeline = self.reporting_agent.build_timeline(alert, evidence)
 
-        disk_payload = evidence.get("disk")
-        timeline = build_timeline(
-            volatility=evidence.get("volatility"),
-            disk=DiskForensicResult(**disk_payload) if disk_payload else None,
-            alerts=[alert],
-        )
-
-        report = self.report_generator.generate(
+        report = self.reporting_agent.run(
             alert,
-            timeline,
-            llm_summary=None,
+            evidence,
             memory_image_path=state.get("memory_image_path"),
             disk_image_path=state.get("disk_image_path"),
-            volatility_plugins_run=evidence.get("volatility_plugins_run", []),
         )
         return {
             "report": _as_dict(report),
