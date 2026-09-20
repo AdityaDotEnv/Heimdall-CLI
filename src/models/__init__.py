@@ -16,7 +16,7 @@ from .conflict import (
     SecondaryValidation,
     SecondaryValidationVerdict,
 )
-from .forensic_report import ForensicReport, IOC, InvestigationStatus, TimelineEvent
+from .forensic_report import PHASE_ORDER, AttackPhase, ForensicReport, IOC, InvestigationStatus, TimelineEvent
 from .llm_response import LLMResponse, ReasoningStep, ToolCall
 from .network_flow import NetworkFlow, Protocol
 from .threat_classification import FeatureAttribution, ModelFamily, ThreatClassification
@@ -36,6 +36,8 @@ __all__ = [
     "SecondaryValidation",
     "SecondaryValidationVerdict",
     "ExtractedIOC",
+    "AttackPhase",
+    "PHASE_ORDER",
     "ForensicReport",
     "IOC",
     "InvestigationStatus",
