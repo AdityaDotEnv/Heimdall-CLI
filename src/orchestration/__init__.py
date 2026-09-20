@@ -8,13 +8,29 @@ from .graph import (
     route_after_reason,
     sqlite_checkpointer,
 )
+from .agents import (
+    AgentError,
+    AnalysisAgent,
+    DetectionAgent,
+    ForensicsAgent,
+    InvestigationCrew,
+    LLMVerdict,
+    ReportingAgent,
+)
 from .nodes import InvestigationNodes
 from .state import InvestigationState, NodeTiming, slowest_node, timing_summary, total_duration_ms
 
 __all__ = [
     "BENIGN_SKIP_CONFIDENCE",
     "NODE_SEQUENCE",
+    "AgentError",
+    "AnalysisAgent",
+    "DetectionAgent",
+    "ForensicsAgent",
+    "InvestigationCrew",
     "InvestigationNodes",
+    "LLMVerdict",
+    "ReportingAgent",
     "InvestigationRunner",
     "InvestigationState",
     "NodeTiming",
