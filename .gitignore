@@ -66,6 +66,12 @@ data/external/
 *.pcap
 *.pcapng
 
+# ...except the small synthetic fixtures the preprocess smoke tests run on.
+# These are generated, carry no real capture data, and must be checked in or
+# tests/scripts/test_preprocess.py silently covers only the datasets whose
+# fixture happens not to be a .csv.
+!fixtures/datasets/**/*.csv
+
 # Ollama local model cache
 .ollama/
 antares-350m-tokenizer/
@@ -117,3 +123,10 @@ temp/
 *.wazuh_alert_offset
 .run/
 *.jounrnalctl_cursor
+
+# Runtime cursors written by the collectors on each run (see
+# src/wazuh/client.py and collectors/journalctl_collector.py). These are
+# machine-local -- the Wazuh offset records an inode from one filesystem --
+# so committing them dirties every working tree and conflicts on every merge.
+.journalctl_cursor
+.wazuh_alert_offset
