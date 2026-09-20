@@ -21,6 +21,13 @@ from .llm_response import LLMResponse, ReasoningStep, ToolCall
 from .network_flow import NetworkFlow, Protocol
 from .threat_classification import FeatureAttribution, ModelFamily, ThreatClassification
 from .threat_intel import IndicatorType, SourceResult, ThreatIntelResult, Verdict
+from .trend_alert import (
+    EntityVolume,
+    TrendAlert,
+    TrendSeverity,
+    WatchlistEntry,
+    WindowStats,
+)
 from .triage_result import ExtractedIOC, TriageResult, TriageVerdict
 
 __all__ = [
@@ -53,6 +60,11 @@ __all__ = [
     "IndicatorType",
     "SourceResult",
     "ThreatIntelResult",
+    "EntityVolume",
+    "TrendAlert",
+    "TrendSeverity",
+    "WatchlistEntry",
+    "WindowStats",
     "TriageResult",
     "TriageVerdict",
     "Verdict",
