@@ -12,6 +12,17 @@ from .benchmark import (
     run_lstm,
     windows_for_lstm,
 )
+from .xai import (
+    ConsistencyResult,
+    FidelityResult,
+    ReadabilityResult,
+    consistency,
+    fidelity,
+    read_survey,
+    top_features,
+    write_results,
+    write_survey_template,
+)
 from .metrics import (
     ClassificationMetrics,
     ConfusionMatrix,
@@ -24,6 +35,15 @@ from .metrics import (
 
 __all__ = [
     "BenchmarkResult",
+    "ConsistencyResult",
+    "FidelityResult",
+    "ReadabilityResult",
+    "consistency",
+    "fidelity",
+    "read_survey",
+    "top_features",
+    "write_results",
+    "write_survey_template",
     "ClassificationMetrics",
     "ConfusionMatrix",
     "DatasetSplit",

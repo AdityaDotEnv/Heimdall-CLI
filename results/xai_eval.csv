@@ -1,0 +1,40 @@
+timestamp,metric,explainer,value,target,passed,detail
+2026-09-20T14:10:39+00:00,consistency,shap/cnn#0,0.0,1.0,False,"5 runs, top-3 set identical=False, rank identical=False"
+2026-09-20T14:10:39+00:00,consistency,shap/cnn#1,0.0,1.0,False,"5 runs, top-3 set identical=False, rank identical=False"
+2026-09-20T14:10:39+00:00,consistency,shap/cnn#2,0.0,1.0,False,"5 runs, top-3 set identical=False, rank identical=False"
+2026-09-20T14:10:39+00:00,fidelity,shap/cnn#0,0.0,0.8,False,logistic regression on 500 perturbations of the top-3 features; black-box positive rate 0.000 [DEGENERATE: single-class neighbourhood]
+2026-09-20T14:10:39+00:00,fidelity,shap/cnn#1,0.0,0.8,False,logistic regression on 500 perturbations of the top-3 features; black-box positive rate 0.000 [DEGENERATE: single-class neighbourhood]
+2026-09-20T14:10:39+00:00,fidelity,shap/cnn#2,0.938,0.8,True,logistic regression on 500 perturbations of the top-3 features; black-box positive rate 0.062
+2026-09-20T14:10:39+00:00,consistency,lime/lstm#0,1.0,1.0,True,"5 runs, top-3 set identical=True, rank identical=True"
+2026-09-20T14:10:39+00:00,consistency,lime/lstm#1,1.0,1.0,True,"5 runs, top-3 set identical=True, rank identical=True"
+2026-09-20T14:10:39+00:00,consistency,lime/lstm#2,1.0,1.0,True,"5 runs, top-3 set identical=True, rank identical=True"
+2026-09-20T14:10:39+00:00,fidelity,lime/lstm#0,0.0,0.8,False,logistic regression on 500 perturbations of the top-3 features; black-box positive rate 0.000 [DEGENERATE: single-class neighbourhood]
+2026-09-20T14:10:39+00:00,fidelity,lime/lstm#1,0.0,0.8,False,logistic regression on 500 perturbations of the top-3 features; black-box positive rate 1.000 [DEGENERATE: single-class neighbourhood]
+2026-09-20T14:10:39+00:00,fidelity,lime/lstm#2,0.0,0.8,False,logistic regression on 500 perturbations of the top-3 features; black-box positive rate 1.000 [DEGENERATE: single-class neighbourhood]
+2026-09-20T14:10:39+00:00,readability,all,0.0,3.5,False,"0 ratings from 0 annotators over 0 explanations; median 0.00, max inter-annotator spread 0.00"
+2026-09-20T14:12:07+00:00,consistency,shap/cnn#0,0.0,1.0,False,"5 runs, top-3 set identical=False, rank identical=False"
+2026-09-20T14:12:07+00:00,consistency,shap/cnn#1,0.0,1.0,False,"5 runs, top-3 set identical=False, rank identical=False"
+2026-09-20T14:12:07+00:00,consistency,shap/cnn#2,0.0,1.0,False,"5 runs, top-3 set identical=False, rank identical=False"
+2026-09-20T14:12:07+00:00,fidelity,shap/cnn#0,0.844,0.8,True,logistic regression on 500 perturbations of the top-3 features; black-box positive rate 0.844
+2026-09-20T14:12:07+00:00,fidelity,shap/cnn#1,0.58,0.8,False,logistic regression on 500 perturbations of the top-3 features; black-box positive rate 0.580
+2026-09-20T14:12:07+00:00,fidelity,shap/cnn#2,0.734,0.8,False,logistic regression on 500 perturbations of the top-3 features; black-box positive rate 0.734
+2026-09-20T14:12:07+00:00,consistency,lime/lstm#0,1.0,1.0,True,"5 runs, top-3 set identical=True, rank identical=True"
+2026-09-20T14:12:07+00:00,consistency,lime/lstm#1,1.0,1.0,True,"5 runs, top-3 set identical=True, rank identical=True"
+2026-09-20T14:12:07+00:00,consistency,lime/lstm#2,1.0,1.0,True,"5 runs, top-3 set identical=True, rank identical=True"
+2026-09-20T14:12:07+00:00,fidelity,lime/lstm#0,0.634,0.8,False,logistic regression on 500 perturbations of the top-3 features; black-box positive rate 0.604
+2026-09-20T14:12:07+00:00,fidelity,lime/lstm#1,0.568,0.8,False,logistic regression on 500 perturbations of the top-3 features; black-box positive rate 0.484
+2026-09-20T14:12:07+00:00,fidelity,lime/lstm#2,0.59,0.8,False,logistic regression on 500 perturbations of the top-3 features; black-box positive rate 0.466
+2026-09-20T14:12:07+00:00,readability,all,0.0,3.5,False,"0 ratings from 0 annotators over 0 explanations; median 0.00, max inter-annotator spread 0.00"
+2026-09-20T14:18:55+00:00,consistency,shap/cnn#0,0.0,1.0,False,"5 runs, top-3 set identical=False, rank identical=False"
+2026-09-20T14:18:55+00:00,consistency,shap/cnn#1,0.0,1.0,False,"5 runs, top-3 set identical=False, rank identical=False"
+2026-09-20T14:18:55+00:00,consistency,shap/cnn#2,0.0,1.0,False,"5 runs, top-3 set identical=False, rank identical=False"
+2026-09-20T14:18:55+00:00,fidelity,shap/cnn#0,0.844,0.8,True,logistic regression on 500 perturbations of the top-3 features; black-box positive rate 0.844
+2026-09-20T14:18:55+00:00,fidelity,shap/cnn#1,0.604,0.8,False,logistic regression on 500 perturbations of the top-3 features; black-box positive rate 0.580
+2026-09-20T14:18:55+00:00,fidelity,shap/cnn#2,0.734,0.8,False,logistic regression on 500 perturbations of the top-3 features; black-box positive rate 0.734
+2026-09-20T14:18:55+00:00,consistency,lime/lstm#0,1.0,1.0,True,"5 runs, top-3 set identical=True, rank identical=True"
+2026-09-20T14:18:55+00:00,consistency,lime/lstm#1,1.0,1.0,True,"5 runs, top-3 set identical=True, rank identical=True"
+2026-09-20T14:18:55+00:00,consistency,lime/lstm#2,1.0,1.0,True,"5 runs, top-3 set identical=True, rank identical=True"
+2026-09-20T14:18:55+00:00,fidelity,lime/lstm#0,0.634,0.8,False,logistic regression on 500 perturbations of the top-3 features; black-box positive rate 0.604
+2026-09-20T14:18:55+00:00,fidelity,lime/lstm#1,0.568,0.8,False,logistic regression on 500 perturbations of the top-3 features; black-box positive rate 0.484
+2026-09-20T14:18:55+00:00,fidelity,lime/lstm#2,0.59,0.8,False,logistic regression on 500 perturbations of the top-3 features; black-box positive rate 0.466
+2026-09-20T14:18:55+00:00,readability,all,0.0,3.5,False,"0 ratings from 0 annotators over 0 explanations; median 0.00, max inter-annotator spread 0.00"
