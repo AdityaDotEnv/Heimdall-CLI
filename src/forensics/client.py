@@ -18,7 +18,7 @@ STANDARD_PLUGINS = ("pslist", "netscan", "malfind", "modscan")
 PLUGIN_NAMES = {
     "pslist": "windows.pslist.PsList",
     "netscan": "windows.netscan.NetScan",
-    "malfind": "windows.malfind.Malfind",
+    "malfind": "windows.malware.malfind.Malfind",
     "modscan": "windows.modscan.ModScan",
 }
 
@@ -71,10 +71,16 @@ def parse_malfind(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     return findings
 
 
+UNSIGNED_MARKERS = frozenset({"false", "no", "unsigned", "not signed", "invalid"})
+
+
 def _is_unsigned(value: Any) -> bool:
-    return isinstance(value, bool) and not value or str(value).strip().lower() in {
-        "false", "no", "unsigned", "not signed", "invalid"
-    }
+    """Return True only when a signature-status value explicitly says "unsigned"."""
+    if value is None:
+        return False
+    if isinstance(value, bool):
+        return not value
+    return str(value).strip().lower() in UNSIGNED_MARKERS
 
 
 def detect_fileless_indicators(
@@ -85,6 +91,17 @@ def detect_fileless_indicators(
     An executable malfind region with bytes is treated as an injected section.
     Modules are flagged only when a signature-status column explicitly says
     they are unsigned; a missing path is not proof of an unsigned module.
+
+    Note that ``windows.modscan.ModScan`` emits only Offset, Base, Size, Name,
+    Path and File output -- Volatility3 does not verify Authenticode
+    signatures.  The unsigned-module branch therefore fires only for rows a
+    caller has enriched with a signature column from an external check.
+
+    Because that leaves nothing to report on unmodified modscan output, a
+    module with no backing path is reported separately as ``unbacked_module``.
+    That is a genuine fileless indicator -- a legitimately loaded driver
+    names its image file -- but it is deliberately *not* called "unsigned",
+    because no signature was checked.
     """
     indicators: list[dict[str, Any]] = []
     for finding in parse_malfind(malfind_rows):
@@ -100,15 +117,30 @@ def detect_fileless_indicators(
             )
 
     for row in modscan_rows:
+        name = _first_value(row, "Name", "Module Name")
+        base_address = _first_value(row, "Base", "Base Address")
+        path = _first_value(row, "Path", "File")
         signed = _first_value(row, "Signed", "Signature", "Signature Status")
+
         if _is_unsigned(signed):
             indicators.append(
                 {
                     "indicator": "unsigned_module",
-                    "name": _first_value(row, "Name", "Module Name"),
-                    "base_address": _first_value(row, "Base", "Base Address"),
-                    "path": _first_value(row, "Path", "File"),
+                    "name": name,
+                    "base_address": base_address,
+                    "path": path,
                     "signature": signed,
+                }
+            )
+        elif name and not str(path or "").strip():
+            # Volatility renders an unreadable column as null, so an absent
+            # Path means the module names no image file on disk.
+            indicators.append(
+                {
+                    "indicator": "unbacked_module",
+                    "name": name,
+                    "base_address": base_address,
+                    "path": path,
                 }
             )
     return indicators
@@ -124,11 +156,18 @@ class ForensicsClient:
     def run_plugin(self, image_path: str | Path, plugin: str) -> list[dict[str, Any]]:
         """Run one plugin with Volatility's JSON renderer and return its rows.
 
+        ``plugin`` may be a short alias from :data:`STANDARD_PLUGINS` or any
+        fully-qualified Volatility plugin name, which is passed through as-is.
+
         ``subprocess.run(..., timeout=...)`` kills and waits for the
         Volatility child process before raising ``TimeoutExpired``.
         """
+        image = Path(image_path)
+        if not image.is_file():
+            raise FileNotFoundError(f"Memory image not found: {image}")
+
         plugin_name = PLUGIN_NAMES.get(plugin, plugin)
-        command = [self.volatility_bin, "-q", "-f", str(image_path), "-r", "json", plugin_name]
+        command = [self.volatility_bin, "-q", "-f", str(image), "-r", "json", plugin_name]
         try:
             completed = subprocess.run(command, capture_output=True, text=True, timeout=self.timeout_seconds)
         except subprocess.TimeoutExpired as exc:
