@@ -65,3 +65,9 @@ LnkParse3>=1.4,<2
 
 # Forensic report rendering (issue: automated forensic reports)
 Jinja2>=3.1,<4
+
+# Orchestration state machine (issue: LangGraph agent state machine).
+# langgraph-checkpoint-sqlite provides the durable checkpointer that lets an
+# in-progress investigation survive a restart.
+langgraph>=1.2,<2
+langgraph-checkpoint-sqlite>=3.1,<4
