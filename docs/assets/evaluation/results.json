@@ -1,0 +1,173 @@
+{
+  "results": {
+    "NSL-KDD": {
+      "metrics": {
+        "dataset": "NSL-KDD",
+        "model": "LSTM",
+        "accuracy": 0.920589,
+        "false_positive_rate": 0.067358,
+        "false_negative_rate": 0.090782,
+        "precision": 0.934673,
+        "recall": 0.909218,
+        "f1": 0.92177,
+        "confusion_matrix": {
+          "true_positive": 1302,
+          "true_negative": 1260,
+          "false_positive": 91,
+          "false_negative": 130
+        },
+        "samples": 2783,
+        "notes": [
+          "rebased from the preprocessing scaler into the model's (41 features)",
+          "split is a {'train': 0.7, 'val': 0.15, 'test': 0.15} random partition of the full corpus (seed 42), not the canonical KDDTest+ file",
+          "sequence model: 2,783 windows of 20, labelled by last event",
+          "decision threshold 0.01",
+          "8 trailing rows dropped: not enough for a full window",
+          "the split is a random partition, so consecutive rows are not a real event sequence; windowing it is a structural approximation"
+        ]
+      },
+      "inference": {
+        "stage": "lstm_inference",
+        "samples": 2783,
+        "p50_ms": 0.19,
+        "p95_ms": 0.921,
+        "p99_ms": 0.921,
+        "min_ms": 0.148,
+        "max_ms": 0.921,
+        "mean_ms": 0.304
+      }
+    },
+    "CICIDS2017": {
+      "metrics": {
+        "dataset": "CICIDS2017",
+        "model": "CNN",
+        "accuracy": 0.99801,
+        "false_positive_rate": 0.001529,
+        "false_negative_rate": 0.003869,
+        "precision": 0.993774,
+        "recall": 0.996131,
+        "f1": 0.994951,
+        "confusion_matrix": {
+          "true_positive": 83161,
+          "true_negative": 340177,
+          "false_positive": 521,
+          "false_negative": 323
+        },
+        "samples": 424182,
+        "notes": [
+          "rebased from the preprocessing scaler into the model's (78 features)",
+          "split is a {'train': 0.7, 'val': 0.15, 'test': 0.15} random partition of all weekdays (seed 42); the parquet carries no day column, so a Friday-only subset cannot be recovered from it",
+          "decision threshold 0.5"
+        ]
+      },
+      "inference": {
+        "stage": "cnn_inference",
+        "samples": 424182,
+        "p50_ms": 0.353,
+        "p95_ms": 0.379,
+        "p99_ms": 0.405,
+        "min_ms": 0.337,
+        "max_ms": 0.406,
+        "mean_ms": 0.355
+      }
+    }
+  },
+  "latency": {
+    "ingest": {
+      "stage": "ingest",
+      "samples": 200,
+      "p50_ms": 0.02,
+      "p95_ms": 0.022,
+      "p99_ms": 0.027,
+      "min_ms": 0.018,
+      "max_ms": 0.043,
+      "mean_ms": 0.02
+    },
+    "detect": {
+      "stage": "detect",
+      "samples": 200,
+      "p50_ms": 0.002,
+      "p95_ms": 0.002,
+      "p99_ms": 0.003,
+      "min_ms": 0.001,
+      "max_ms": 0.004,
+      "mean_ms": 0.002
+    },
+    "explain": {
+      "stage": "explain",
+      "samples": 200,
+      "p50_ms": 0.001,
+      "p95_ms": 0.001,
+      "p99_ms": 0.002,
+      "min_ms": 0.001,
+      "max_ms": 0.002,
+      "mean_ms": 0.001
+    },
+    "reason": {
+      "stage": "reason",
+      "samples": 200,
+      "p50_ms": 0.022,
+      "p95_ms": 0.024,
+      "p99_ms": 0.027,
+      "min_ms": 0.02,
+      "max_ms": 0.042,
+      "mean_ms": 0.022
+    },
+    "forensics": {
+      "stage": "forensics",
+      "samples": 200,
+      "p50_ms": 0.001,
+      "p95_ms": 0.001,
+      "p99_ms": 0.002,
+      "min_ms": 0.001,
+      "max_ms": 0.002,
+      "mean_ms": 0.001
+    },
+    "report": {
+      "stage": "report",
+      "samples": 200,
+      "p50_ms": 0.089,
+      "p95_ms": 0.097,
+      "p99_ms": 0.112,
+      "min_ms": 0.085,
+      "max_ms": 0.147,
+      "mean_ms": 0.09
+    },
+    "end_to_end": {
+      "stage": "end_to_end",
+      "samples": 200,
+      "p50_ms": 0.135,
+      "p95_ms": 0.143,
+      "p99_ms": 0.167,
+      "min_ms": 0.128,
+      "max_ms": 0.239,
+      "mean_ms": 0.136
+    }
+  },
+  "meta": {
+    "generated_at": "2026-09-20T13:57:32+00:00",
+    "python": "3.11.9",
+    "platform": "Linux-7.0.0-31-generic-x86_64-with-glibc2.39",
+    "cpu_count": 16,
+    "baselines": {
+      "NSL-KDD": {
+        "false_positive_rate": 0.0657,
+        "source": "README, LSTM training run"
+      },
+      "CICIDS2017": {
+        "accuracy": 0.9979702109000382,
+        "precision": 0.9938081975639202,
+        "recall": 0.9958914282976379,
+        "f1": 0.9948487223515193,
+        "source": "models/cnn/test_metrics.csv"
+      }
+    },
+    "limitations": [
+      "The NSL-KDD split on disk is a 70/15/15 random partition of the full corpus (55,668 test records), not the canonical KDDTest+ file of 22,544 records the criterion names. KDDTest+ deliberately contains attack types absent from KDDTrain+, so results on a random partition are optimistic by comparison.",
+      "The LSTM is a sequence model, but a random partition has no temporal order. Windowing it produces structurally valid input with no real sequence in it; the figure measures the model, not its behaviour on live traffic.",
+      "The CICIDS2017 parquet carries no day column, so the Friday-only subset the criterion names cannot be recovered from it. The split covers all weekdays.",
+      "Table 2.1 of the report is not in the repository, so the baseline comparison uses each model's own recorded training metrics instead.",
+      "End-to-end latency uses a stubbed LLM verdict. A live Ollama call is the dominant cost in production and is not represented here."
+    ]
+  }
+}
