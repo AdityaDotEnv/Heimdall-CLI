@@ -7,8 +7,10 @@ pytsk3 then requests filesystem blocks from its image adapter as needed.
 
 from __future__ import annotations
 
+import logging
 import sqlite3
 import tempfile
+from datetime import datetime, timezone
 from collections.abc import Generator, Iterable
 from pathlib import Path
 from typing import Any, Protocol
@@ -18,10 +20,32 @@ import pytsk3
 
 from src.models.disk_forensics import DiskForensicResult
 
+logger = logging.getLogger(__name__)
+
 CHUNK_SIZE = 1024 * 1024
+MAX_WALK_DEPTH = 64
+# Chrome timestamps count from 1601-01-01, not the Unix epoch.
+WEBKIT_EPOCH_OFFSET_SECONDS = 11_644_473_600
 _BROWSER_DATABASES = {"history", "places.sqlite"}
 _RECENT_PATH_MARKERS = ("/recent/", ".lnk")
 _USB_HIVE_NAMES = {"system"}
+
+
+def _to_utc(value: Any, *, chrome: bool) -> str | None:
+    """Normalise a browser visit timestamp to an ISO-8601 UTC string.
+
+    Chrome stores microseconds since 1601-01-01; Firefox stores microseconds
+    since the Unix epoch.  The raw value is kept alongside this one so the
+    original evidence is never lost, but only this field is comparable across
+    browsers -- which is what a timeline needs.
+    """
+    if not isinstance(value, (int, float)) or value <= 0:
+        return None
+    seconds = value / 1_000_000 - (WEBKIT_EPOCH_OFFSET_SECONDS if chrome else 0)
+    try:
+        return datetime.fromtimestamp(seconds, tz=timezone.utc).isoformat()
+    except (OverflowError, OSError, ValueError):
+        return None
 
 
 class ImageReader(Protocol):
@@ -121,18 +145,25 @@ class DiskForensicsClient:
         return RawImage(path)
 
     def analyze(self, image_path: str | Path) -> DiskForensicResult:
-        """Populate every DiskForensicResult evidence category from one image."""
+        """Populate every DiskForensicResult evidence category from one image.
+
+        Entries are categorised one at a time rather than collected into a
+        list first.  A walked entry holds a live pytsk3 file object, so
+        retaining every entry costs roughly 3KB per file on the image -- over
+        a gigabyte on a 20GB Windows image with a normal file count.  Here
+        peak memory tracks the number of *findings*, not the number of files.
+        """
         reader = self.open_image(image_path)
         try:
             fs = self._open_filesystem(image_path, reader)
-            entries = list(self._walk_files(fs))
-            return DiskForensicResult(
-                image_path=str(image_path),
-                deleted_files=self.extract_deleted_files(entries),
-                browser_history=self.extract_browser_history(entries),
-                recently_accessed_files=self.extract_recently_accessed_files(entries),
-                usb_artifacts=self.extract_usb_artifacts(entries),
-            )
+            result = DiskForensicResult(image_path=str(image_path))
+            for entry in self._walk_files(fs):
+                batch = (entry,)
+                result.deleted_files.extend(self.extract_deleted_files(batch))
+                result.recently_accessed_files.extend(self.extract_recently_accessed_files(batch))
+                result.browser_history.extend(self.extract_browser_history(batch))
+                result.usb_artifacts.extend(self.extract_usb_artifacts(batch))
+            return result
         finally:
             reader.close()
 
@@ -154,7 +185,23 @@ class DiskForensicsClient:
                     continue
             raise RuntimeError(f"no supported filesystem found in disk image: {image_path}")
 
-    def _walk_files(self, fs: Any, directory: str = "/") -> Generator[dict[str, Any], None, None]:
+    def _walk_files(
+        self,
+        fs: Any,
+        directory: str = "/",
+        depth: int = 0,
+        visited: set[int] | None = None,
+    ) -> Generator[dict[str, Any], None, None]:
+        """Walk every file, guarding against the loops damaged images contain.
+
+        Forensic images are routinely corrupt or deliberately hostile, so a
+        directory tree can cycle back on itself.  Recursion is bounded by
+        MAX_WALK_DEPTH and by the set of inode addresses already descended
+        into, so a cycle cannot exhaust the stack.
+        """
+        if depth > MAX_WALK_DEPTH:
+            return
+        visited = set() if visited is None else visited
         for entry in fs.open_dir(path=directory):
             name = self._text(getattr(entry.info.name, "name", b""))
             if name in {".", ".."}:
@@ -177,7 +224,12 @@ class DiskForensicsClient:
                 "entry": entry,
             }
             if is_directory:
-                yield from self._walk_files(fs, path)
+                inode = getattr(meta, "addr", None)
+                if inode is not None:
+                    if inode in visited:
+                        continue
+                    visited.add(inode)
+                yield from self._walk_files(fs, path, depth + 1, visited)
             else:
                 yield record
 
@@ -219,13 +271,27 @@ class DiskForensicsClient:
                     connection.close()
             except sqlite3.Error:
                 return []
-        return [{"source": entry["path"], "url": row[0], "title": row[1], "last_visit": row[2]} for row in rows]
+        is_chrome = entry["name"].lower() == "history"
+        return [
+            {
+                "source": entry["path"],
+                "url": row[0],
+                "title": row[1],
+                "last_visit": row[2],
+                "last_visit_utc": _to_utc(row[2], chrome=is_chrome),
+            }
+            for row in rows
+        ]
 
     def _read_usb_hive(self, entry: dict[str, Any]) -> list[dict[str, Any]]:
         try:
             from regipy.registry import RegistryHive
-        except ImportError as exc:  # dependency remains optional for callers that only need filesystem evidence
-            raise RuntimeError("USB registry extraction requires regipy") from exc
+        except ImportError:
+            # regipy stays optional for callers that only want filesystem
+            # evidence. Losing USB artefacts must not cost the caller the
+            # deleted files and browser history from the same image.
+            logger.warning("regipy is not installed; skipping USB registry extraction")
+            return []
         with self._materialize_entry(entry) as hive_path:
             try:
                 hive = RegistryHive(hive_path)
