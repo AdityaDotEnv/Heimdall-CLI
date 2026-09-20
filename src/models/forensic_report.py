@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
 
 class InvestigationStatus(str, Enum):
@@ -85,7 +85,13 @@ class TimelineEvent(BaseModel):
 
 
 class ForensicReport(BaseModel):
-    """Result of a forensic investigation triggered by an alert."""
+    """Result of a forensic investigation triggered by an alert.
+
+    ``exec_summary`` was named ``summary`` before the reporting layer landed;
+    the old name is still accepted on input so existing callers keep working.
+    """
+
+    model_config = ConfigDict(populate_by_name=True)
 
     report_id: str = Field(..., description="Unique ID for this report")
     alert_id: str = Field(..., description="ID of the Alert that triggered this investigation")
@@ -104,7 +110,20 @@ class ForensicReport(BaseModel):
     iocs: list[IOC] = Field(default_factory=list, description="Indicators of compromise discovered")
     timeline: list[TimelineEvent] = Field(default_factory=list, description="Reconstructed event timeline")
 
-    summary: str | None = Field(default=None, description="LLM- or analyst-authored summary of the investigation")
+    exec_summary: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("exec_summary", "summary"),
+        description="LLM- or analyst-authored executive summary of the investigation",
+    )
+    recommendations: list[str] = Field(
+        default_factory=list, description="Concrete remediation steps an analyst should take next"
+    )
+    confidence_score: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=1.0,
+        description="How well the evidence supports the summary: 0 = no corroboration, 1 = fully corroborated",
+    )
 
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     completed_at: datetime | None = Field(default=None)

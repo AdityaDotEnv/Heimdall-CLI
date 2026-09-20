@@ -1,0 +1,156 @@
+{#
+  Printable forensic report.
+
+  Rendered with autoescape enabled: every value here originates from a disk
+  image, a memory capture, a log line or an LLM, so all of it is untrusted.
+  Never add `|safe` to a field that carries evidence.
+
+  Styling is inline and print-first -- an analyst attaches this to a ticket or
+  prints it to PDF, so there are no external assets to fail to load offline.
+#}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Forensic Report {{ report.report_id }}</title>
+<style>
+  :root { --ink:#1e293b; --muted:#64748b; --rule:#e2e8f0; --accent:#0f172a; }
+  *{box-sizing:border-box}
+  body{font:13px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+       color:var(--ink);max-width:60rem;margin:0 auto;padding:2.5rem 2rem;background:#fff}
+  header{border-bottom:3px solid var(--accent);padding-bottom:1rem;margin-bottom:1.5rem}
+  h1{font-size:1.5rem;margin:0 0 .35rem}
+  h2{font-size:1rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);
+     border-bottom:1px solid var(--rule);padding-bottom:.35rem;margin:2rem 0 .85rem}
+  .meta{color:var(--muted);font-size:.8rem}
+  .meta strong{color:var(--ink)}
+  .badges{margin-top:.6rem}
+  .badge{display:inline-block;padding:.15rem .6rem;border-radius:3px;font-size:.7rem;
+         text-transform:uppercase;letter-spacing:.04em;color:#fff;margin-right:.35rem}
+  .conf{display:flex;align-items:center;gap:.75rem;margin:.5rem 0 0}
+  .bar{flex:1;height:7px;background:var(--rule);border-radius:99px;overflow:hidden;max-width:16rem}
+  .bar span{display:block;height:100%;background:{{ confidence_colour }}}
+  .summary p{margin:0 0 .8rem}
+  table{width:100%;border-collapse:collapse;font-size:.8rem}
+  th{text-align:left;color:var(--muted);font-weight:600;text-transform:uppercase;
+     letter-spacing:.04em;font-size:.68rem;border-bottom:1px solid var(--rule);padding:.4rem .5rem}
+  td{padding:.4rem .5rem;border-bottom:1px solid #f1f5f9;vertical-align:top}
+  td.mono,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.75rem}
+  .phase{display:inline-block;padding:.05rem .45rem;border-radius:99px;font-size:.65rem;color:#fff}
+  ol.recs{padding-left:1.1rem;margin:0}
+  ol.recs li{margin-bottom:.4rem}
+  .empty{color:var(--muted);font-style:italic}
+  footer{margin-top:2.5rem;padding-top:.75rem;border-top:1px solid var(--rule);
+         color:var(--muted);font-size:.72rem}
+  @media print{
+    body{padding:0;max-width:none;font-size:11px}
+    h2{page-break-after:avoid}
+    tr,li{page-break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Forensic Investigation Report</h1>
+  <div class="meta">
+    <strong>{{ report.report_id }}</strong> &middot; triggered by alert
+    <strong>{{ report.alert_id }}</strong> &middot; investigator
+    <strong>{{ report.investigator }}</strong>
+  </div>
+  <div class="badges">
+    <span class="badge" style="background:{{ status_colour }}">{{ report.status.value }}</span>
+    {%- for phase, count in phase_summary.items() %}
+    <span class="badge" style="background:{{ phase_colours[phase] }}">{{ phase }}: {{ count }}</span>
+    {%- endfor %}
+  </div>
+  <div class="conf">
+    <span class="mono">confidence {{ '%.2f'|format(report.confidence_score) }}</span>
+    <span class="bar"><span style="width:{{ (report.confidence_score * 100)|round|int }}%"></span></span>
+  </div>
+</header>
+
+<h2>Executive summary</h2>
+<div class="summary">
+  {%- if summary_paragraphs %}
+  {%- for paragraph in summary_paragraphs %}
+  <p>{{ paragraph }}</p>
+  {%- endfor %}
+  {%- else %}
+  <p class="empty">No executive summary was generated for this investigation.</p>
+  {%- endif %}
+</div>
+
+<h2>Indicators of compromise ({{ report.iocs|length }})</h2>
+{%- if report.iocs %}
+<table>
+  <thead><tr><th>Type</th><th>Value</th><th>Context</th></tr></thead>
+  <tbody>
+  {%- for ioc in report.iocs %}
+    <tr>
+      <td>{{ ioc.ioc_type }}</td>
+      <td class="mono">{{ ioc.value }}</td>
+      <td>{{ ioc.context or '—' }}</td>
+    </tr>
+  {%- endfor %}
+  </tbody>
+</table>
+{%- else %}
+<p class="empty">No indicators of compromise were extracted.</p>
+{%- endif %}
+
+<h2>Attack timeline ({{ report.timeline|length }} events)</h2>
+{%- if report.timeline %}
+<table>
+  <thead><tr><th>Time (UTC)</th><th>Phase</th><th>Source</th><th>Event</th></tr></thead>
+  <tbody>
+  {%- for event in report.timeline %}
+    <tr>
+      <td class="mono">{{ event.timestamp.isoformat() }}</td>
+      <td><span class="phase" style="background:{{ phase_colours[event.phase.value] }}">{{ event.phase.value }}</span></td>
+      <td>{{ event.source_tool }}</td>
+      <td>{{ event.description }}</td>
+    </tr>
+  {%- endfor %}
+  </tbody>
+</table>
+{%- else %}
+<p class="empty">No timeline events were reconstructed.</p>
+{%- endif %}
+
+<h2>Recommendations</h2>
+{%- if report.recommendations %}
+<ol class="recs">
+  {%- for recommendation in report.recommendations %}
+  <li>{{ recommendation }}</li>
+  {%- endfor %}
+</ol>
+{%- else %}
+<p class="empty">No recommendations were produced.</p>
+{%- endif %}
+
+{%- if report.findings %}
+<h2>Findings</h2>
+<ol class="recs">
+  {%- for finding in report.findings %}
+  <li>{{ finding }}</li>
+  {%- endfor %}
+</ol>
+{%- endif %}
+
+<h2>Evidence sources</h2>
+<table>
+  <tbody>
+    <tr><td>Memory image</td><td class="mono">{{ report.memory_image_path or '—' }}</td></tr>
+    <tr><td>Disk image</td><td class="mono">{{ report.disk_image_path or '—' }}</td></tr>
+    <tr><td>Volatility plugins</td><td class="mono">{{ report.volatility_plugins_run|join(', ') or '—' }}</td></tr>
+  </tbody>
+</table>
+
+<footer>
+  Generated {{ report.created_at.isoformat() }}
+  {%- if report.completed_at %} &middot; completed {{ report.completed_at.isoformat() }}{% endif %}
+  &middot; Heimdall-CLI forensic investigation layer
+</footer>
+
+</body>
+</html>
