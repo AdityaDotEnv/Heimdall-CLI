@@ -5,8 +5,9 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from enum import Enum
+from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class InvestigationStatus(str, Enum):
@@ -24,12 +25,63 @@ class IOC(BaseModel):
     context: str | None = Field(default=None, description="Where/how this IOC was found")
 
 
+class AttackPhase(str, Enum):
+    """Where an event sits in the attack lifecycle.
+
+    A deliberately coarse subset of the MITRE ATT&CK tactics -- the four
+    phases an analyst reconstructs a timeline to answer: how did they get
+    in, what did they run, how did they stay, and what did they take.
+    Anything that cannot be attributed with confidence stays UNKNOWN rather
+    than being guessed into a phase.
+    """
+
+    INITIAL_ACCESS = "initial_access"
+    EXECUTION = "execution"
+    PERSISTENCE = "persistence"
+    EXFILTRATION = "exfiltration"
+    UNKNOWN = "unknown"
+
+
+# Order the phases are expected to occur in; UNKNOWN sorts last.
+PHASE_ORDER: tuple[AttackPhase, ...] = (
+    AttackPhase.INITIAL_ACCESS,
+    AttackPhase.EXECUTION,
+    AttackPhase.PERSISTENCE,
+    AttackPhase.EXFILTRATION,
+    AttackPhase.UNKNOWN,
+)
+
+
 class TimelineEvent(BaseModel):
-    """A single event in the reconstructed forensic timeline."""
+    """A single event in the reconstructed forensic timeline.
+
+    ``timestamp`` is always timezone-aware UTC. Sources report time in wildly
+    different epochs (Unix seconds, Windows FILETIME, Chrome's 1601-based
+    microseconds), so normalisation happens at ingest -- see
+    src/forensics/timeline.py -- and never on read.
+    """
 
     timestamp: datetime
     description: str
     source_tool: str = Field(..., description="e.g. 'volatility3', 'autopsy-cli'")
+    phase: AttackPhase = Field(
+        default=AttackPhase.UNKNOWN, description="Attack-lifecycle phase this event was attributed to"
+    )
+    metadata: dict[str, Any] = Field(
+        default_factory=dict, description="Source-specific fields kept for traceability back to the raw artefact"
+    )
+
+    @field_validator("timestamp")
+    @classmethod
+    def timestamp_must_be_utc(cls, value: datetime) -> datetime:
+        """Reject naive datetimes rather than silently assuming a zone.
+
+        A timeline that mixes zones is worse than no timeline, and a naive
+        value is indistinguishable from one that was never converted.
+        """
+        if value.tzinfo is None:
+            raise ValueError("TimelineEvent.timestamp must be timezone-aware UTC")
+        return value.astimezone(timezone.utc)
 
 
 class ForensicReport(BaseModel):
