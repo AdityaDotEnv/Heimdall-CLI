@@ -80,6 +80,13 @@ logs/
 *.log
 reports/generated/
 results/*.csv
+
+# ...except the XAI evaluation log and its survey sheet. results/xai_eval.csv is
+# a required deliverable (it is where the metrics are published), and the survey
+# is the sheet annotators fill in -- gitignoring either means the deliverable
+# does not exist for anyone but the person who ran the script.
+!results/xai_eval.csv
+!results/xai_survey.csv
 results/*.png
 
 # Forensic artifacts — sensitive, never commit
