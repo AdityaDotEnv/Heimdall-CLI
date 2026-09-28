@@ -47,6 +47,10 @@ matplotlib>=3.8,<4
 # renderer needs it, ahead of the terminal REPL issue that adds prompt_toolkit.
 rich>=13.7,<14
 
+# Terminal chat interface (issue: NLI REPL). The REPL falls back to the
+# stdlib readline when this is absent, so it is a UX dependency, not a hard one.
+prompt_toolkit>=3.0,<4
+
 # LLM reasoning layer — local LLM client (issue: local LLM client + Antares
 # integration). Only the tokenizer half of `transformers` is used here
 # (AntaresClient.tokenizer.apply_chat_template) — no model weights are
