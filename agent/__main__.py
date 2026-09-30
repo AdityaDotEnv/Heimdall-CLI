@@ -7,16 +7,20 @@ def main():
     print("Heimdall-CLI Agent - Starting Up...")
     print("============================================================")
     
-    agent_env = os.environ.get("AGENT_ENV", "development")
+    try:
+        from src.config.settings import get_settings
+        settings = get_settings()
+        agent_env = settings.agent_env
+        wazuh_url = settings.wazuh_api_url
+        ollama_url = settings.ollama_host
+        inference_url = os.environ.get("INFERENCE_SERVER_URL", "http://127.0.0.1:8000")
+    except Exception:
+        agent_env = os.environ.get("AGENT_ENV", "development")
+        wazuh_url = os.environ.get("WAZUH_API_URL")
+        ollama_url = os.environ.get("OLLAMA_HOST")
+        inference_url = os.environ.get("INFERENCE_SERVER_URL")
+    
     print(f"Environment: {agent_env}")
-    
-    wazuh_url = os.environ.get("WAZUH_API_URL")
-    # NOTE: was OLLAMA_API_URL, which nothing in the project ever sets —
-    # .env / check_env.py / docker-compose.yml / start_services.sh all use
-    # OLLAMA_HOST. That mismatch is why this always printed "None".
-    ollama_url = os.environ.get("OLLAMA_HOST")
-    inference_url = os.environ.get("INFERENCE_SERVER_URL")
-    
     print(f"Wazuh API Endpoint: {wazuh_url}")
     print(f"Ollama Endpoint:    {ollama_url}")
     print(f"Inference Endpoint: {inference_url}")
@@ -34,3 +38,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

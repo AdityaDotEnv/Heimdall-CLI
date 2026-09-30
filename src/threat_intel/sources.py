@@ -14,6 +14,7 @@ from typing import Any, Optional
 import requests
 
 from src.models.threat_intel import Verdict
+from src.security.log_redaction import redact_secrets
 
 
 class TIRequestError(Exception):
@@ -23,7 +24,11 @@ class TIRequestError(Exception):
     def __init__(self, source: str, status_code: int, message: str) -> None:
         self.source = source
         self.status_code = status_code
-        super().__init__(f"{source}: HTTP {status_code} - {message}")
+        # `message` is the third-party provider's own response body (see
+        # `_request` below) — redact defensively in case a provider ever
+        # echoes a malformed API key back in an error response. This
+        # message flows straight into TIClient's `logger.warning(...)`.
+        super().__init__(f"{source}: HTTP {status_code} - {redact_secrets(message)}")
 
 
 class TIRateLimited(Exception):

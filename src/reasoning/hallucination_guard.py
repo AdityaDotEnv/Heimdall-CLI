@@ -62,6 +62,7 @@ from .context_window import CorrelationContext
 from .conflict_store import ConflictStore
 from .guard_prompts import build_secondary_validation_prompt, get_secondary_validation_prompt_artifact
 from .llm_client import LLMClient, LLMClientError
+from src.security.log_redaction import safe_log_excerpt
 
 logger = logging.getLogger(__name__)
 
@@ -289,11 +290,18 @@ class HallucinationGuard:
                 reasoning=reasoning,
             )
         except (json.JSONDecodeError, KeyError, ValueError, TypeError, ValidationError) as exc:
+            # `gen.text` can echo back content from the prompt (source_ip,
+            # user, host — see build_secondary_validation_prompt), so this
+            # must never be logged in full: a malformed/adversarial
+            # secondary-model response would otherwise write that alert
+            # data to stdout unbounded. safe_log_excerpt bounds the length
+            # and strips high-confidence secret patterns; it does not make
+            # the excerpt itself PII-free (see src/security/log_redaction.py).
             logger.warning(
-                "secondary_validation_unparseable alert_id=%s model=%s error=%s raw=%r",
+                "secondary_validation_unparseable alert_id=%s model=%s error=%s raw=%s",
                 alert.id,
                 self.secondary_model,
                 exc,
-                gen.text,
+                safe_log_excerpt(gen.text),
             )
             return None
