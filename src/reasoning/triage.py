@@ -27,6 +27,7 @@ from src.models.triage_result import TriageResult
 from .context_window import CorrelationContext
 from .llm_client import LLMClient
 from .triage_prompts import build_retry_prompt, build_triage_prompt, get_retry_prompt_artifact, get_triage_prompt_artifact
+from src.security.log_redaction import safe_log_excerpt
 
 logger = logging.getLogger(__name__)
 
@@ -185,11 +186,20 @@ class AlertTriager:
                 return result
             except TriageError as exc:
                 last_error = str(exc)
+                # Pydantic's ValidationError message can include the
+                # offending input value verbatim — if a malformed/
+                # adversarial LLM response reflected alert content (e.g.
+                # source_ip, user) into a wrongly-typed field, that value
+                # would otherwise be logged to stdout unbounded. The
+                # *retry prompt* below still gets the untruncated
+                # `last_error`, since the model producing the error needs
+                # to see exactly what was wrong with its own output —
+                # only the log line is bounded.
                 logger.warning(
                     "triage_validation_failed alert_id=%s attempt=%d error=%s",
                     alert.id,
                     attempt + 1,
-                    last_error,
+                    safe_log_excerpt(last_error),
                 )
 
                 # If retries remain, send a format-reminder prompt.
