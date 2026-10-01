@@ -1,5 +1,4 @@
 # ==============================================================================
-# docker-compose.yml
 #
 # Production-grade stack for Heimdall-CLI.
 # All configuration is read from .env (copy .env.example -> .env first).
