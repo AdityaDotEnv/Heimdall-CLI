@@ -161,7 +161,6 @@ def render_attributions(
 
     console = Console(
         file=io.StringIO(),
-        force_terminal=True,
         no_color=not color,
         color_system="truecolor" if color else None,
         width=width,
