@@ -206,7 +206,8 @@ def main() -> None:
 
     processed: set[str] = set()
 
-    with sqlite_checkpointer("investigations.db") as checkpointer:
+    db_path = os.environ.get("CHECKPOINT_DB_PATH", "/tmp/investigations.db")
+    with sqlite_checkpointer(db_path) as checkpointer:
         app = build_graph(nodes, checkpointer=checkpointer)
         runner = InvestigationRunner(app)
 
