@@ -629,51 +629,96 @@ script's output should look like.
 ### 2.1 Prerequisites
 
 - Docker Engine ≥ 24 and Docker Compose plugin (`docker compose version`)
-- At least 6 GB free RAM available to Docker
+- At least 6 GB free RAM available to Docker (8 GB recommended)
 - `.env` filled in — copy from `.env.example` first (see §1.5)
+- ~5 GB free disk for images + model weights (model weights stored in `MODELS_DIR`, not baked into images)
+
+> **On slow or metered connections:** The Ollama container pulls `phi4-mini` (~2.5 GB) on
+> first start. The setup script handles this with retry + exponential back-off so a
+> transient network drop doesn't abort the whole install. Tune `PULL_RETRIES` and
+> `PULL_RETRY_DELAY` in `.env` if your connection is especially unreliable.
 
 ### 2.2 First-run walkthrough
+
+**Use the setup script** — it handles image pulls with retry so a transient network
+drop doesn't abort the install:
+
+```bash
+# 1. Run the setup script — does everything in order
+bash scripts/docker-setup.sh
+```
+
+The script:
+- Creates `.env` from `.env.example` if missing and prompts you to fill it in
+- Validates required `.env` values
+- Pre-pulls `postgres`, `wazuh`, and `ollama` base images one at a time with
+  exponential-back-off retry (up to 5 attempts per image)
+- Builds the `inference` and `agent` images in parallel
+- Runs `docker compose up -d`
+
+**Manual equivalent** (if you prefer step-by-step):
 
 ```bash
 # 1. Copy and fill in environment config
 cp .env.example .env
-# Edit .env — at minimum set WAZUH_API_USER, WAZUH_API_PASSWORD,
-# POSTGRES_PASSWORD, and optionally HF_TOKEN for the gated Antares model.
+# Edit .env — set WAZUH_API_USER, WAZUH_API_PASSWORD, POSTGRES_PASSWORD at minimum
 
-# 2. Pull images and start all services in the background
+# 2. Pull base images separately (retry if interrupted)
+docker pull postgres:16-alpine
+docker pull wazuh/wazuh-manager:4.9.0
+docker pull ollama/ollama:0.6.5
+
+# 3. Build inference and agent images
+docker compose build inference agent
+
+# 4. Start the stack
 docker compose up -d
 ```
 
-This brings up five services: `wazuh`, `ollama`, `postgres`, `inference`,
-and `agent`. All are configured from the same `.env` file — no values are
-hardcoded in `docker-compose.yml`. Model weights are bind-mounted from
-`MODELS_DIR` (default `./models`) so Ollama doesn't re-download them on
-each restart.
-
 ```bash
-# 3. Watch startup — Ollama pulls phi4-mini on first run; can take a few minutes
+# 5. Watch the Ollama model pull — phi4-mini (~2.5 GB), takes 5-15 min on first run
 docker compose logs -f ollama
-# Wait until you see: "model 'phi4-mini' is ready"
+# Wait for: "[ollama-entrypoint] model setup complete."
 
-# 4. Check all services are healthy
+# 6. Check all services are healthy
 docker compose ps
 ```
 
 Expected output (all services `healthy`):
 
 ```
-NAME                   IMAGE                          STATUS
-soc-agent-wazuh        wazuh/wazuh-manager:4.9.0      Up (healthy)
-soc-agent-ollama       ollama/ollama:latest           Up (healthy)
-soc-agent-postgres     postgres:16-alpine             Up (healthy)
-soc-agent-inference    soc-agent-inference            Up (healthy)
-soc-agent              soc-agent                      Up (healthy)
+NAME                   IMAGE                             STATUS
+soc-agent-wazuh        wazuh/wazuh-manager:4.9.0         Up (healthy)
+soc-agent-ollama       ollama/ollama:0.6.5               Up (healthy)
+soc-agent-postgres     postgres:16-alpine                Up (healthy)
+soc-agent-inference    soc-agent-inference               Up (healthy)
+soc-agent              soc-agent                         Up (healthy)
 ```
 
-> **First-run note:** The `ollama` health check waits up to 5 minutes
-> (`start_period: 300s`) for `phi4-mini` to finish pulling. The `agent`
-> service depends on `ollama: healthy`, so it will not start until the
-> model is ready. This is intentional.
+> **Health check timings:**
+> - `wazuh`: 60s start period (takes ~30-40s to init)
+> - `ollama`: **10 min** start period — covers a first-time model pull on slow connections
+> - `postgres`: 30s start period
+> - `inference`: 60s start period (model warm-up ~20s)
+>
+> The `agent` waits on all four being `healthy` before starting.
+
+**Customisation without editing `docker-compose.yml`:**
+
+```bash
+# Copy the override template
+cp docker-compose.override.yml.example docker-compose.override.yml
+# Uncomment what you need (skip Ollama container, GPU, custom model dir, etc.)
+docker compose up -d
+```
+
+**Slow/metered connections — tune pull retries:**
+
+Add to `.env` before running the setup script:
+```ini
+PULL_RETRIES=10       # default 5 — increase on flaky connections
+PULL_RETRY_DELAY=15   # default 10s — seconds between first retry (doubles each attempt)
+```
 
 ```bash
 # 5. Verify the inference service

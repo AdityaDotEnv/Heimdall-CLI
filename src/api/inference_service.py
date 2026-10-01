@@ -142,11 +142,66 @@ async def lifespan(app: FastAPI):
     yield
 
 
+_DESCRIPTION = """
+HTTP API that serves the two threat-detection models used by the Heimdall-CLI SOC agent.
+
+## Models
+
+| Model | Family | Dataset | Input |
+|---|---|---|---|
+| CNN flow classifier | `cnn_cicids` | CICIDS2017 | Single `NetworkFlow` feature vector |
+| LSTM sequence detector | `lstm_nslkdd` | NSL-KDD | Sliding window of 20 `Alert` events |
+
+## Classification flow
+
+- **Network flows** (`kind="network_flow"`) are classified in a **single request** — the CNN
+  operates on one fixed-length feature vector and returns a verdict immediately.
+- **Alert sequences** (`kind="alert"`) are **buffered per `sequence_key`**. The LSTM requires
+  a full window of 20 events before it can classify. Requests 1–19 return
+  `status="buffering"`; request 20 (and every subsequent one for that key) returns
+  `status="classified"` with a full `ThreatClassification` object.
+
+## Explainability
+
+Every classification result includes SHAP (CNN) or LIME (LSTM) feature attributions —
+the top features that drove the prediction and the direction of their influence.
+
+## Degraded operation
+
+If a model fails to load at startup (e.g. missing checkpoint file), the service still
+starts. `/healthz` reports the affected model as `loaded: false`. Requests that require
+that model return **503** with a description of the load failure; the other model
+continues serving normally.
+"""
+
+_TAGS = [
+    {
+        "name": "classification",
+        "description": "Submit an alert sequence or network flow for threat classification.",
+    },
+    {
+        "name": "observability",
+        "description": "Health and metrics endpoints for operational monitoring.",
+    },
+]
+
 app = FastAPI(
     title="Heimdall-CLI Inference Service",
-    description="Serves the CNN (network-flow) and LSTM (event-sequence) threat detectors.",
+    description=_DESCRIPTION,
     version="1.0.0",
     lifespan=lifespan,
+    openapi_tags=_TAGS,
+    contact={
+        "name": "Heimdall-CLI maintainers",
+        "url": "https://github.com/AdityaDotEnv/Heimdall-CLI",
+    },
+    license_info={
+        "name": "MIT",
+        "url": "https://opensource.org/licenses/MIT",
+    },
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
 )
 
 
@@ -155,7 +210,28 @@ app = FastAPI(
 # --------------------------------------------------------------------------- #
 
 
-@app.post("/classify", response_model=ClassifyResponse)
+@app.post(
+    "/classify",
+    response_model=ClassifyResponse,
+    tags=["classification"],
+    summary="Classify a network flow or alert sequence",
+    description=(
+        "Classify an alert sequence (LSTM) or a network flow (CNN).\n\n"
+        "**`kind='network_flow'`** — single-shot CNN classification. The payload must "
+        "match the `NetworkFlow` schema. Returns `status='classified'` immediately.\n\n"
+        "**`kind='alert'`** — LSTM sequence classification. The payload must match the "
+        "`Alert` schema. Alerts are buffered per `sequence_key` (defaults to "
+        "`alert.agent_id` or `alert.source_ip`). Returns `status='buffering'` until 20 "
+        "events have been received for that key, then `status='classified'` with a full "
+        "`ThreatClassification` object including LIME feature attributions."
+    ),
+    response_description="Classification result or buffering status with server-side latency.",
+    responses={
+        200: {"description": "Classification produced or buffering in progress"},
+        422: {"description": "Malformed `Alert` or `NetworkFlow` payload"},
+        503: {"description": "Required model not loaded — check `/healthz` for detail"},
+    },
+)
 def classify(request: ClassifyRequest) -> ClassifyResponse:
     start = time.perf_counter()
 
@@ -233,7 +309,20 @@ def _classify_alert(request: ClassifyRequest) -> ClassifyResponse:
 # --------------------------------------------------------------------------- #
 
 
-@app.get("/healthz", response_model=HealthResponse)
+@app.get(
+    "/healthz",
+    response_model=HealthResponse,
+    tags=["observability"],
+    summary="Model load status",
+    description=(
+        "Returns the load status of each model (CNN and LSTM).\n\n"
+        "- `status='ok'` — both models loaded and warmed up.\n"
+        "- `status='degraded'` — at least one model failed to load at startup. "
+        "The `error` field on the affected model contains the load failure reason. "
+        "The service still serves requests for the model that did load."
+    ),
+    response_description="Overall status and per-model load details.",
+)
 def healthz() -> HealthResponse:
     models = {
         "cnn": ModelStatus(loaded=state.cnn is not None, error=state.cnn_error),
@@ -248,7 +337,18 @@ def healthz() -> HealthResponse:
 # --------------------------------------------------------------------------- #
 
 
-@app.get("/metrics", response_model=MetricsResponse)
+@app.get(
+    "/metrics",
+    response_model=MetricsResponse,
+    tags=["observability"],
+    summary="Inference latency and throughput",
+    description=(
+        "Rolling inference statistics over the last 1,000 classifications.\n\n"
+        "Latency percentiles (p50/p95/p99) are computed from the in-memory rolling window "
+        "and reset on service restart. `uptime_seconds` counts from process start."
+    ),
+    response_description="Inference count, average and percentile latencies, uptime.",
+)
 def metrics() -> MetricsResponse:
     latencies = list(state.latencies_ms)
     if latencies:

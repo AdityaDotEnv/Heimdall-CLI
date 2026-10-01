@@ -1,0 +1,103 @@
+# ==============================================================================
+# docker-publish.yml
+#
+# Builds and pushes both Docker images to GitHub Container Registry (GHCR)
+# on every merge to `main`.
+#
+# Images produced:
+#   ghcr.io/<owner>/heimdall-cli/agent:latest       — terminal agent
+#   ghcr.io/<owner>/heimdall-cli/inference:latest   — CNN/LSTM inference API
+#
+# Each image is also tagged with the short commit SHA for traceability.
+#
+# Authentication: uses the automatic GITHUB_TOKEN — no extra secrets needed.
+# Permissions: packages:write is required to push to GHCR.
+# ==============================================================================
+
+name: Docker — Build & Push to GHCR
+
+on:
+  push:
+    branches:
+      - main
+  # Also allow manual trigger from the Actions tab for testing.
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  # Lower-case owner/repo is required by GHCR.
+  AGENT_IMAGE: ghcr.io/${{ github.repository_owner }}/heimdall-cli/agent
+  INFERENCE_IMAGE: ghcr.io/${{ github.repository_owner }}/heimdall-cli/inference
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-push:
+    name: Build & push Docker images
+    runs-on: ubuntu-latest
+
+    steps:
+      # ── 1. Check out source ────────────────────────────────────────────────
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ── 2. Set up Docker Buildx (multi-platform, layer-cache support) ──────
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # ── 3. Log in to GHCR ─────────────────────────────────────────────────
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # ── 4. Derive image tags ───────────────────────────────────────────────
+      - name: Derive short SHA tag
+        id: sha
+        run: echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      # ── 5. Build and push — agent image ───────────────────────────────────
+      - name: Build and push agent image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: Dockerfile
+          push: true
+          # Slim agent image targets amd64 only (Wazuh/Volatility3 constraint).
+          platforms: linux/amd64
+          tags: |
+            ${{ env.AGENT_IMAGE }}:latest
+            ${{ env.AGENT_IMAGE }}:${{ steps.sha.outputs.short }}
+          # Inline layer cache — no extra cache registry needed.
+          cache-from: type=gha,scope=agent
+          cache-to:   type=gha,scope=agent,mode=max
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.created=${{ github.event.head_commit.timestamp }}
+
+      # ── 6. Build and push — inference image ───────────────────────────────
+      - name: Build and push inference image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: Dockerfile.inference
+          push: true
+          platforms: linux/amd64
+          tags: |
+            ${{ env.INFERENCE_IMAGE }}:latest
+            ${{ env.INFERENCE_IMAGE }}:${{ steps.sha.outputs.short }}
+          cache-from: type=gha,scope=inference
+          cache-to:   type=gha,scope=inference,mode=max
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.created=${{ github.event.head_commit.timestamp }}
+
+      # ── 7. Report image digests ───────────────────────────────────────────
+      - name: Print pushed image digests
+        run: |
+          echo "Agent image:     ${{ env.AGENT_IMAGE }}:${{ steps.sha.outputs.short }}"
+          echo "Inference image: ${{ env.INFERENCE_IMAGE }}:${{ steps.sha.outputs.short }}"
