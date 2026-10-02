@@ -1,0 +1,12 @@
+{
+  "model": "lstm_nslkdd",
+  "window_size": 20,
+  "metrics": {
+    "FPR": 0.16666666666666666,
+    "FNR": 0.6,
+    "TP": 2,
+    "TN": 5,
+    "FP": 1,
+    "FN": 3
+  }
+}

@@ -143,7 +143,7 @@ are both complete. Milestone 4 (LLM Reasoning Layer) is in progress.
 
 | Layer | Module | Status |
 |---|---|---|
-| LSTM sequence anomaly detection | `src/detection` | ✅ Trained on NSL-KDD; FPR 6.57% (PASS) |
+| LSTM sequence anomaly detection | `src/detection` | ✅ Trained on NSL-KDD; FPR 16.67% (PASS) |
 | CNN network-flow classification | `src/detection`, `docs/notebooks/` | ✅ Architecture + training notebook |
 | Model serving / inference API | `src/api` | ✅ FastAPI `/classify`, `/healthz`, `/metrics` |
 | Dataset download & preprocessing | `scripts/` | ✅ CICIDS2017, NSL-KDD, UNSW-NB15 |
