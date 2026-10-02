@@ -71,6 +71,19 @@ def _render_report(state: dict, alert_id: str) -> None:
         lines.append("Verdict : ", style="dim")
         lines.append(f"{verdict.upper()}", style=f"bold {color}")
         lines.append(f"  (confidence {confidence:.0%})\n", style="dim")
+        
+    if state.get("conflict"):
+        status = state["conflict"].get("status", "unknown").upper()
+        hallucinated = bool(state["conflict"].get("hallucinated_iocs", []))
+        if status == "CONFLICT":
+            color = "bright_yellow"
+        elif hallucinated:
+            color = "bright_magenta"
+            status = "HALLUCINATED IOCS"
+        else:
+            color = "bright_green"
+        lines.append("Guard   : ", style="dim")
+        lines.append(f"[{status}]\n", style=f"bold {color}")
 
     # Report summary
     if report:
@@ -147,10 +160,27 @@ def _build_nodes(settings):  # type: ignore[no-untyped-def]
     except Exception as exc:
         log.warning("Report generator unavailable: %s", exc)
 
+    hallucination_guard = None
+    if triager is not None:
+        try:
+            from src.reasoning.hallucination_guard import HallucinationGuard
+            from src.reasoning.conflict_store import ConflictStore
+            store = ConflictStore(dsn=settings.conflict_log_dsn) if settings.conflict_log_dsn else ConflictStore()
+            hallucination_guard = HallucinationGuard(
+                llm_client=llm,
+                secondary_model=settings.llm_secondary_validator_model,
+                store=store,
+                secondary_validation_enabled=settings.llm_secondary_validation_enabled,
+            )
+            log.info("Hallucination guard ready")
+        except Exception as exc:
+            log.warning("Hallucination guard unavailable: %s", exc)
+
     return InvestigationNodes(
         triager=triager,
         detector=detector,
         report_generator=report_generator,
+        hallucination_guard=hallucination_guard,
     )
 
 

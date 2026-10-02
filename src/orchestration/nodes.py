@@ -109,6 +109,7 @@ class InvestigationNodes:
         forensics_client: Any = None,
         disk_client: Any = None,
         report_generator: Any = None,
+        hallucination_guard: Any = None,
         volatility_plugins: Sequence[str] = ("pslist", "netscan", "malfind", "modscan"),
     ) -> None:
         self.alert_store = alert_store
@@ -119,6 +120,7 @@ class InvestigationNodes:
         self.forensics_client = forensics_client
         self.disk_client = disk_client
         self.report_generator = report_generator
+        self.hallucination_guard = hallucination_guard
         self.volatility_plugins = tuple(volatility_plugins)
 
         # The nodes are adapters: LangGraph state plumbing and latency
@@ -190,10 +192,28 @@ class InvestigationNodes:
         payload = _as_dict(result)
         verdict = payload.get("verdict")
         confidence = payload.get("confidence")
-        return {
+
+        node_result: NodeResult = {
             "triage": payload,
             "__detail__": f"verdict={verdict} confidence={confidence}",
         }
+
+        if self.hallucination_guard is not None and result is not None:
+            if "classification" in state and state["classification"]:
+                from src.models.threat_classification import ThreatClassification
+                ml_class = ThreatClassification.model_validate(state["classification"])
+                conflict = self.hallucination_guard.check(
+                    alert=alert,
+                    triage_result=result,
+                    ml_classification=ml_class,
+                    triage_prompt=result.raw_prompt or "",
+                    triage_response=result.raw_response or "",
+                    input_text=result.input_text
+                )
+                if conflict is not None:
+                    node_result["conflict"] = _as_dict(conflict)
+
+        return node_result
 
     # --- forensics -------------------------------------------------------- #
 
