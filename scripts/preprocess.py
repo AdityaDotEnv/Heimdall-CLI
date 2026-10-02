@@ -193,10 +193,10 @@ def split_and_scale(
     from sklearn.preprocessing import StandardScaler
 
     X_train, X_temp, y_train, y_temp = train_test_split(
-        features, labels, test_size=(VAL_FRAC + TEST_FRAC), random_state=seed, stratify=labels
+        features, labels, test_size=(VAL_FRAC + TEST_FRAC), shuffle=False
     )
     X_val, X_test, y_val, y_test = train_test_split(
-        X_temp, y_temp, test_size=TEST_FRAC / (VAL_FRAC + TEST_FRAC), random_state=seed, stratify=y_temp
+        X_temp, y_temp, test_size=TEST_FRAC / (VAL_FRAC + TEST_FRAC), shuffle=False
     )
 
     scaler = StandardScaler()
@@ -252,7 +252,11 @@ def main() -> None:
     parser.add_argument("--output-dir", type=Path, default=Path("data/processed"))
     parser.add_argument("--sample-frac", type=float, default=None, help="Stratified subsample fraction (e.g. 0.01 for a 1%% CI smoke test)")
     parser.add_argument("--seed", type=int, default=SEED)
+    parser.add_argument("--shuffle-rows", action="store_true", help="Deprecated. Shuffling breaks temporal sequence models.")
     args = parser.parse_args()
+
+    if getattr(args, "shuffle_rows", False):
+        logger.warning("Ignoring --shuffle-rows: shuffling breaks temporal sequences for LSTM windowing. Data will be kept in temporal order.")
 
     loader = LOADERS[args.dataset]
     features, labels = loader(args.input)
