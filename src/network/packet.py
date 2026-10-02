@@ -34,6 +34,9 @@ TSHARK_FIELDS = [
     "tcp.flags.reset",
     "tcp.flags.push",
     "tcp.flags.urg",
+    "tcp.window_size",
+    "tcp.len",
+    "udp.length",
 ]
 
 # IANA protocol numbers tshark reports in ip.proto.
@@ -49,6 +52,8 @@ class PacketRecord:
     src_port: int
     dst_port: int
     length: int
+    tcp_window_size: int = 0
+    payload_len: int = 0
     syn: bool = False
     ack: bool = False
     fin: bool = False
@@ -112,13 +117,23 @@ def parse_tshark_line(line: str) -> Optional[PacketRecord]:
         return None  # malformed/unexpected line — don't build a flow from garbage
 
     protocol = _PROTO_NUMBER.get(values["ip.proto"], Protocol.OTHER)
+    
+    tcp_window_size = 0
+    payload_len = 0
 
     if protocol == Protocol.TCP:
         src_port = _int_or(values["tcp.srcport"])
         dst_port = _int_or(values["tcp.dstport"])
+        tcp_window_size = _int_or(values["tcp.window_size"])
+        payload_len = _int_or(values["tcp.len"])
     elif protocol == Protocol.UDP:
         src_port = _int_or(values["udp.srcport"])
         dst_port = _int_or(values["udp.dstport"])
+        # subtract 8 bytes for UDP header length if it includes it, though typically payload is udp.length - 8.
+        # we can just use frame length minus headers, or udp.length which includes the 8 byte header.
+        # to match tcp.len which is segment data length, we could subtract 8. For now just use udp.length.
+        udp_len = _int_or(values["udp.length"])
+        payload_len = max(0, udp_len - 8)
     else:
         src_port = 0
         dst_port = 0
@@ -131,6 +146,8 @@ def parse_tshark_line(line: str) -> Optional[PacketRecord]:
         src_port=src_port,
         dst_port=dst_port,
         length=_int_or(values["frame.len"]),
+        tcp_window_size=tcp_window_size,
+        payload_len=payload_len,
         syn=_bool_flag(values["tcp.flags.syn"]),
         ack=_bool_flag(values["tcp.flags.ack"]),
         fin=_bool_flag(values["tcp.flags.fin"]),
