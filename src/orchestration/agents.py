@@ -125,7 +125,12 @@ class AnalysisAgent:
     def available(self) -> bool:
         return self.triager is not None
 
-    def run(self, alert: Alert, classification: ThreatClassification | None = None) -> LLMVerdict | None:
+    def run(
+        self, 
+        alert: Alert, 
+        classification: ThreatClassification | None = None,
+        explanation: dict | None = None
+    ) -> LLMVerdict | None:
         """Produce a triage verdict, or None when no triager is configured.
 
         A failure inside the LLM is raised as :class:`AgentError` rather than
@@ -138,7 +143,7 @@ class AnalysisAgent:
 
         context = self.context_window.build(alert) if self.context_window is not None else None
         try:
-            return self.triager.triage(alert, context)
+            return self.triager.triage(alert, context, explanation=explanation)
         except Exception as exc:
             raise AgentError(f"triage failed for alert {alert.id}: {exc}") from exc
 

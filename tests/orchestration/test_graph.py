@@ -58,12 +58,23 @@ class StubTriager:
     def __init__(self, result=None, fail: bool = False):
         self.result, self.fail, self.calls = result, fail, 0
 
-    def triage(self, alert, context=None):
+    def triage(self, alert, context=None, explanation=None):
+        self.last_explanation = explanation
         self.calls += 1
         if self.fail:
             raise RuntimeError("ollama unreachable")
         return self.result or triage(TriageVerdict.ESCALATE, 0.9)
 
+
+
+class StubExplainer:
+    def __init__(self, result=None):
+        self.result = result or {"explanation": "Mock explanation narrative", "feature_attributions": [{"feature_name": "mock_feature", "attribution": 0.99}]}
+        self.calls = 0
+
+    def explain(self, classification):
+        self.calls += 1
+        return self.result
 
 class StubDetector:
     """Mirrors LSTMDetector.predict_from_alerts(alerts, explain=..., top_n=...)."""
@@ -391,3 +402,13 @@ def test_memory_evidence_flows_through_to_the_report(alert):
     assert forensics.plugins == ["pslist", "netscan", "malfind", "modscan"]
     descriptions = [event["description"] for event in state["report"]["timeline"]]
     assert any("evil.exe" in description for description in descriptions)
+
+
+def test_reason_node_receives_explanation(alert):
+    explainer = StubExplainer()
+    triager = StubTriager()
+    runner, _ = make_runner(detector=StubDetector(), explainer=explainer, triager=triager, disk_client=StubDiskClient())
+    state = runner.run(alert, disk_image_path="/evidence/lab.E01")
+    assert explainer.calls > 0
+    assert triager.last_explanation is not None
+    assert triager.last_explanation["explanation"] == "Mock explanation narrative"

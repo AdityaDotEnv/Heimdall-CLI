@@ -561,3 +561,29 @@ class TestTriageIntegration:
         assert "Log Correlation" in prompt
         assert "IOC Extraction" in prompt
         assert trigger.source_ip in prompt
+
+    def test_prompt_without_explanation(self):
+        from src.reasoning.triage_prompts import build_triage_prompt
+        from src.models import Alert
+        from src.reasoning.context_window import CorrelationContext
+        
+        alert = Alert(id="test", source="test", rule_id="1", severity="1")
+        ctx = CorrelationContext(related_alerts=[])
+        prompt = build_triage_prompt(alert, ctx)
+        assert "Detection Explanation" not in prompt
+
+    def test_prompt_with_explanation(self):
+        from src.reasoning.triage_prompts import build_triage_prompt
+        from src.models import Alert
+        from src.reasoning.context_window import CorrelationContext
+        
+        alert = Alert(id="test", source="test", rule_id="1", severity="1")
+        ctx = CorrelationContext(related_alerts=[])
+        explanation = {
+            "explanation": "Because of src bytes",
+            "feature_attributions": [{"feature_name": "src_bytes", "attribution": 0.42}]
+        }
+        prompt = build_triage_prompt(alert, ctx, explanation=explanation)
+        assert "Detection Explanation" in prompt
+        assert "Because of src bytes" in prompt
+        assert "src_bytes=+0.42" in prompt

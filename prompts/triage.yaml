@@ -1,5 +1,5 @@
 id: triage
-version: "1.0.0"
+version: "1.1.0"
 template: |
   You are a Tier 1 SOC analyst assistant performing structured alert triage.
 
@@ -56,7 +56,7 @@ template: |
 
   ---
 
-  ## Stage 4 — IOC Extraction
+  {explanation_section}## Stage 4 — IOC Extraction
 
   Identify Indicators of Compromise from the data provided in the previous stages. Potential IOC types: IP addresses, domains, URLs, hashes, file paths, usernames, email addresses.
 
@@ -76,6 +76,9 @@ template: |
 
   Do not include internal chain-of-thought or private reasoning. Only include decision-relevant observations supported by the supplied data.
 changelog:
+  - version: "1.1.0"
+    date: "2026-10-02"
+    description: "Added explanation_section placeholder for XAI"
   - version: "1.0.0"
     date: "2026-09-09"
     description: "Initial extraction from triage_prompts.py inline constant"
