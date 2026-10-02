@@ -188,9 +188,7 @@ def _build_nodes(settings):  # type: ignore[no-untyped-def]
 # Main loop
 # ---------------------------------------------------------------------------
 
-POLL_INTERVAL_SECONDS = 10
-
-
+# ---------------------------------------------------------------------------
 def main() -> None:
     logging.basicConfig(
         level=os.environ.get("LOG_LEVEL", "INFO"),
@@ -231,10 +229,11 @@ def main() -> None:
 
     console.print(
         "[bold green]Agent ready.[/bold green] "
-        f"Polling every {POLL_INTERVAL_SECONDS}s. Press Ctrl+C to exit.\n"
+        "Type [cyan]help[/cyan] for commands or [cyan]quit[/cyan] to exit.\n"
     )
 
-    processed: set[str] = set()
+    from rich.prompt import Prompt
+    from src.models.alert import Alert
 
     db_path = os.environ.get("CHECKPOINT_DB_PATH", "/tmp/investigations.db")
     with sqlite_checkpointer(db_path) as checkpointer:
@@ -243,26 +242,75 @@ def main() -> None:
 
         try:
             while True:
-                if reader is not None:
-                    try:
-                        raw = reader.read_new_alerts()
-                        if raw:
-                            inserted = alert_store.save_all(raw)
-                            if inserted:
-                                log.info("Ingested %d new alert(s)", inserted)
-                    except Exception as exc:
-                        log.warning("Alert ingestion error: %s", exc)
-                        raw = []
-                else:
-                    raw = []
-
-                for alert in raw:
-                    if alert.id in processed:
+                cmd_line = Prompt.ask("[bold blue]heimdall>[/bold blue]").strip()
+                if not cmd_line:
+                    continue
+                
+                parts = cmd_line.split()
+                cmd = parts[0].lower()
+                
+                if cmd in ("quit", "exit"):
+                    break
+                
+                elif cmd == "help":
+                    console.print("[bold]Available commands:[/bold]")
+                    console.print("  [cyan]help[/cyan]                  - Show this help message")
+                    console.print("  [cyan]status[/cyan]                - Show agent status")
+                    console.print("  [cyan]ingest <file|mock>[/cyan]    - Ingest alerts from a file or generate mocks")
+                    console.print("  [cyan]investigate <alert_id>[/cyan] - Run the investigation graph for a specific alert")
+                    console.print("  [cyan]quit[/cyan]                  - Exit the agent")
+                
+                elif cmd == "status":
+                    console.print("[bold]Agent Status:[/bold]")
+                    console.print(f"  Ollama: {settings.ollama_host}")
+                    console.print(f"  Wazuh URL: {settings.wazuh_api_url}")
+                    console.print(f"  Alerts in DB: {alert_store.count()}")
+                
+                elif cmd == "ingest":
+                    if len(parts) < 2:
+                        console.print("[red]Usage: ingest <file|mock>[/red]")
                         continue
-                    processed.add(alert.id)
-
+                    source = parts[1]
+                    if source == "mock":
+                        from src.models.alert import Severity
+                        from datetime import datetime, timezone
+                        import uuid
+                        alert = Alert(
+                            id=str(uuid.uuid4()),
+                            ts=datetime.now(timezone.utc),
+                            severity=Severity.HIGH,
+                            rule_id="1000",
+                            rule_description="Mock Interactive Alert",
+                            source_ip="192.168.1.100"
+                        )
+                        alert_store.save_all([alert])
+                        console.print(f"[green]Ingested mock alert {alert.id}[/green]")
+                    else:
+                        from src.wazuh.client import AlertFileReader
+                        try:
+                            tmp_reader = AlertFileReader(source)
+                            raw = tmp_reader.read_new_alerts()
+                            if raw:
+                                inserted = alert_store.save_all(raw)
+                                console.print(f"[green]Ingested {inserted} alerts from {source}[/green]")
+                            else:
+                                console.print(f"[yellow]No new alerts found in {source}[/yellow]")
+                        except Exception as exc:
+                            console.print(f"[red]Failed to ingest from {source}: {exc}[/red]")
+                
+                elif cmd == "investigate":
+                    if len(parts) < 2:
+                        console.print("[red]Usage: investigate <alert_id>[/red]")
+                        continue
+                    alert_id = parts[1]
+                    record = alert_store.get(alert_id)
+                    if record is None:
+                        console.print(f"[red]Alert {alert_id} not found in database[/red]")
+                        continue
+                    
+                    alert = Alert.model_validate(record.payload)
                     console.print(
-                        f"[cyan]▶ Investigating[/cyan] alert [bold]{alert.id}[/bold] "
+                        f"\n[cyan]▶ Investigating[/cyan] alert [bold]{alert.id}[/bold] "
                         f"[dim]({alert.severity.value}"
                         + (f", {alert.rule_description}" if alert.rule_description else "")
                         + ")[/dim]"
@@ -274,10 +322,11 @@ def main() -> None:
                     except Exception as exc:
                         log.error("Investigation failed for alert %s: %s", alert.id, exc)
                         console.print(f"[red]Investigation error:[/red] {exc}")
+                
+                else:
+                    console.print(f"[red]Unknown command '{cmd}'. Type 'help' for available commands.[/red]")
 
-                time.sleep(POLL_INTERVAL_SECONDS)
-
-        except KeyboardInterrupt:
+        except (KeyboardInterrupt, EOFError):
             console.print("\n[dim]Shutdown signal received. Exiting…[/dim]")
             sys.exit(0)
 
