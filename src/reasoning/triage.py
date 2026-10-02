@@ -48,6 +48,7 @@ def _collect_input_text(
     alert: Alert,
     context: CorrelationContext,
     log_entries: Optional[list[str]],
+    explanation: Optional[dict] = None,
 ) -> str:
     """Concatenate all input data the LLM was given, for IOC grounding."""
     parts: list[str] = []
@@ -75,6 +76,9 @@ def _collect_input_text(
     # Additional log entries.
     if log_entries:
         parts.extend(log_entries)
+
+    if explanation:
+        parts.append(json.dumps(explanation, default=str))
 
     return " ".join(parts)
 
@@ -156,14 +160,15 @@ class AlertTriager:
         alert: Alert,
         context: CorrelationContext,
         log_entries: Optional[list[str]] = None,
+        explanation: Optional[dict] = None,
     ) -> TriageResult:
         """Run chain-of-thought triage on an alert.
 
         Returns a validated ``TriageResult`` or raises ``TriageError`` if
         the LLM cannot produce a valid response within the retry budget.
         """
-        prompt = build_triage_prompt(alert, context, log_entries)
-        input_text = _collect_input_text(alert, context, log_entries)
+        prompt = build_triage_prompt(alert, context, log_entries, explanation)
+        input_text = _collect_input_text(alert, context, log_entries, explanation)
         triage_hash = get_triage_prompt_artifact().hash
 
         # Initial attempt.

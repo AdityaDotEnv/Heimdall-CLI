@@ -185,7 +185,8 @@ class InvestigationNodes:
             return skipped("no triager configured")
 
         alert = Alert.model_validate(state["alert"])
-        result = self.analysis_agent.run(alert)
+        explanation = state.get("explanation")
+        result = self.analysis_agent.run(alert, explanation=explanation)
         payload = _as_dict(result)
         verdict = payload.get("verdict")
         confidence = payload.get("confidence")
