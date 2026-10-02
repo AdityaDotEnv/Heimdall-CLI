@@ -50,3 +50,10 @@ services:
   # ollama:
   #   volumes:
   #     - /mnt/fast-ssd/ollama-models:/root/.ollama/models
+
+  # ── Mount a Wazuh alerts file from the host (local simulator testing) ──────
+  # agent:
+  #   volumes:
+  #     - /tmp/alerts.json:/var/ossec/logs/alerts/alerts.json:ro
+  #   environment:
+  #     - WAZUH_ALERTS_JSON_PATH=/var/ossec/logs/alerts/alerts.json
