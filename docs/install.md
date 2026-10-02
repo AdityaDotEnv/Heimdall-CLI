@@ -411,29 +411,6 @@ wsl -d Ubuntu
 sudo systemctl start wazuh-manager
 ```
 
-
-### 1a.3 Running without Wazuh — simulator setup
-
-If you cannot install Wazuh locally (e.g. lack of resources, incompatible OS), you can use the bundled alert simulator to generate traffic. 
-
-1. Create a dummy output file for the simulator:
-   ```bash
-   touch /tmp/alerts.json
-   ```
-2. Update `.env` to point to the simulator output:
-   ```bash
-   WAZUH_ALERTS_JSON_PATH=/tmp/alerts.json
-   ```
-3. Run the simulator in interactive or synthetic mode:
-   ```bash
-   # Synthetic continuous mode (1 alert per second)
-   python scripts/alert_simulator.py --synthetic --output /tmp/alerts.json --rate 1
-   
-   # Interactive mode (TUI menu)
-   python scripts/alert_simulator.py --interactive --output /tmp/alerts.json
-   ```
-The agent will ingest these synthetic alerts seamlessly.
-
 ---
 
 ## 1b. Local LLM setup: phi4-mini + Antares-350M
