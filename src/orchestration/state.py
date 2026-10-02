@@ -49,6 +49,7 @@ class InvestigationState(TypedDict, total=False):
     classification: dict[str, Any] | None
     explanation: dict[str, Any] | None
     triage: dict[str, Any] | None
+    conflict: dict[str, Any] | None
     forensics: dict[str, Any] | None
     report: dict[str, Any] | None
 

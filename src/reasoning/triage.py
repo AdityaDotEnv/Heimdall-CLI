@@ -180,6 +180,12 @@ class AlertTriager:
             try:
                 result = _parse_and_validate(raw_text)
                 result = _ground_iocs(result, input_text)
+                
+                # Attach raw strings for hallucination guard.
+                result.raw_prompt = prompt
+                result.raw_response = raw_text
+                result.input_text = input_text
+                
                 logger.info(
                     "triage_complete alert_id=%s verdict=%s confidence=%.2f "
                     "format_retries=%d",

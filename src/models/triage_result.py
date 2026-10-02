@@ -78,3 +78,18 @@ class TriageResult(BaseModel):
         default_factory=list,
         description="IOCs extracted from the supplied alert/log data (never fabricated)",
     )
+    raw_prompt: Optional[str] = Field(
+        default=None,
+        exclude=True,
+        description="The raw prompt string sent to the LLM",
+    )
+    raw_response: Optional[str] = Field(
+        default=None,
+        exclude=True,
+        description="The raw response string returned by the LLM",
+    )
+    input_text: Optional[str] = Field(
+        default=None,
+        exclude=True,
+        description="The raw text supplied to the LLM for IOC grounding",
+    )
