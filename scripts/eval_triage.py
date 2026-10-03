@@ -5,7 +5,7 @@ IMPORTANT:
     model.  It makes REAL LLM API calls and is NOT part of the unit test
     suite.
 
-    The labels in ``fixtures/datasets/triage_eval_20.json`` are SYNTHETIC
+    The labels in ``fixtures/datasets/triage_eval_100.json`` are SYNTHETIC
     test labels.  Precision/recall numbers from this script are a
     baseline/demo of the evaluation pipeline, NOT production model
     accuracy.  Do not present them as such.
@@ -29,6 +29,8 @@ Usage (Linux/macOS):
 from __future__ import annotations
 
 import json
+import time
+from sklearn.metrics import roc_auc_score, f1_score
 import os
 import sys
 from datetime import datetime, timezone
@@ -45,7 +47,7 @@ from src.reasoning.context_window import CorrelationContext, RelatedAlert
 from src.reasoning.llm_client import LLMClient, LLMClientError
 from src.reasoning.triage import AlertTriager, TriageError
 
-FIXTURE_PATH = ROOT / "fixtures" / "datasets" / "triage_eval_20.json"
+FIXTURE_PATH = ROOT / "fixtures" / "datasets" / "triage_eval_100.json"
 POSITIVE_CLASS = TriageVerdict.ESCALATE
 
 
@@ -114,13 +116,18 @@ def main() -> None:
         dataset = json.load(f)
 
     entries = dataset["alerts"]
-    assert len(entries) == 20, f"Expected 20 alerts, got {len(entries)}"
+    assert len(entries) >= 100, f"Expected >=100 alerts, got {len(entries)}"
 
     llm_client = LLMClient(host=ollama_host, timeout=120.0, max_retries=2)
     triager = AlertTriager(llm_client=llm_client, model=model)
 
     tp = fp = fn = tn = 0
     errors: list[str] = []
+    
+    y_true = []
+    y_pred_binary = []
+    y_scores = []
+    latencies = []
 
     for i, entry in enumerate(entries, 1):
         alert = _parse_alert(entry["alert"])
@@ -129,16 +136,29 @@ def main() -> None:
         ground_truth = entry["ground_truth_verdict"]
         gt_positive = ground_truth == "escalate"
 
-        print(f"[{i:2d}/20] {alert.id:<12s} gt={ground_truth:<20s}", end="", flush=True)
+        print(f"[{i:3d}/{len(entries)}] {alert.id:<12s} gt={ground_truth:<20s}", end="", flush=True)
 
         try:
+            t0 = time.time()
             result = triager.triage(alert, context, log_entries or None)
+            lat = time.time() - t0
+            latencies.append(lat)
+            
             predicted = result.verdict.value
             pred_positive = result.verdict == POSITIVE_CLASS
+            
+            # Confidence for escalate
+            prob = result.confidence if pred_positive else (1.0 - result.confidence)
+            
         except (TriageError, LLMClientError) as exc:
             predicted = f"ERROR: {exc}"
             pred_positive = False
+            prob = 0.0
             errors.append(f"{alert.id}: {exc}")
+
+        y_true.append(1 if gt_positive else 0)
+        y_pred_binary.append(1 if pred_positive else 0)
+        y_scores.append(prob)
 
         if gt_positive and pred_positive:
             tp += 1
@@ -166,8 +186,36 @@ def main() -> None:
     precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
     recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
 
+    try:
+        auc = roc_auc_score(y_true, y_scores)
+    except ValueError:
+        auc = 0.0
+    f1 = f1_score(y_true, y_pred_binary)
+    avg_lat = sum(latencies)/len(latencies) if latencies else 0.0
+
     print(f"\nPrecision: {precision:.2%}")
     print(f"Recall:    {recall:.2%}")
+    print(f"F1 Score:  {f1:.2%}")
+    print(f"AUC-ROC:   {auc:.4f}")
+    print(f"Avg Latency: {avg_lat:.2f}s")
+    
+    # Save baseline
+    out_file = ROOT / "results" / "triage_eval_baseline.json"
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    with open(out_file, "w") as out:
+        import json as jsn
+        jsn.dump({
+            "model": model,
+            "metrics": {
+                "precision": precision,
+                "recall": recall,
+                "f1": f1,
+                "auc_roc": auc,
+                "avg_latency_s": avg_lat,
+                "tp": tp, "fp": fp, "tn": tn, "fn": fn
+            }
+        }, out, indent=2)
+    print(f"Saved baseline metrics to {out_file}")
 
     if errors:
         print(f"\nErrors ({len(errors)}):")

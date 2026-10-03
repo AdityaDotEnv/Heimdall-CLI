@@ -1,0 +1,2117 @@
+{
+  "_meta": {
+    "description": "100 constructed alerts for evaluating the CoT triage pipeline.",
+    "label_type": "SYNTHETIC \u2014 constructed from realistic CVE/attack patterns and known Wazuh decoders. Ground truth is derived from manual assignment against standard SOC playbooks.",
+    "evaluation_definition": {
+      "positive_class": "escalate",
+      "negative_classes": [
+        "monitor",
+        "benign",
+        "insufficient_data"
+      ],
+      "question": "Does the model correctly identify alerts that require escalation?"
+    }
+  },
+  "alerts": [
+    {
+      "alert": {
+        "id": "eval-ben-12",
+        "ts": "2026-07-01T08:42:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-11",
+        "ts": "2026-07-01T08:41:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-ins-11",
+        "ts": "2026-07-01T09:31:00Z",
+        "severity": "high",
+        "rule_id": "1002",
+        "rule_description": "Unknown or custom application error",
+        "source_ip": "0.0.0.0",
+        "dest_ip": "0.0.0.0",
+        "user": "unknown",
+        "agent_id": "app-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "ERROR [main] Unknown exception occurred"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "insufficient_data",
+      "rationale": "Lacks IP, user context, and clear attack indicator."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-9",
+        "ts": "2026-07-01T08:09:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.9",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.9 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-mon-5",
+        "ts": "2026-07-01T09:05:00Z",
+        "severity": "medium",
+        "rule_id": "5300",
+        "rule_description": "Multiple failed logins from internal IP",
+        "source_ip": "10.0.0.105",
+        "dest_ip": "10.0.0.5",
+        "user": "admin",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for admin from 10.0.0.100 port 22"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "monitor",
+      "rationale": "Internal user typo or misconfiguration, needs watching but not critical."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-20",
+        "ts": "2026-07-01T08:50:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-1",
+        "ts": "2026-07-01T08:01:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.1",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.1 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-mon-10",
+        "ts": "2026-07-01T09:10:00Z",
+        "severity": "medium",
+        "rule_id": "5300",
+        "rule_description": "Multiple failed logins from internal IP",
+        "source_ip": "10.0.0.110",
+        "dest_ip": "10.0.0.5",
+        "user": "admin",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for admin from 10.0.0.100 port 22"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "monitor",
+      "rationale": "Internal user typo or misconfiguration, needs watching but not critical."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-15",
+        "ts": "2026-07-01T08:15:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.15",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.15 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-mon-18",
+        "ts": "2026-07-01T09:18:00Z",
+        "severity": "medium",
+        "rule_id": "5300",
+        "rule_description": "Multiple failed logins from internal IP",
+        "source_ip": "10.0.0.118",
+        "dest_ip": "10.0.0.5",
+        "user": "admin",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for admin from 10.0.0.100 port 22"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "monitor",
+      "rationale": "Internal user typo or misconfiguration, needs watching but not critical."
+    },
+    {
+      "alert": {
+        "id": "eval-mon-13",
+        "ts": "2026-07-01T09:13:00Z",
+        "severity": "medium",
+        "rule_id": "5300",
+        "rule_description": "Multiple failed logins from internal IP",
+        "source_ip": "10.0.0.113",
+        "dest_ip": "10.0.0.5",
+        "user": "admin",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for admin from 10.0.0.100 port 22"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "monitor",
+      "rationale": "Internal user typo or misconfiguration, needs watching but not critical."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-10",
+        "ts": "2026-07-01T08:10:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.10",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.10 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-25",
+        "ts": "2026-07-01T08:55:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-26",
+        "ts": "2026-07-01T08:56:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-mon-12",
+        "ts": "2026-07-01T09:12:00Z",
+        "severity": "medium",
+        "rule_id": "5300",
+        "rule_description": "Multiple failed logins from internal IP",
+        "source_ip": "10.0.0.112",
+        "dest_ip": "10.0.0.5",
+        "user": "admin",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for admin from 10.0.0.100 port 22"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "monitor",
+      "rationale": "Internal user typo or misconfiguration, needs watching but not critical."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-15",
+        "ts": "2026-07-01T08:45:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-18",
+        "ts": "2026-07-01T08:48:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-ins-12",
+        "ts": "2026-07-01T09:32:00Z",
+        "severity": "high",
+        "rule_id": "1002",
+        "rule_description": "Unknown or custom application error",
+        "source_ip": "0.0.0.0",
+        "dest_ip": "0.0.0.0",
+        "user": "unknown",
+        "agent_id": "app-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "ERROR [main] Unknown exception occurred"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "insufficient_data",
+      "rationale": "Lacks IP, user context, and clear attack indicator."
+    },
+    {
+      "alert": {
+        "id": "eval-mon-16",
+        "ts": "2026-07-01T09:16:00Z",
+        "severity": "medium",
+        "rule_id": "5300",
+        "rule_description": "Multiple failed logins from internal IP",
+        "source_ip": "10.0.0.116",
+        "dest_ip": "10.0.0.5",
+        "user": "admin",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for admin from 10.0.0.100 port 22"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "monitor",
+      "rationale": "Internal user typo or misconfiguration, needs watching but not critical."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-7",
+        "ts": "2026-07-01T08:37:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-0",
+        "ts": "2026-07-01T08:30:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-21",
+        "ts": "2026-07-01T08:21:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.21",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.21 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-2",
+        "ts": "2026-07-01T08:32:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-ins-16",
+        "ts": "2026-07-01T09:36:00Z",
+        "severity": "high",
+        "rule_id": "1002",
+        "rule_description": "Unknown or custom application error",
+        "source_ip": "0.0.0.0",
+        "dest_ip": "0.0.0.0",
+        "user": "unknown",
+        "agent_id": "app-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "ERROR [main] Unknown exception occurred"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "insufficient_data",
+      "rationale": "Lacks IP, user context, and clear attack indicator."
+    },
+    {
+      "alert": {
+        "id": "eval-ins-0",
+        "ts": "2026-07-01T09:20:00Z",
+        "severity": "high",
+        "rule_id": "1002",
+        "rule_description": "Unknown or custom application error",
+        "source_ip": "0.0.0.0",
+        "dest_ip": "0.0.0.0",
+        "user": "unknown",
+        "agent_id": "app-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "ERROR [main] Unknown exception occurred"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "insufficient_data",
+      "rationale": "Lacks IP, user context, and clear attack indicator."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-19",
+        "ts": "2026-07-01T08:49:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-ins-3",
+        "ts": "2026-07-01T09:23:00Z",
+        "severity": "high",
+        "rule_id": "1002",
+        "rule_description": "Unknown or custom application error",
+        "source_ip": "0.0.0.0",
+        "dest_ip": "0.0.0.0",
+        "user": "unknown",
+        "agent_id": "app-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "ERROR [main] Unknown exception occurred"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "insufficient_data",
+      "rationale": "Lacks IP, user context, and clear attack indicator."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-26",
+        "ts": "2026-07-01T08:26:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.26",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.26 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-ins-7",
+        "ts": "2026-07-01T09:27:00Z",
+        "severity": "high",
+        "rule_id": "1002",
+        "rule_description": "Unknown or custom application error",
+        "source_ip": "0.0.0.0",
+        "dest_ip": "0.0.0.0",
+        "user": "unknown",
+        "agent_id": "app-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "ERROR [main] Unknown exception occurred"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "insufficient_data",
+      "rationale": "Lacks IP, user context, and clear attack indicator."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-3",
+        "ts": "2026-07-01T08:33:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-8",
+        "ts": "2026-07-01T08:08:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.8",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.8 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-17",
+        "ts": "2026-07-01T08:47:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-29",
+        "ts": "2026-07-01T08:59:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-mon-3",
+        "ts": "2026-07-01T09:03:00Z",
+        "severity": "medium",
+        "rule_id": "5300",
+        "rule_description": "Multiple failed logins from internal IP",
+        "source_ip": "10.0.0.103",
+        "dest_ip": "10.0.0.5",
+        "user": "admin",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for admin from 10.0.0.100 port 22"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "monitor",
+      "rationale": "Internal user typo or misconfiguration, needs watching but not critical."
+    },
+    {
+      "alert": {
+        "id": "eval-mon-14",
+        "ts": "2026-07-01T09:14:00Z",
+        "severity": "medium",
+        "rule_id": "5300",
+        "rule_description": "Multiple failed logins from internal IP",
+        "source_ip": "10.0.0.114",
+        "dest_ip": "10.0.0.5",
+        "user": "admin",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for admin from 10.0.0.100 port 22"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "monitor",
+      "rationale": "Internal user typo or misconfiguration, needs watching but not critical."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-14",
+        "ts": "2026-07-01T08:44:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-ins-18",
+        "ts": "2026-07-01T09:38:00Z",
+        "severity": "high",
+        "rule_id": "1002",
+        "rule_description": "Unknown or custom application error",
+        "source_ip": "0.0.0.0",
+        "dest_ip": "0.0.0.0",
+        "user": "unknown",
+        "agent_id": "app-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "ERROR [main] Unknown exception occurred"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "insufficient_data",
+      "rationale": "Lacks IP, user context, and clear attack indicator."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-22",
+        "ts": "2026-07-01T08:52:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-ins-5",
+        "ts": "2026-07-01T09:25:00Z",
+        "severity": "high",
+        "rule_id": "1002",
+        "rule_description": "Unknown or custom application error",
+        "source_ip": "0.0.0.0",
+        "dest_ip": "0.0.0.0",
+        "user": "unknown",
+        "agent_id": "app-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "ERROR [main] Unknown exception occurred"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "insufficient_data",
+      "rationale": "Lacks IP, user context, and clear attack indicator."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-12",
+        "ts": "2026-07-01T08:12:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.12",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.12 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-6",
+        "ts": "2026-07-01T08:36:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-23",
+        "ts": "2026-07-01T08:23:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.23",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.23 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-9",
+        "ts": "2026-07-01T08:39:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-10",
+        "ts": "2026-07-01T08:40:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-18",
+        "ts": "2026-07-01T08:18:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.18",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.18 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-mon-6",
+        "ts": "2026-07-01T09:06:00Z",
+        "severity": "medium",
+        "rule_id": "5300",
+        "rule_description": "Multiple failed logins from internal IP",
+        "source_ip": "10.0.0.106",
+        "dest_ip": "10.0.0.5",
+        "user": "admin",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for admin from 10.0.0.100 port 22"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "monitor",
+      "rationale": "Internal user typo or misconfiguration, needs watching but not critical."
+    },
+    {
+      "alert": {
+        "id": "eval-mon-1",
+        "ts": "2026-07-01T09:01:00Z",
+        "severity": "medium",
+        "rule_id": "5300",
+        "rule_description": "Multiple failed logins from internal IP",
+        "source_ip": "10.0.0.101",
+        "dest_ip": "10.0.0.5",
+        "user": "admin",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for admin from 10.0.0.100 port 22"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "monitor",
+      "rationale": "Internal user typo or misconfiguration, needs watching but not critical."
+    },
+    {
+      "alert": {
+        "id": "eval-mon-0",
+        "ts": "2026-07-01T09:00:00Z",
+        "severity": "medium",
+        "rule_id": "5300",
+        "rule_description": "Multiple failed logins from internal IP",
+        "source_ip": "10.0.0.100",
+        "dest_ip": "10.0.0.5",
+        "user": "admin",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for admin from 10.0.0.100 port 22"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "monitor",
+      "rationale": "Internal user typo or misconfiguration, needs watching but not critical."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-7",
+        "ts": "2026-07-01T08:07:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.7",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.7 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-4",
+        "ts": "2026-07-01T08:34:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-ins-19",
+        "ts": "2026-07-01T09:39:00Z",
+        "severity": "high",
+        "rule_id": "1002",
+        "rule_description": "Unknown or custom application error",
+        "source_ip": "0.0.0.0",
+        "dest_ip": "0.0.0.0",
+        "user": "unknown",
+        "agent_id": "app-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "ERROR [main] Unknown exception occurred"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "insufficient_data",
+      "rationale": "Lacks IP, user context, and clear attack indicator."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-16",
+        "ts": "2026-07-01T08:46:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-2",
+        "ts": "2026-07-01T08:02:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.2",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.2 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-21",
+        "ts": "2026-07-01T08:51:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-16",
+        "ts": "2026-07-01T08:16:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.16",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.16 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-8",
+        "ts": "2026-07-01T08:38:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-28",
+        "ts": "2026-07-01T08:58:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-mon-8",
+        "ts": "2026-07-01T09:08:00Z",
+        "severity": "medium",
+        "rule_id": "5300",
+        "rule_description": "Multiple failed logins from internal IP",
+        "source_ip": "10.0.0.108",
+        "dest_ip": "10.0.0.5",
+        "user": "admin",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for admin from 10.0.0.100 port 22"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "monitor",
+      "rationale": "Internal user typo or misconfiguration, needs watching but not critical."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-22",
+        "ts": "2026-07-01T08:22:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.22",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.22 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-mon-2",
+        "ts": "2026-07-01T09:02:00Z",
+        "severity": "medium",
+        "rule_id": "5300",
+        "rule_description": "Multiple failed logins from internal IP",
+        "source_ip": "10.0.0.102",
+        "dest_ip": "10.0.0.5",
+        "user": "admin",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for admin from 10.0.0.100 port 22"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "monitor",
+      "rationale": "Internal user typo or misconfiguration, needs watching but not critical."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-24",
+        "ts": "2026-07-01T08:24:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.24",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.24 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-5",
+        "ts": "2026-07-01T08:05:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.5",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.5 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-6",
+        "ts": "2026-07-01T08:06:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.6",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.6 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-mon-7",
+        "ts": "2026-07-01T09:07:00Z",
+        "severity": "medium",
+        "rule_id": "5300",
+        "rule_description": "Multiple failed logins from internal IP",
+        "source_ip": "10.0.0.107",
+        "dest_ip": "10.0.0.5",
+        "user": "admin",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for admin from 10.0.0.100 port 22"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "monitor",
+      "rationale": "Internal user typo or misconfiguration, needs watching but not critical."
+    },
+    {
+      "alert": {
+        "id": "eval-ins-2",
+        "ts": "2026-07-01T09:22:00Z",
+        "severity": "high",
+        "rule_id": "1002",
+        "rule_description": "Unknown or custom application error",
+        "source_ip": "0.0.0.0",
+        "dest_ip": "0.0.0.0",
+        "user": "unknown",
+        "agent_id": "app-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "ERROR [main] Unknown exception occurred"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "insufficient_data",
+      "rationale": "Lacks IP, user context, and clear attack indicator."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-19",
+        "ts": "2026-07-01T08:19:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.19",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.19 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-mon-19",
+        "ts": "2026-07-01T09:19:00Z",
+        "severity": "medium",
+        "rule_id": "5300",
+        "rule_description": "Multiple failed logins from internal IP",
+        "source_ip": "10.0.0.119",
+        "dest_ip": "10.0.0.5",
+        "user": "admin",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for admin from 10.0.0.100 port 22"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "monitor",
+      "rationale": "Internal user typo or misconfiguration, needs watching but not critical."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-13",
+        "ts": "2026-07-01T08:43:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-ins-10",
+        "ts": "2026-07-01T09:30:00Z",
+        "severity": "high",
+        "rule_id": "1002",
+        "rule_description": "Unknown or custom application error",
+        "source_ip": "0.0.0.0",
+        "dest_ip": "0.0.0.0",
+        "user": "unknown",
+        "agent_id": "app-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "ERROR [main] Unknown exception occurred"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "insufficient_data",
+      "rationale": "Lacks IP, user context, and clear attack indicator."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-20",
+        "ts": "2026-07-01T08:20:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.20",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.20 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-0",
+        "ts": "2026-07-01T08:00:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.0",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.0 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-ins-15",
+        "ts": "2026-07-01T09:35:00Z",
+        "severity": "high",
+        "rule_id": "1002",
+        "rule_description": "Unknown or custom application error",
+        "source_ip": "0.0.0.0",
+        "dest_ip": "0.0.0.0",
+        "user": "unknown",
+        "agent_id": "app-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "ERROR [main] Unknown exception occurred"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "insufficient_data",
+      "rationale": "Lacks IP, user context, and clear attack indicator."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-27",
+        "ts": "2026-07-01T08:57:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-ins-13",
+        "ts": "2026-07-01T09:33:00Z",
+        "severity": "high",
+        "rule_id": "1002",
+        "rule_description": "Unknown or custom application error",
+        "source_ip": "0.0.0.0",
+        "dest_ip": "0.0.0.0",
+        "user": "unknown",
+        "agent_id": "app-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "ERROR [main] Unknown exception occurred"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "insufficient_data",
+      "rationale": "Lacks IP, user context, and clear attack indicator."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-23",
+        "ts": "2026-07-01T08:53:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-ins-9",
+        "ts": "2026-07-01T09:29:00Z",
+        "severity": "high",
+        "rule_id": "1002",
+        "rule_description": "Unknown or custom application error",
+        "source_ip": "0.0.0.0",
+        "dest_ip": "0.0.0.0",
+        "user": "unknown",
+        "agent_id": "app-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "ERROR [main] Unknown exception occurred"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "insufficient_data",
+      "rationale": "Lacks IP, user context, and clear attack indicator."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-25",
+        "ts": "2026-07-01T08:25:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.25",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.25 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-mon-11",
+        "ts": "2026-07-01T09:11:00Z",
+        "severity": "medium",
+        "rule_id": "5300",
+        "rule_description": "Multiple failed logins from internal IP",
+        "source_ip": "10.0.0.111",
+        "dest_ip": "10.0.0.5",
+        "user": "admin",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for admin from 10.0.0.100 port 22"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "monitor",
+      "rationale": "Internal user typo or misconfiguration, needs watching but not critical."
+    },
+    {
+      "alert": {
+        "id": "eval-ins-4",
+        "ts": "2026-07-01T09:24:00Z",
+        "severity": "high",
+        "rule_id": "1002",
+        "rule_description": "Unknown or custom application error",
+        "source_ip": "0.0.0.0",
+        "dest_ip": "0.0.0.0",
+        "user": "unknown",
+        "agent_id": "app-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "ERROR [main] Unknown exception occurred"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "insufficient_data",
+      "rationale": "Lacks IP, user context, and clear attack indicator."
+    },
+    {
+      "alert": {
+        "id": "eval-mon-17",
+        "ts": "2026-07-01T09:17:00Z",
+        "severity": "medium",
+        "rule_id": "5300",
+        "rule_description": "Multiple failed logins from internal IP",
+        "source_ip": "10.0.0.117",
+        "dest_ip": "10.0.0.5",
+        "user": "admin",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for admin from 10.0.0.100 port 22"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "monitor",
+      "rationale": "Internal user typo or misconfiguration, needs watching but not critical."
+    },
+    {
+      "alert": {
+        "id": "eval-mon-4",
+        "ts": "2026-07-01T09:04:00Z",
+        "severity": "medium",
+        "rule_id": "5300",
+        "rule_description": "Multiple failed logins from internal IP",
+        "source_ip": "10.0.0.104",
+        "dest_ip": "10.0.0.5",
+        "user": "admin",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for admin from 10.0.0.100 port 22"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "monitor",
+      "rationale": "Internal user typo or misconfiguration, needs watching but not critical."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-29",
+        "ts": "2026-07-01T08:29:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.29",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.29 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-27",
+        "ts": "2026-07-01T08:27:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.27",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.27 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-ins-8",
+        "ts": "2026-07-01T09:28:00Z",
+        "severity": "high",
+        "rule_id": "1002",
+        "rule_description": "Unknown or custom application error",
+        "source_ip": "0.0.0.0",
+        "dest_ip": "0.0.0.0",
+        "user": "unknown",
+        "agent_id": "app-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "ERROR [main] Unknown exception occurred"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "insufficient_data",
+      "rationale": "Lacks IP, user context, and clear attack indicator."
+    },
+    {
+      "alert": {
+        "id": "eval-ins-17",
+        "ts": "2026-07-01T09:37:00Z",
+        "severity": "high",
+        "rule_id": "1002",
+        "rule_description": "Unknown or custom application error",
+        "source_ip": "0.0.0.0",
+        "dest_ip": "0.0.0.0",
+        "user": "unknown",
+        "agent_id": "app-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "ERROR [main] Unknown exception occurred"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "insufficient_data",
+      "rationale": "Lacks IP, user context, and clear attack indicator."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-4",
+        "ts": "2026-07-01T08:04:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.4",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.4 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-24",
+        "ts": "2026-07-01T08:54:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-mon-15",
+        "ts": "2026-07-01T09:15:00Z",
+        "severity": "medium",
+        "rule_id": "5300",
+        "rule_description": "Multiple failed logins from internal IP",
+        "source_ip": "10.0.0.115",
+        "dest_ip": "10.0.0.5",
+        "user": "admin",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for admin from 10.0.0.100 port 22"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "monitor",
+      "rationale": "Internal user typo or misconfiguration, needs watching but not critical."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-11",
+        "ts": "2026-07-01T08:11:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.11",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.11 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-mon-9",
+        "ts": "2026-07-01T09:09:00Z",
+        "severity": "medium",
+        "rule_id": "5300",
+        "rule_description": "Multiple failed logins from internal IP",
+        "source_ip": "10.0.0.109",
+        "dest_ip": "10.0.0.5",
+        "user": "admin",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for admin from 10.0.0.100 port 22"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "monitor",
+      "rationale": "Internal user typo or misconfiguration, needs watching but not critical."
+    },
+    {
+      "alert": {
+        "id": "eval-ins-6",
+        "ts": "2026-07-01T09:26:00Z",
+        "severity": "high",
+        "rule_id": "1002",
+        "rule_description": "Unknown or custom application error",
+        "source_ip": "0.0.0.0",
+        "dest_ip": "0.0.0.0",
+        "user": "unknown",
+        "agent_id": "app-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "ERROR [main] Unknown exception occurred"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "insufficient_data",
+      "rationale": "Lacks IP, user context, and clear attack indicator."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-13",
+        "ts": "2026-07-01T08:13:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.13",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.13 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-17",
+        "ts": "2026-07-01T08:17:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.17",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.17 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-28",
+        "ts": "2026-07-01T08:28:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.28",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.28 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-1",
+        "ts": "2026-07-01T08:31:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-ben-5",
+        "ts": "2026-07-01T08:35:00Z",
+        "severity": "low",
+        "rule_id": "5501",
+        "rule_description": "pam: session opened for user root",
+        "source_ip": "10.0.0.50",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "benign",
+      "rationale": "Normal administrative login from internal jump host."
+    },
+    {
+      "alert": {
+        "id": "eval-ins-14",
+        "ts": "2026-07-01T09:34:00Z",
+        "severity": "high",
+        "rule_id": "1002",
+        "rule_description": "Unknown or custom application error",
+        "source_ip": "0.0.0.0",
+        "dest_ip": "0.0.0.0",
+        "user": "unknown",
+        "agent_id": "app-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "ERROR [main] Unknown exception occurred"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "insufficient_data",
+      "rationale": "Lacks IP, user context, and clear attack indicator."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-3",
+        "ts": "2026-07-01T08:03:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.3",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.3 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-esc-14",
+        "ts": "2026-07-01T08:14:00Z",
+        "severity": "critical",
+        "rule_id": "5712",
+        "rule_description": "sshd: brute force attack detected",
+        "source_ip": "198.51.100.14",
+        "dest_ip": "10.0.0.5",
+        "user": "root",
+        "agent_id": "db-01",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110.001"
+        ],
+        "raw_log": "Failed password for root from 198.51.100.14 port 22 ssh2 (50 attempts)"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "escalate",
+      "rationale": "Multiple failed attempts indicate active brute force."
+    },
+    {
+      "alert": {
+        "id": "eval-ins-1",
+        "ts": "2026-07-01T09:21:00Z",
+        "severity": "high",
+        "rule_id": "1002",
+        "rule_description": "Unknown or custom application error",
+        "source_ip": "0.0.0.0",
+        "dest_ip": "0.0.0.0",
+        "user": "unknown",
+        "agent_id": "app-01",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "ERROR [main] Unknown exception occurred"
+      },
+      "related_alerts": [],
+      "ground_truth_verdict": "insufficient_data",
+      "rationale": "Lacks IP, user context, and clear attack indicator."
+    }
+  ]
+}

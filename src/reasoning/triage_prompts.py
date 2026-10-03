@@ -60,6 +60,7 @@ def build_triage_prompt(
     alert: Alert,
     context: CorrelationContext,
     log_entries: Optional[list[str]] = None,
+    explanation: Optional[dict] = None,
 ) -> str:
     """Build the full triage prompt from an alert and its correlation context.
 
@@ -81,6 +82,13 @@ def build_triage_prompt(
     raw_log_text = alert.raw_log or "(none)"
     full_log_text = json.dumps(alert.full_log, indent=2, default=str) if alert.full_log else "(none)"
     log_entries_text = "\n".join(log_entries) if log_entries else "(none)"
+    
+    if explanation:
+        import json as jsn
+        explanation_text = jsn.dumps(explanation, indent=2, default=str)
+    else:
+        explanation_text = "(none)"
+
 
     template = get_triage_prompt_artifact().template
     return template.format(
@@ -102,6 +110,7 @@ def build_triage_prompt(
         full_log=full_log_text,
         log_entries=log_entries_text,
         output_schema=_OUTPUT_SCHEMA,
+        explanation_section=explanation_text,
     )
 
 
