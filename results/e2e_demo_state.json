@@ -1,0 +1,112 @@
+{
+  "alert": {
+    "id": "eval-ben-12",
+    "ts": "2026-07-01T08:42:00Z",
+    "ingested_at": "2026-10-03T15:17:44.892407Z",
+    "severity": "low",
+    "severity_raw": null,
+    "rule_id": "5501",
+    "rule_description": "pam: session opened for user root",
+    "agent_id": "db-01",
+    "agent_name": null,
+    "source_ip": "10.0.0.50",
+    "dest_ip": "10.0.0.5",
+    "user": "root",
+    "decoder": null,
+    "location": null,
+    "mitre_tactics": [],
+    "mitre_techniques": [],
+    "raw_log": "pam_unix(sshd:session): session opened for user root by (uid=0)",
+    "full_log": null,
+    "source": "wazuh"
+  },
+  "investigation_id": "inv-dccca2a8b841",
+  "report": {
+    "report_id": "fr-3c375bb5b733",
+    "alert_id": "eval-ben-12",
+    "investigator": "heimdall-cli",
+    "status": "complete",
+    "memory_image_path": null,
+    "disk_image_path": null,
+    "volatility_plugins_run": [],
+    "findings": [],
+    "iocs": [],
+    "timeline": [
+      {
+        "timestamp": "2026-07-01T08:42:00Z",
+        "description": "pam: session opened for user root",
+        "source_tool": "wazuh",
+        "phase": "unknown",
+        "metadata": {
+          "alert_id": "eval-ben-12",
+          "rule_id": "5501",
+          "severity": "low",
+          "agent_name": null,
+          "source_ip": "10.0.0.50",
+          "mitre_tactics": []
+        }
+      }
+    ],
+    "exec_summary": null,
+    "recommendations": [
+      "No attack phase could be attributed; review the raw evidence manually before closing."
+    ],
+    "confidence_score": 0.1,
+    "created_at": "2026-10-03T15:19:58.631489Z",
+    "completed_at": "2026-10-03T15:19:58.631571Z"
+  },
+  "memory_image_path": null,
+  "disk_image_path": null,
+  "timings": [
+    {
+      "node": "ingest",
+      "status": "ok",
+      "started_at": "2026-10-03T15:19:48.304746+00:00",
+      "duration_ms": 0.08,
+      "detail": "alert=eval-ben-12 severity=low"
+    },
+    {
+      "node": "detect",
+      "status": "error",
+      "started_at": "2026-10-03T15:19:48.305840+00:00",
+      "duration_ms": 1.148,
+      "detail": "ValueError: Need at least 20 alerts for prediction, got 1"
+    },
+    {
+      "node": "explain",
+      "status": "skipped",
+      "started_at": "2026-10-03T15:19:48.307818+00:00",
+      "duration_ms": 0.004,
+      "detail": "nothing to explain; detection produced no classification"
+    },
+    {
+      "node": "reason",
+      "status": "error",
+      "started_at": "2026-10-03T15:19:48.308490+00:00",
+      "duration_ms": 10320.712,
+      "detail": "AgentError: triage failed for alert eval-ben-12: LLM request to 'phi4-mini' failed after 1 attempt(s): HTTPConnectionPool(host='localhost', port=11434): Read timed out. (read timeout=10.0)"
+    },
+    {
+      "node": "forensics",
+      "status": "skipped",
+      "started_at": "2026-10-03T15:19:58.630626+00:00",
+      "duration_ms": 0.005,
+      "detail": "no memory or disk image supplied"
+    },
+    {
+      "node": "report",
+      "status": "ok",
+      "started_at": "2026-10-03T15:19:58.631278+00:00",
+      "duration_ms": 0.469,
+      "detail": "events=1 iocs=0 confidence=0.1"
+    }
+  ],
+  "errors": [
+    "detect: ValueError: Need at least 20 alerts for prediction, got 1",
+    "reason: AgentError: triage failed for alert eval-ben-12: LLM request to 'phi4-mini' failed after 1 attempt(s): HTTPConnectionPool(host='localhost', port=11434): Read timed out. (read timeout=10.0)"
+  ],
+  "skipped": [
+    "explain: nothing to explain; detection produced no classification",
+    "forensics: no memory or disk image supplied"
+  ]
+}
