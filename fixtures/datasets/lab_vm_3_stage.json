@@ -1,0 +1,37 @@
+{
+  "alerts": [
+    {
+      "alert": {
+        "id": "stage-1-scan",
+        "ts": "2026-10-03T10:00:00Z",
+        "severity": "low",
+        "rule_description": "Multiple SSH connection attempts (Scan)",
+        "source_ip": "192.168.1.100",
+        "agent_id": "lab-vm-01",
+        "decoder": "sshd"
+      }
+    },
+    {
+      "alert": {
+        "id": "stage-2-exploit",
+        "ts": "2026-10-03T10:05:00Z",
+        "severity": "high",
+        "rule_description": "Suspicious web server shell spawn (Exploit)",
+        "source_ip": "192.168.1.100",
+        "agent_id": "lab-vm-01",
+        "decoder": "apache"
+      }
+    },
+    {
+      "alert": {
+        "id": "stage-3-persist",
+        "ts": "2026-10-03T10:07:00Z",
+        "severity": "critical",
+        "rule_description": "Unexpected scheduled task created (Persistence)",
+        "source_ip": "192.168.1.100",
+        "agent_id": "lab-vm-01",
+        "decoder": "sysmon"
+      }
+    }
+  ]
+}
