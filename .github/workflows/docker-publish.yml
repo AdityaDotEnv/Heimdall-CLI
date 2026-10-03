@@ -55,10 +55,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # ── 4. Derive image tags ───────────────────────────────────────────────
-      - name: Derive short SHA tag
-        id: sha
-        run: echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      # ── 4. Derive image tags and lowercase repo names ──────────────────────
+      - name: Derive short SHA and lowercase repo names
+        id: vars
+        run: |
+          echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          # GHCR requires lower-case repository names
+          echo "AGENT_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/heimdall-cli/agent" >> "$GITHUB_ENV"
+          echo "INFERENCE_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/heimdall-cli/inference" >> "$GITHUB_ENV"
 
       # ── 5. Build and push — agent image ───────────────────────────────────
       - name: Build and push agent image
@@ -71,7 +75,7 @@ jobs:
           platforms: linux/amd64
           tags: |
             ${{ env.AGENT_IMAGE }}:latest
-            ${{ env.AGENT_IMAGE }}:${{ steps.sha.outputs.short }}
+            ${{ env.AGENT_IMAGE }}:${{ steps.vars.outputs.short }}
           # Inline layer cache — no extra cache registry needed.
           cache-from: type=gha,scope=agent
           cache-to:   type=gha,scope=agent,mode=max
@@ -89,7 +93,7 @@ jobs:
           platforms: linux/amd64
           tags: |
             ${{ env.INFERENCE_IMAGE }}:latest
-            ${{ env.INFERENCE_IMAGE }}:${{ steps.sha.outputs.short }}
+            ${{ env.INFERENCE_IMAGE }}:${{ steps.vars.outputs.short }}
           cache-from: type=gha,scope=inference
           cache-to:   type=gha,scope=inference,mode=max
           labels: |
@@ -99,5 +103,5 @@ jobs:
       # ── 7. Report image digests ───────────────────────────────────────────
       - name: Print pushed image digests
         run: |
-          echo "Agent image:     ${{ env.AGENT_IMAGE }}:${{ steps.sha.outputs.short }}"
-          echo "Inference image: ${{ env.INFERENCE_IMAGE }}:${{ steps.sha.outputs.short }}"
+          echo "Agent image:     ${{ env.AGENT_IMAGE }}:${{ steps.vars.outputs.short }}"
+          echo "Inference image: ${{ env.INFERENCE_IMAGE }}:${{ steps.vars.outputs.short }}"
