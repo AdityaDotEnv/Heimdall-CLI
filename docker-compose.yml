@@ -143,6 +143,8 @@ services:
     image: ${AGENT_IMAGE:-ghcr.io/adityadotenv/heimdall-cli/agent:latest}
     container_name: soc-agent
     restart: unless-stopped
+    stdin_open: true    # required for `docker attach` (interactive REPL)
+    tty: true           # required for rich terminal formatting
     depends_on:
       wazuh:
         condition: service_healthy

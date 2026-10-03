@@ -73,7 +73,10 @@ class Settings(BaseSettings):
     wazuh_alerts_json_path: str = Field(default="", alias="WAZUH_ALERTS_JSON_PATH")
 
     ollama_host: str = Field(default="http://localhost:11434", alias="OLLAMA_HOST")
+    ollama_model: str = Field(default="phi4-mini", alias="OLLAMA_MODEL")
     models_dir: str = Field(default="./models", alias="MODELS_DIR")
+
+    inference_server_url: str = Field(default="http://127.0.0.1:8000", alias="INFERENCE_SERVER_URL")
 
     # --- LLM reasoning layer model selection (issue: local LLM client) ---
     # Two roles, not two interchangeable general-purpose models: `primary`
