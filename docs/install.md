@@ -511,7 +511,8 @@ before you need the model, not the day of.
    once your official access is approved; don't treat a community
    conversion as the long-term source for this model.
 
-5. **Get the tokenizer.** `AntaresClient` builds every prompt itself via
+5. **Get the tokenizer.** `AntaresClient` is used both for CWE hunting (terminal loop)
+   and as a secondary validator in `HallucinationGuard`. It builds every prompt itself via
    `tokenizer.apply_chat_template(...)` and sends the fully-rendered
    prompt to Ollama with `raw=True` — Ollama's own baked-in chat template
    is bypassed, so whichever path you used in step 4 doesn't affect

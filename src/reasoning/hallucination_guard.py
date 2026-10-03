@@ -43,9 +43,13 @@ import json
 import logging
 import re
 import uuid
-from typing import Optional
+from concurrent.futures import Future, ThreadPoolExecutor
+from typing import TYPE_CHECKING, Optional
 
 from pydantic import ValidationError
+
+if TYPE_CHECKING:
+    from src.reasoning.antares_client import AntaresClient
 
 from src.models import Alert
 from src.models.conflict import (
@@ -162,12 +166,14 @@ class HallucinationGuard:
         store: Optional[ConflictStore] = None,
         secondary_validation_enabled: bool = True,
         secondary_timeout: Optional[float] = None,
+        antares_client: Optional[AntaresClient] = None,
     ) -> None:
         self.llm_client = llm_client
         self.secondary_model = secondary_model
         self.store = store
         self.secondary_validation_enabled = secondary_validation_enabled
         self.secondary_timeout = secondary_timeout
+        self.antares_client = antares_client
 
     def check(
         self,
@@ -197,8 +203,9 @@ class HallucinationGuard:
         needs_review = status == ConflictStatus.CONFLICT or bool(hallucinated_iocs)
 
         secondary_validation: Optional[SecondaryValidation] = None
+        antares_validation: Optional[SecondaryValidation] = None
         if needs_review and self.secondary_validation_enabled:
-            secondary_validation = self._run_secondary_validation(alert, triage_result, ml_classification)
+            secondary_validation, antares_validation = self._run_secondary_validation(alert, triage_result, ml_classification)
 
         record = ConflictRecord(
             id=str(uuid.uuid4()),
@@ -213,6 +220,7 @@ class HallucinationGuard:
             ml_says_malicious=ml_says_malicious,
             hallucinated_iocs=hallucinated_iocs,
             secondary_validation=secondary_validation,
+            antares_validation=antares_validation,
             triage_prompt=triage_prompt,
             triage_response=triage_response,
         )
@@ -220,13 +228,15 @@ class HallucinationGuard:
         if needs_review:
             logger.warning(
                 "triage_conflict_detected alert_id=%s status=%s llm_verdict=%s "
-                "ml_predicted_class=%s hallucinated_iocs=%d secondary_validation=%s",
+                "ml_predicted_class=%s hallucinated_iocs=%d secondary_validation=%s "
+                "antares_validation=%s",
                 alert.id,
                 status.value,
                 triage_result.verdict.value,
                 ml_classification.predicted_class,
                 len(hallucinated_iocs),
                 secondary_validation.verdict.value if secondary_validation else "not_run",
+                antares_validation.verdict.value if antares_validation else "not_run",
             )
             if self.store is not None:
                 self.store.save(record)
@@ -245,8 +255,8 @@ class HallucinationGuard:
         alert: Alert,
         triage_result: TriageResult,
         ml_classification: ThreatClassification,
-    ) -> Optional[SecondaryValidation]:
-        """Best-effort call to the secondary validator model. Never raises —
+    ) -> tuple[Optional[SecondaryValidation], Optional[SecondaryValidation]]:
+        """Best-effort call to the secondary validator models. Never raises —
         any failure is logged and treated as "no secondary opinion
         available", since the primary/ML conflict is already actionable on
         its own."""
@@ -258,6 +268,21 @@ class HallucinationGuard:
             ml_classification.confidence,
         )
 
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            future_llama = executor.submit(self._run_llama_secondary_validation, alert, prompt)
+            
+            future_antares = None
+            if self.antares_client is not None:
+                from src.reasoning.antares_secondary_adapter import AntaresSecondaryAdapter
+                adapter = AntaresSecondaryAdapter(self.antares_client)
+                future_antares = executor.submit(adapter.validate, prompt)
+
+            llama_val = future_llama.result()
+            antares_val = future_antares.result() if future_antares else None
+
+        return llama_val, antares_val
+
+    def _run_llama_secondary_validation(self, alert: Alert, prompt: str) -> Optional[SecondaryValidation]:
         try:
             sv_hash = get_secondary_validation_prompt_artifact().hash
             gen = self.llm_client.generate(
@@ -290,13 +315,6 @@ class HallucinationGuard:
                 reasoning=reasoning,
             )
         except (json.JSONDecodeError, KeyError, ValueError, TypeError, ValidationError) as exc:
-            # `gen.text` can echo back content from the prompt (source_ip,
-            # user, host — see build_secondary_validation_prompt), so this
-            # must never be logged in full: a malformed/adversarial
-            # secondary-model response would otherwise write that alert
-            # data to stdout unbounded. safe_log_excerpt bounds the length
-            # and strips high-confidence secret patterns; it does not make
-            # the excerpt itself PII-free (see src/security/log_redaction.py).
             logger.warning(
                 "secondary_validation_unparseable alert_id=%s model=%s error=%s raw=%s",
                 alert.id,
