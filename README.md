@@ -114,11 +114,18 @@ This starts the WSL2 Wazuh manager, refreshes the cross-boundary alert-file perm
 
 ### 2. Docker Compose (Optional)
 
-Alternatively, spin up optional supporting container infrastructure:
+Alternatively, spin up the entire infrastructure via containers. This includes the agent, which starts its own interactive REPL.
 
 ```bash
 docker compose up -d
 ```
+
+To interact with the agent's terminal interface (`heimdall>`), attach to its container:
+
+```bash
+docker attach soc-agent
+```
+(Press `Ctrl+P, Ctrl+Q` to detach without stopping the agent, or type `quit`).
 
 ---
 
@@ -156,27 +163,38 @@ are both complete. Milestone 4 (LLM Reasoning Layer) is in progress.
 | LIME explainability (LSTM) | `src/xai/lime_explainer.py` | ✅ Flattened-window LIME, signed timestep aggregation, plain-English narrative, wired into `LSTMDetector`/`POST /classify` |
 | Terminal explanation renderer | `src/xai/render.py`, `scripts/render_explanation.py` | ✅ Colour-coded ASCII bar chart, `--no-color`, snapshot-tested |
 
-**Milestone 4 — LLM Reasoning Layer: in progress.**
+**Milestone 4 — LLM Reasoning Layer: complete.**
 
 | Layer | Module | Status |
 |---|---|---|
 | `LLMClient` (retry, timeout, token-usage logging) | `src/reasoning/llm_client.py` | ✅ |
-| Antares-350M agent loop (chat-template prompts, `<think>`/`<tool_call>` parsing, sandboxed terminal execution, 15-call budget) | `src/reasoning/antares_client.py`, `src/reasoning/sandbox.py` | ✅ |
+| Antares-350M agent loop (sandboxed terminal execution) | `src/reasoning/antares_client.py`, `src/reasoning/sandbox.py` | ✅ |
 | Model selection config (`primary=phi4-mini`, `validator=cisco-antares-350m`) | `src/config/settings.py` | ✅ |
-| Ollama pulls both models automatically on startup | `scripts/ollama-entrypoint.sh` | ⚠️ `phi4-mini` only — `cisco-antares-350m` is gated on Hugging Face and needs a one-time manual pull, see [docs/install.md §1b](docs/install.md#1b-local-llm-setup-phi4-mini--antares-350m) |
+| Ollama pulls models automatically on startup | `scripts/ollama-entrypoint.sh` | ✅ |
 | Cross-alert campaign correlation | `src/reasoning/campaign_correlator.py` | ✅ |
-| Chain-of-thought triage reasoning (Kersten 4-stage: relevance, history, log correlation, IOC extraction) over detection + XAI output | `src/reasoning/triage.py`, `src/reasoning/triage_prompts.py` | ✅ |
-| LLM response validation / hallucination guard (verdict cross-check vs CNN/LSTM, IOC grounding check, secondary-model arbitration, audit log) | `src/reasoning/hallucination_guard.py`, `src/reasoning/conflict_store.py` | ✅ |
+| Chain-of-thought triage reasoning over detection + XAI output | `src/reasoning/triage.py`, `src/reasoning/triage_prompts.py` | ✅ |
+| LLM response validation / hallucination guard (dual-model arbitration, audit log) | `src/reasoning/hallucination_guard.py` | ✅ |
 
-Issues #15 (Ollama + phi4-mini + Antares-350M setup), #16 (chain-of-thought
-triage prompt), #17 (cross-alert campaign correlation), and #18 (LLM
-response validation / hallucination guard) are implemented and tested —
-`pytest tests/reasoning` is green (one unrelated pre-existing failure in
-`tests/test_config.py::test_settings_load_from_env` references a dead
-`Settings.ollama_model` field that was already removed before issue #18;
-not touched here).
+**Milestone 5 — Forensic Investigation Layer: complete.**
 
-### Hallucination guard (issue #18)
+| Layer | Module | Status |
+|---|---|---|
+| Volatility3 memory forensics client | `src/forensics/client.py` | ✅ pslist, netscan, malfind, modscan |
+| Fileless attack indicator detection | `src/forensics/timeline.py` | ✅ |
+| Artifact timeline generation | `src/forensics/timeline.py` | ✅ |
+| Final forensic report generation | `src/forensics/report.py` | ✅ |
+| Automated case study against MemLabs-style image | `scripts/run_forensics_demo.py` | ✅ |
+
+**Milestone 6 — Orchestration & Agent UI: complete.**
+
+| Layer | Module | Status |
+|---|---|---|
+| LangGraph workflow wiring | `src/orchestration/graph.py` | ✅ Connects ingest → detect → triage → forensics |
+| Interactive analyst REPL | `agent/__main__.py` | ✅ `rich.prompt`-powered chat interface (`heimdall>`) |
+| Wazuh alert simulator for local testing | `scripts/alert_simulator.py` | ✅ |
+| End-to-end validation script | `scripts/run_e2e_demo.py` | ✅ |
+
+### Hallucination guard (issue #18 / #11)
 
 `HallucinationGuard` runs two independent checks on every triage result:
 
@@ -190,59 +208,18 @@ not touched here).
 2. **IOC grounding check** — every IOC the LLM claims to have extracted is
    independently re-checked against the alert/log/context text it was
    given. A value that doesn't actually appear there is recorded as a
-   `HallucinatedIOC`. This runs independently of the lighter grounding
-   check `AlertTriager` already does internally (see
-   `src/reasoning/triage.py` docstring) — the guard's version is the
-   auditable, standalone one.
+   `HallucinatedIOC`.
 
-When either check finds a problem, a **secondary validator model**
-arbitrates (`Settings.llm_secondary_validator_model`, distinct from
-`Settings.llm_validator_model`/Antares — see
-[docs/install.md §1c](docs/install.md#1c-hallucination-guard-secondary-validator)
-for why and how to configure it on constrained hardware). The secondary
+When either check finds a problem, a **dual-model secondary arbitration**
+is triggered (Issue #11). The guard concurrently queries both `llama3.2` and
+`cisco-antares-350m` for their independent verdicts. The secondary
 call is best-effort: transport failures or unparseable responses are
-logged and the guard still returns a usable `ConflictRecord` with
-`secondary_validation=None` rather than failing the whole check.
+logged and the guard still returns a usable `ConflictRecord` without failing the
+whole check.
 
 Every non-`AGREEMENT` result (or one with hallucinated IOCs) is persisted
 via `ConflictStore` with the full triage prompt and raw response, for
-audit. Run `pytest tests/reasoning/test_hallucination_guard.py` for the
-full test suite, or `python scripts/demo_hallucination_guard.py` against a
-real Ollama instance for a live sanity check — see
-[Verification](#verification-issue-18-hallucination-guard) below.
-
-### Known gap: ingestion is not yet wired to classification
-
-Milestones 1–3 each work correctly **in isolation**, but nothing currently
-connects them end to end. Concretely:
-
-* `ingest_alerts.py` reads new Wazuh alerts and writes them to Postgres.
-  It is a one-shot script — run it, it processes whatever has accumulated
-  since the last run, then exits. It never calls the inference API.
-* `scripts/run_inference_service.py` classifies whatever you `POST` to
-  `/classify`. It has no awareness of Wazuh, Postgres, or anything else —
-  it only responds to requests it's sent.
-* `agent/__main__.py` — the thing that sounds like it should be the glue
-  between the two — is currently a placeholder: it prints the configured
-  endpoints and blocks in a `time.sleep(1)` loop. It does not read alerts,
-  does not call `/classify`, and does not do anything else yet.
-
-So today, getting an alert from Wazuh through to a `ThreatClassification`
-requires manually running `ingest_alerts.py` and then hand-crafting a
-`POST /classify` request yourself (see
-[End-to-end validation](#end-to-end-validation) below) — there is no
-automatic pipeline.
-
-**This is expected, not a regression or an oversight.** The component that
-should own this — continuously watching for new alerts, windowing them,
-forwarding them to the inference API, and routing the resulting
-classification onward — is the **Orchestration layer (Milestone 6,
-LangGraph/CrewAI)**, which depends on Milestone 4 (LLM Reasoning Layer) and
-Milestone 5 (Forensic Investigation Layer) landing first. `agent/__main__.py`
-is intentionally left as a bare stub until that work starts, rather than
-having ad hoc wiring bolted on early and then reworked. Until Milestone 6,
-treat ingestion, inference, and explainability as three independently
-testable services, not a working pipeline.
+audit.
 
 ### Running the collection layer manually
 
@@ -330,107 +307,33 @@ service buffers alerts per `sequence_key` (defaults to the alert's
 until the window fills, then returns `"status": "classified"` on every
 subsequent call for that key. CNN classification is single-shot.
 
-### End-to-end validation
+### Pipeline Validation & Evaluation
 
-Start the inference service:
+The repository includes several automated evaluation scripts to validate the pipeline end-to-end and measure component performance.
 
+**End-to-end Pipeline Demonstration:**
 ```bash
-source /home/aditya/Projects/Heimdall-CLI/venv/bin/activate
-python scripts/run_inference_service.py --port 8000
+python scripts/run_e2e_demo.py
 ```
+Runs a single synthetic alert through the entire graph (ingest → detect → explain → triage → investigate → report), gracefully degrading missing models. Outputs `results/e2e_demo_state.json`.
 
-The service was successfully validated with both CNN and LSTM models loaded:
-
+**Forensics Pipeline Validation:**
 ```bash
-curl -s localhost:8000/healthz | python3 -m json.tool
+python scripts/run_forensics_demo.py --dry-run
 ```
+Validates the memory forensics pipeline against MemLabs-style synthetic data. Identifies anomalies (e.g. `cmd.exe` spawned from `svchost.exe`), active C2 connections, injected memory regions, and builds an ATT&CK phase-labeled timeline. See `results/forensics_case_study.md` for a full writeup.
 
-```json
-{
-    "status": "ok",
-    "models": {
-        "cnn": {
-            "loaded": true,
-            "error": null
-        },
-        "lstm": {
-            "loaded": true,
-            "error": null
-        }
-    }
-}
-```
-
-Initial metrics:
-
+**Explainable AI (XAI) Quality Evaluation:**
 ```bash
-curl -s localhost:8000/metrics | python3 -m json.tool
+python scripts/eval_xai.py
 ```
+Evaluates the stability (Jaccard similarity ≥ 0.7 across runs) and faithfulness (prob drop ≥ 0.1 on occlusion) of the SHAP (CNN) and LIME (LSTM) explainers.
 
-```json
-{
-    "inference_count": 0,
-    "avg_latency_ms": 0.0,
-    "p50_latency_ms": 0.0,
-    "p95_latency_ms": 0.0,
-    "p99_latency_ms": 0.0,
-    "uptime_seconds": 312.8
-}
-```
-
-The LSTM sequence pipeline was then tested by sending 20 alerts with the
-same `sequence_key`:
-
+**Triage LLM Evaluation:**
 ```bash
-for i in $(seq 1 20); do
-curl -s -X POST localhost:8000/classify -H "Content-Type: application/json" -d "{
-  \"kind\": \"alert\",
-  \"sequence_key\": \"test-1\",
-  \"payload\": {\"id\":\"a$i\",\"ts\":\"2026-08-19T00:00:00Z\",\"severity\":\"medium\",\"source_ip\":\"10.0.0.1\",\"agent_id\":\"agent-1\",\"decoder\":\"tcp\"}
-}" | python3 -m json.tool
-done
+python scripts/eval_triage.py
 ```
-
-Requests 1–19 returned `"status": "buffering"` with the buffer progressing
-from 1 to 19. The 20th request returned a real trained-model classification:
-
-```json
-{
-    "status": "classified",
-    "classification": {
-        "id": "3f757919-b297-4145-bc90-3ceec2fafac2",
-        "alert_id": "a20",
-        "model_family": "lstm_nslkdd",
-        "model_version": "v1.0",
-        "predicted_class": "anomaly",
-        "confidence": 0.7129812240600586,
-        "class_probabilities": {
-            "anomaly": 0.7129812240600586,
-            "benign": 0.2870187759399414
-        },
-        "false_positive_likelihood": 0.2870187759399414,
-        "feature_attributions": [],
-        "classified_at": "2026-08-24T17:12:24.887164Z"
-    },
-    "buffer_count": null,
-    "buffer_required": null,
-    "latency_ms": 159.705
-}
-```
-
-This validates the complete inference path from alert ingestion through
-20-event sequence buffering and trained LSTM classification.
-
-The CNN model is expected under `models/cnn/`. If model artifacts are
-missing, the service still starts; `/healthz` reports the affected model
-as unloaded and `/classify` requests requiring it return `503` with the
-reason.
-
-> **Validation note:** The current LSTM inference path emits a
-> `StandardScaler` feature-name warning because the scaler was fitted with
-> feature names while inference supplies an array. This does not prevent
-> classification, but the preprocessing path should be made consistent in
-> a future cleanup.
+Measures the primary LLM triage accuracy and latency against a 100-alert balanced ground-truth dataset (`fixtures/datasets/triage_eval_100.json`). Outputs metrics including AUC-ROC and F1 score.
 
 ---
 
