@@ -1,0 +1,20 @@
+{
+  "_meta": {
+    "description": "Baseline metrics from scripts/eval_triage.py against fixtures/datasets/triage_eval_100.json.",
+    "note": "Populate this file by running: PYTHONPATH=. python scripts/eval_triage.py",
+    "generated_by": "scripts/eval_triage.py",
+    "fixture": "fixtures/datasets/triage_eval_100.json"
+  },
+  "model": "phi4-mini",
+  "metrics": {
+    "precision": null,
+    "recall": null,
+    "f1": null,
+    "auc_roc": null,
+    "avg_latency_s": null,
+    "tp": null,
+    "fp": null,
+    "tn": null,
+    "fn": null
+  }
+}
