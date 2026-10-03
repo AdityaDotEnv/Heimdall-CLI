@@ -84,6 +84,16 @@ def _render_report(state: dict, alert_id: str) -> None:
             color = "bright_green"
         lines.append("Guard   : ", style="dim")
         lines.append(f"[{status}]\n", style=f"bold {color}")
+        
+        secondary_validation = state["conflict"].get("secondary_validation")
+        if secondary_validation:
+            lines.append("  Llama : ", style="dim")
+            lines.append(f"{secondary_validation['verdict'].upper()}\n", style="white")
+            
+        antares_validation = state["conflict"].get("antares_validation")
+        if antares_validation:
+            lines.append("Antares : ", style="dim")
+            lines.append(f"{antares_validation['verdict'].upper()}\n", style="white")
 
     # Report summary
     if report:
@@ -165,12 +175,24 @@ def _build_nodes(settings):  # type: ignore[no-untyped-def]
         try:
             from src.reasoning.hallucination_guard import HallucinationGuard
             from src.reasoning.conflict_store import ConflictStore
+            from src.reasoning.antares_client import AntaresClient
+            
             store = ConflictStore(dsn=settings.conflict_log_dsn) if settings.conflict_log_dsn else ConflictStore()
+            
+            antares_client = None
+            if settings.antares_tokenizer_path:
+                antares_client = AntaresClient(
+                    llm_client=llm,
+                    model=settings.llm_validator_model,
+                    tokenizer_path=settings.antares_tokenizer_path,
+                )
+                
             hallucination_guard = HallucinationGuard(
                 llm_client=llm,
                 secondary_model=settings.llm_secondary_validator_model,
                 store=store,
                 secondary_validation_enabled=settings.llm_secondary_validation_enabled,
+                antares_client=antares_client,
             )
             log.info("Hallucination guard ready")
         except Exception as exc:

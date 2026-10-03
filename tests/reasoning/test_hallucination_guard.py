@@ -362,6 +362,78 @@ class TestGuardConflict:
         assert record.status == ConflictStatus.CONFLICT
         assert record.secondary_validation is None
 
+    @responses.activate
+    def test_antares_client_absent_fallback_to_llama_only(self):
+        responses.add(
+            responses.POST,
+            f"{OLLAMA_HOST}/api/generate",
+            json=_ollama_ok('{"verdict": "agrees_with_llm", "confidence": 0.9, "reasoning": "llama says so"}'),
+            status=200,
+        )
+        guard = HallucinationGuard(
+            LLMClient(host=OLLAMA_HOST, retry_backoff_seconds=0.001),
+            secondary_model="llama3.3",
+            antares_client=None,
+        )
+
+        record = guard.check(
+            make_alert(),
+            make_triage_result(verdict=TriageVerdict.ESCALATE),
+            make_ml_classification(predicted_class="benign"),
+            triage_prompt="p",
+            triage_response="r",
+        )
+
+        assert record.status == ConflictStatus.CONFLICT
+        assert record.secondary_validation is not None
+        assert record.secondary_validation.verdict == SecondaryValidationVerdict.AGREES_WITH_LLM
+        assert record.antares_validation is None
+
+    @responses.activate
+    def test_antares_validation_runs_concurrently_with_llama(self):
+        responses.add(
+            responses.POST,
+            f"{OLLAMA_HOST}/api/generate",
+            json=_ollama_ok('{"verdict": "agrees_with_llm", "confidence": 0.9, "reasoning": "llama says so"}'),
+            status=200,
+        )
+
+        class MockAntaresClient:
+            pass
+
+        import unittest.mock
+        from src.models.conflict import SecondaryValidation, SecondaryValidationVerdict
+
+        antares_mock_result = SecondaryValidation(
+            model_name="cisco-antares-350m",
+            verdict=SecondaryValidationVerdict.AGREES_WITH_ML,
+            confidence=0.99,
+            reasoning="antares says so",
+        )
+
+        guard = HallucinationGuard(
+            LLMClient(host=OLLAMA_HOST, retry_backoff_seconds=0.001),
+            secondary_model="llama3.3",
+            antares_client=MockAntaresClient(),
+        )
+
+        with unittest.mock.patch("src.reasoning.antares_secondary_adapter.AntaresSecondaryAdapter.validate", return_value=antares_mock_result) as mock_validate:
+            record = guard.check(
+                make_alert(),
+                make_triage_result(verdict=TriageVerdict.ESCALATE),
+                make_ml_classification(predicted_class="benign"),
+                triage_prompt="p",
+                triage_response="r",
+            )
+            mock_validate.assert_called_once()
+
+        assert record.status == ConflictStatus.CONFLICT
+        assert record.secondary_validation is not None
+        assert record.secondary_validation.verdict == SecondaryValidationVerdict.AGREES_WITH_LLM
+        assert record.antares_validation is not None
+        assert record.antares_validation.verdict == SecondaryValidationVerdict.AGREES_WITH_ML
+
+
 
 class TestGuardHallucinatedIOCTriggersReview:
     @responses.activate

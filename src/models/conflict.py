@@ -90,7 +90,14 @@ class ConflictRecord(BaseModel):
 
     hallucinated_iocs: list[HallucinatedIOC] = Field(default_factory=list)
 
-    secondary_validation: Optional[SecondaryValidation] = None
+    secondary_validation: Optional[SecondaryValidation] = Field(
+        default=None,
+        description="llama3.2 secondary validation result (runs when a conflict is detected)",
+    )
+    antares_validation: Optional[SecondaryValidation] = Field(
+        default=None,
+        description="Antares-350M secondary validation result (runs in parallel with llama3.2 when available)",
+    )
 
     triage_prompt: str = Field(..., description="Full prompt sent to the primary LLM, for audit")
     triage_response: str = Field(..., description="Full raw response from the primary LLM, for audit")
