@@ -76,7 +76,7 @@ DECISIVE_MARGIN = 1.0
 # The prefix must be inside the capture group, or "alert-001" yields "001"
 # and a handler looks up the wrong thing. A separator is required so that
 # "analysis" and "the alert triggered" do not read as identifiers.
-_ALERT_ID = re.compile(r"\b((?:alert|a)[-_][0-9a-z]+|\d{3,})\b", re.IGNORECASE)
+_ALERT_ID = re.compile(r"\b((?:alert|a)[-_][0-9a-z]+(?:[-_][0-9a-z]+)*|\d{3,})\b", re.IGNORECASE)
 _PATH = re.compile(r"(?:^|\s)((?:/|\./|~/)[^\s]+|[A-Za-z]:\\[^\s]+)")
 
 
