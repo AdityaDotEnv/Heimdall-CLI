@@ -161,7 +161,7 @@ are both complete. Milestone 4 (LLM Reasoning Layer) is in progress.
 | Layer | Module | Status |
 |---|---|---|
 | `LLMClient` (retry, timeout, token-usage logging) | `src/reasoning/llm_client.py` | ✅ |
-| Antares-350M agent loop (chat-template prompts, `<think>`/`<tool_call>` parsing, sandboxed terminal execution, 15-call budget) | `src/reasoning/antares_client.py`, `src/reasoning/sandbox.py` | ✅ |
+| Antares-350M agent loop (chat-template prompts, `<think>`/`<tool_call>` parsing, sandboxed terminal execution, 15-call budget) | `src/reasoning/antares_client.py`, `src/reasoning/sandbox.py` | ✅ implemented standalone; **not wired into the investigation pipeline** (the graph uses the primary model for triage and the secondary validator for the guard) |
 | Model selection config (`primary=phi4-mini`, `validator=cisco-antares-350m`) | `src/config/settings.py` | ✅ |
 | Ollama pulls both models automatically on startup | `scripts/ollama-entrypoint.sh` | ⚠️ `phi4-mini` only — `cisco-antares-350m` is gated on Hugging Face and needs a one-time manual pull, see [docs/install.md §1b](docs/install.md#1b-local-llm-setup-phi4-mini--antares-350m) |
 | Cross-alert campaign correlation | `src/reasoning/campaign_correlator.py` | ✅ |
@@ -211,38 +211,54 @@ full test suite, or `python scripts/demo_hallucination_guard.py` against a
 real Ollama instance for a live sanity check — see
 [Verification](#verification-issue-18-hallucination-guard) below.
 
-### Known gap: ingestion is not yet wired to classification
+### End-to-end pipeline
 
-Milestones 1–3 each work correctly **in isolation**, but nothing currently
-connects them end to end. Concretely:
+The orchestration layer now connects the stages end to end. The graph
+`ingest -> detect -> explain -> reason -> [forensics] -> report`
+(`src/orchestration/graph.py`) is assembled from real components by
+`src/orchestration/factory.py` and driven by two entry points:
 
-* `ingest_alerts.py` reads new Wazuh alerts and writes them to Postgres.
-  It is a one-shot script — run it, it processes whatever has accumulated
-  since the last run, then exits. It never calls the inference API.
-* `scripts/run_inference_service.py` classifies whatever you `POST` to
-  `/classify`. It has no awareness of Wazuh, Postgres, or anything else —
-  it only responds to requests it's sent.
-* `agent/__main__.py` — the thing that sounds like it should be the glue
-  between the two — is currently a placeholder: it prints the configured
-  endpoints and blocks in a `time.sleep(1)` loop. It does not read alerts,
-  does not call `/classify`, and does not do anything else yet.
+* **One alert, one command:**
 
-So today, getting an alert from Wazuh through to a `ThreatClassification`
-requires manually running `ingest_alerts.py` and then hand-crafting a
-`POST /classify` request yourself (see
-[End-to-end validation](#end-to-end-validation) below) — there is no
-automatic pipeline.
+  ```bash
+  python -m src.orchestration.run --alert fixtures/datasets/sample_alert.json
+  ```
 
-**This is expected, not a regression or an oversight.** The component that
-should own this — continuously watching for new alerts, windowing them,
-forwarding them to the inference API, and routing the resulting
-classification onward — is the **Orchestration layer (Milestone 6,
-LangGraph/CrewAI)**, which depends on Milestone 4 (LLM Reasoning Layer) and
-Milestone 5 (Forensic Investigation Layer) landing first. `agent/__main__.py`
-is intentionally left as a bare stub until that work starts, rather than
-having ad hoc wiring bolted on early and then reworked. Until Milestone 6,
-treat ingestion, inference, and explainability as three independently
-testable services, not a working pipeline.
+  This runs the CNN/LSTM detector, feeds its verdict into the LLM triage step,
+  cross-checks the verdict with the hallucination guard, and assembles a
+  forensic report. Flags:
+
+  - `--memory-image <path>` / `--disk-image <path>` — run forensics over an
+    evidence image. Without one, the forensics step is skipped (there is
+    nothing to parse). A reproducible sample image can be built with
+    `python scripts/forensics_case_study.py`.
+  - `--explain` — compute SHAP/LIME feature attributions and feed the top
+    features into the LLM prompt. Off by default because LIME is slow on CPU.
+    Without it, the detection step is skipped for explanations and the LLM
+    reasons over the verdict and confidence alone.
+  - `--no-llm` — detector only, skip LLM reasoning. `--no-guard` — skip the
+    cross-check. `--json` — print the full final state.
+
+* **From the chat REPL:**
+
+  ```bash
+  python -m src.cli --live
+  heimdall> investigate alert-001
+  ```
+
+  `--live` wires the same pipeline behind the chat intents, so
+  `investigate alert-<id>` loads the alert from the store and runs the full
+  investigation.
+
+Each layer is optional and degrades gracefully: a host with no trained
+weights, no Ollama, or no Volatility binary still runs the graph and reports
+what it could gather, recording which layers were skipped.
+
+**Still a stub:** `agent/__main__.py` — a *continuous* daemon that polls Wazuh
+and auto-investigates every new alert — is not implemented. The pieces exist
+(`InvestigationRunner`, the factory, `ingest_alerts.py`), but the long-running
+watch loop that ties them together is future work. Today you investigate an
+alert on demand via the command or the REPL, not automatically.
 
 ### Running the collection layer manually
 
