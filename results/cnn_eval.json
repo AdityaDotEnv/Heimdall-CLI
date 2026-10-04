@@ -1,0 +1,34 @@
+{
+  "generated_at": "2026-10-04T05:52:34.997391+00:00",
+  "dataset": "cicids2017 (processed test split)",
+  "baseline": {
+    "strategy": "always predict class 0",
+    "n": 424182,
+    "class_balance": {
+      "benign_0": 340698,
+      "attack_1": 83484,
+      "attack_rate": 0.1968117459015234
+    },
+    "accuracy": 0.8031882540984766,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0
+  },
+  "cnn_model_recorded": {
+    "accuracy": 0.9979702109000382,
+    "precision": 0.9938081975639202,
+    "recall": 0.9958914282976379,
+    "f1": 0.9948487223515193,
+    "auc_roc": 0.9998914958954078
+  },
+  "methodology_limitations": [
+    "Single random 70/15/15 split at one seed; no cross-validation.",
+    "No multi-run variance (std) reported.",
+    "Binary task only; no per-attack-class (DoS/Probe/R2L/U2R/...) breakdown."
+  ],
+  "recommended_next_steps": [
+    "Retrain over >=5 seeds and report mean +/- std for each metric.",
+    "Keep multiclass labels through preprocessing to produce a per-attack confusion matrix.",
+    "Report the gain over the majority-class baseline, not accuracy alone."
+  ]
+}

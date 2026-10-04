@@ -1,0 +1,144 @@
+{
+  "generated_at": "2026-10-04T06:20:59.665186+00:00",
+  "model": "phi4-mini",
+  "ollama_host": "http://localhost:11434",
+  "dataset": "fixtures/datasets/triage_eval_20.json",
+  "n": 20,
+  "label_note": "SYNTHETIC hand-labelled alerts \u2014 baseline/demo, not production ground truth",
+  "positive_class": "escalate",
+  "confusion": {
+    "tp": 10,
+    "fp": 1,
+    "fn": 0,
+    "tn": 9
+  },
+  "metrics": {
+    "precision": 0.9090909090909091,
+    "recall": 1.0,
+    "f1": 0.9523809523809523,
+    "accuracy": 0.95
+  },
+  "errors": [],
+  "records": [
+    {
+      "alert_id": "eval-01",
+      "ground_truth": "escalate",
+      "predicted": "escalate",
+      "outcome": "TP"
+    },
+    {
+      "alert_id": "eval-02",
+      "ground_truth": "benign",
+      "predicted": "monitor",
+      "outcome": "TN"
+    },
+    {
+      "alert_id": "eval-03",
+      "ground_truth": "escalate",
+      "predicted": "escalate",
+      "outcome": "TP"
+    },
+    {
+      "alert_id": "eval-04",
+      "ground_truth": "benign",
+      "predicted": "monitor",
+      "outcome": "TN"
+    },
+    {
+      "alert_id": "eval-05",
+      "ground_truth": "escalate",
+      "predicted": "escalate",
+      "outcome": "TP"
+    },
+    {
+      "alert_id": "eval-06",
+      "ground_truth": "benign",
+      "predicted": "monitor",
+      "outcome": "TN"
+    },
+    {
+      "alert_id": "eval-07",
+      "ground_truth": "escalate",
+      "predicted": "escalate",
+      "outcome": "TP"
+    },
+    {
+      "alert_id": "eval-08",
+      "ground_truth": "monitor",
+      "predicted": "monitor",
+      "outcome": "TN"
+    },
+    {
+      "alert_id": "eval-09",
+      "ground_truth": "escalate",
+      "predicted": "escalate",
+      "outcome": "TP"
+    },
+    {
+      "alert_id": "eval-10",
+      "ground_truth": "benign",
+      "predicted": "benign",
+      "outcome": "TN"
+    },
+    {
+      "alert_id": "eval-11",
+      "ground_truth": "monitor",
+      "predicted": "monitor",
+      "outcome": "TN"
+    },
+    {
+      "alert_id": "eval-12",
+      "ground_truth": "escalate",
+      "predicted": "escalate",
+      "outcome": "TP"
+    },
+    {
+      "alert_id": "eval-13",
+      "ground_truth": "benign",
+      "predicted": "monitor",
+      "outcome": "TN"
+    },
+    {
+      "alert_id": "eval-14",
+      "ground_truth": "escalate",
+      "predicted": "escalate",
+      "outcome": "TP"
+    },
+    {
+      "alert_id": "eval-15",
+      "ground_truth": "benign",
+      "predicted": "monitor",
+      "outcome": "TN"
+    },
+    {
+      "alert_id": "eval-16",
+      "ground_truth": "escalate",
+      "predicted": "escalate",
+      "outcome": "TP"
+    },
+    {
+      "alert_id": "eval-17",
+      "ground_truth": "monitor",
+      "predicted": "escalate",
+      "outcome": "FP"
+    },
+    {
+      "alert_id": "eval-18",
+      "ground_truth": "escalate",
+      "predicted": "escalate",
+      "outcome": "TP"
+    },
+    {
+      "alert_id": "eval-19",
+      "ground_truth": "benign",
+      "predicted": "monitor",
+      "outcome": "TN"
+    },
+    {
+      "alert_id": "eval-20",
+      "ground_truth": "escalate",
+      "predicted": "escalate",
+      "outcome": "TP"
+    }
+  ]
+}
