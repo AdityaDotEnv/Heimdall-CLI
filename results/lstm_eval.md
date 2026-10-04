@@ -1,5 +1,16 @@
 # LSTM Sequence Anomaly Detection — Evaluation Report
 
+> **Dataset provenance (read first).** The authoritative processed NSL-KDD split
+> is now `data/processed/nslkdd/` and its `manifest.json`: **148,517 rows**
+> (KDDTrain+.txt + KDDTest+.txt only), split **70/15/15** at seed 42
+> (103,961 / 22,278 / 22,278). Earlier revisions of this report and of
+> `docs/evaluation_results.md` quoted different corpus sizes and a 60/20/20
+> split; those figures are superseded. The model metrics below were produced on
+> the earlier split and have **not** been refreshed against the regenerated
+> data — re-run training and evaluation on the current split before quoting
+> numbers in the paper. See `docs/limitations.md`.
+
+
 ## Model
 
 | Property     | Value                                                                    |
