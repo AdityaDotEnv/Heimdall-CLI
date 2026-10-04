@@ -56,16 +56,73 @@ def get_retry_prompt_artifact() -> PromptArtifact:
 
 
 
+def format_detection_evidence(classification: Optional[object]) -> str:
+    """Render the CNN/LSTM detection result as prompt text for Stage 0.
+
+    ``classification`` is a :class:`~src.models.threat_classification.ThreatClassification`
+    (or any object exposing the same attributes).  ``None`` means detection
+    did not run for this alert -- the LLM is told so explicitly rather than
+    silently reasoning as if no model existed.
+    """
+    if classification is None:
+        return (
+            "No ML detection result is available for this alert (the detection "
+            "layer did not run or produced no classification). Reason from the "
+            "alert and log evidence alone."
+        )
+
+    model_family = getattr(classification, "model_family", None)
+    model_family = getattr(model_family, "value", model_family) or "unknown-model"
+    predicted = getattr(classification, "predicted_class", "unknown")
+    confidence = getattr(classification, "confidence", None)
+    conf_text = f"{confidence:.2f}" if isinstance(confidence, (int, float)) else "n/a"
+
+    lines = [
+        f"- Detector: {model_family}",
+        f"- Predicted class: {predicted}",
+        f"- Model confidence: {conf_text}",
+    ]
+
+    fp = getattr(classification, "false_positive_likelihood", None)
+    if isinstance(fp, (int, float)):
+        lines.append(f"- Estimated false-positive likelihood: {fp:.2f}")
+
+    attributions = getattr(classification, "feature_attributions", None) or []
+    if attributions:
+        ranked = sorted(attributions, key=lambda a: abs(getattr(a, "attribution", 0.0)), reverse=True)[:5]
+        lines.append("- Top contributing features (SHAP/LIME):")
+        for attribution in ranked:
+            name = getattr(attribution, "feature_name", "?")
+            value = getattr(attribution, "value", None)
+            weight = getattr(attribution, "attribution", 0.0)
+            direction = "increases" if weight >= 0 else "decreases"
+            value_text = f"{value:.4g}" if isinstance(value, (int, float)) else str(value)
+            lines.append(f"    - {name} = {value_text} ({direction} threat score, weight {weight:+.4f})")
+
+    narrative = getattr(classification, "explanation", None)
+    if narrative:
+        lines.append(f"- Explainability narrative: {narrative}")
+
+    return "\n".join(lines)
+
+
 def build_triage_prompt(
     alert: Alert,
     context: CorrelationContext,
     log_entries: Optional[list[str]] = None,
+    classification: Optional[object] = None,
 ) -> str:
     """Build the full triage prompt from an alert and its correlation context.
 
     ``log_entries`` accepts additional log lines for the log-correlation
     stage.  If not provided, only the alert's own ``raw_log`` / ``full_log``
     are used.
+
+    ``classification`` is the CNN/LSTM :class:`ThreatClassification` for this
+    alert (with any SHAP/LIME attributions attached).  When provided, its
+    verdict and top features are rendered into Stage 0 so the LLM reasons over
+    the detection layer's output rather than the raw alert alone.  ``None``
+    renders an explicit "no ML result" note.
 
     Returns the rendered prompt string.  To obtain the prompt hash for LLM
     logging, call ``get_triage_prompt_artifact().hash``.
@@ -101,6 +158,7 @@ def build_triage_prompt(
         raw_log=raw_log_text,
         full_log=full_log_text,
         log_entries=log_entries_text,
+        detection_evidence=format_detection_evidence(classification),
         output_schema=_OUTPUT_SCHEMA,
     )
 

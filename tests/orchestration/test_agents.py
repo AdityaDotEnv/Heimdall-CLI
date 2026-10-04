@@ -81,7 +81,7 @@ class StubTriager:
     def __init__(self, result=None, fail=False):
         self.result, self.fail, self.contexts = result or verdict(), fail, []
 
-    def triage(self, alert, context=None):
+    def triage(self, alert, context=None, classification=None):
         self.contexts.append(context)
         if self.fail:
             raise RuntimeError("ollama unreachable")
@@ -370,3 +370,57 @@ def test_a_bare_crew_runs_without_any_collaborators(alert):
 def test_crew_exposes_its_four_roles_in_order():
     crew = InvestigationCrew()
     assert [agent.name for agent in crew.agents] == ["detection", "analysis", "forensics", "reporting"]
+
+
+# --------------------------------------------------------------------------- #
+# Guard wiring: AnalysisAgent runs the hallucination guard (gap 2)             #
+# --------------------------------------------------------------------------- #
+
+class TracingTriager:
+    """A triager that exposes the prompt/response trace the guard audits."""
+
+    def __init__(self, result=None):
+        self.result = result or verdict()
+
+    def triage(self, alert, context=None, classification=None):
+        return self.result
+
+    def triage_with_trace(self, alert, context=None, classification=None):
+        self.seen_classification = classification
+        return self.result, "the-triage-prompt", '{"verdict": "escalate"}'
+
+
+class StubGuard:
+    def __init__(self):
+        self.calls = []
+
+    def check(self, alert, triage_result, ml_classification, **kwargs):
+        self.calls.append((alert.id, ml_classification.predicted_class, kwargs.get("triage_prompt")))
+        return {"status": "agreement", "alert_id": alert.id}
+
+
+def test_analysis_agent_runs_the_guard_when_classification_is_present(alert):
+    guard = StubGuard()
+    triager = TracingTriager()
+    agent = AnalysisAgent(triager=triager, guard=guard)
+
+    result, conflict = agent.run_checked(alert, classification())
+
+    assert result is not None
+    assert conflict == {"status": "agreement", "alert_id": alert.id}
+    assert len(guard.calls) == 1
+    # the classification was threaded into the triager (detection -> LLM)
+    assert triager.seen_classification is not None
+    # the guard was handed the audit trace
+    assert guard.calls[0][2] == "the-triage-prompt"
+
+
+def test_analysis_agent_skips_guard_without_classification(alert):
+    guard = StubGuard()
+    agent = AnalysisAgent(triager=TracingTriager(), guard=guard)
+
+    result, conflict = agent.run_checked(alert, None)
+
+    assert result is not None
+    assert conflict is None
+    assert guard.calls == []

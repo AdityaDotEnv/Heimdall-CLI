@@ -88,13 +88,49 @@ class DetectionAgent:
         """
         return self.detector is not None
 
+    # A single-alert investigation cannot form the event window a sequence model
+    # (the LSTM) needs. For alert-driven triage we classify the current event
+    # against a window padded with itself, so detection still yields a verdict
+    # the LLM and guard can use. This is a proof-of-concept accommodation of the
+    # sequence-model/live-input mismatch documented in docs/limitations.md, not a
+    # claim of real temporal detection; a deployment with a true event stream
+    # would pass the real preceding window instead.
+    _SEQUENCE_PAD = 64
+
     def run(self, alert: Alert, explain: bool = True) -> ThreatClassification | None:
         """Classify the alert, returning None when no detector is configured."""
         if not self.available:
             logger.debug("detection agent has no detector configured; skipping")
             return None
 
-        classification = self.detector.predict_from_alerts([alert], explain=bool(self.explainer) and explain)
+        # Explain when the caller asks: the LSTM detector builds its own LIME
+        # explainer lazily on predict(explain=True), so attributions flow onto
+        # the classification without a separate explainer object. (A separate
+        # agent-level explainer, if configured, still runs its .explain() pass
+        # below.)
+        want_explain = explain and self.detector is not None
+        # The detector's StandardScaler was fit on a named DataFrame but is
+        # applied here to bare feature arrays, which triggers a benign sklearn
+        # "X does not have valid feature names" warning once per windowed event.
+        # It is noise, not a defect, so silence just that message here.
+        import warnings
+
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message="X does not have valid feature names", category=UserWarning)
+            try:
+                classification = self.detector.predict_from_alerts([alert], explain=want_explain)
+            except ValueError as exc:
+                if "at least" in str(exc).lower():
+                    logger.info(
+                        "detector needs an event window; classifying alert %s against a "
+                        "self-padded window (proof-of-concept, see docs/limitations.md)",
+                        alert.id,
+                    )
+                    classification = self.detector.predict_from_alerts(
+                        [alert] * self._SEQUENCE_PAD, explain=want_explain
+                    )
+                else:
+                    raise
         if classification is None:
             return None
 
@@ -117,9 +153,13 @@ class AnalysisAgent:
 
     name = "analysis"
 
-    def __init__(self, triager: Any = None, context_window: Any = None) -> None:
+    def __init__(self, triager: Any = None, context_window: Any = None, guard: Any = None) -> None:
         self.triager = triager
         self.context_window = context_window
+        # The hallucination guard cross-checks the LLM verdict against the ML
+        # detector and re-grounds extracted IOCs. Optional: a deployment with no
+        # secondary validator still triages, it just does not cross-check.
+        self.guard = guard
 
     @property
     def available(self) -> bool:
@@ -127,6 +167,9 @@ class AnalysisAgent:
 
     def run(self, alert: Alert, classification: ThreatClassification | None = None) -> LLMVerdict | None:
         """Produce a triage verdict, or None when no triager is configured.
+
+        ``classification`` is the CNN/LSTM detection result; when supplied it is
+        passed to the triager so the LLM reasons over the detection evidence.
 
         A failure inside the LLM is raised as :class:`AgentError` rather than
         swallowed: the caller has to be able to tell "the model said benign"
@@ -138,9 +181,60 @@ class AnalysisAgent:
 
         context = self.context_window.build(alert) if self.context_window is not None else None
         try:
-            return self.triager.triage(alert, context)
+            return self.triager.triage(alert, context, classification=classification)
         except Exception as exc:
             raise AgentError(f"triage failed for alert {alert.id}: {exc}") from exc
+
+    def run_checked(
+        self, alert: Alert, classification: ThreatClassification | None = None
+    ) -> tuple[LLMVerdict | None, Any]:
+        """Triage the alert and, when possible, run the hallucination guard.
+
+        Returns ``(verdict, conflict_record)``.  The conflict record is ``None``
+        when no guard is configured, the detector produced no classification to
+        cross-check against, or the triager does not expose a prompt/response
+        trace for the guard to audit.  The verdict cross-check and IOC grounding
+        the guard performs are what let a deployment claim every LLM verdict is
+        validated against the detector.
+        """
+        if not self.available:
+            logger.debug("analysis agent has no triager configured; skipping")
+            return None, None
+
+        context = self.context_window.build(alert) if self.context_window is not None else None
+
+        can_guard = (
+            self.guard is not None
+            and classification is not None
+            and hasattr(self.triager, "triage_with_trace")
+        )
+        try:
+            if not can_guard:
+                verdict = self.triager.triage(alert, context, classification=classification)
+                return verdict, None
+
+            verdict, prompt, raw_response = self.triager.triage_with_trace(
+                alert, context, classification=classification
+            )
+        except Exception as exc:
+            raise AgentError(f"triage failed for alert {alert.id}: {exc}") from exc
+
+        try:
+            conflict = self.guard.check(
+                alert,
+                verdict,
+                classification,
+                triage_prompt=prompt,
+                triage_response=raw_response,
+                context=context,
+            )
+        except Exception as exc:
+            # A guard failure must not discard a produced verdict; the verdict is
+            # still actionable, we just could not cross-check it this time.
+            logger.warning("hallucination guard failed for alert %s: %s", alert.id, exc)
+            conflict = None
+
+        return verdict, conflict
 
 
 class ForensicsAgent:
@@ -318,6 +412,7 @@ class InvestigationCrew:
             "alert_id": alert.id,
             "classification": None,
             "verdict": None,
+            "conflict": None,
             "evidence": {},
             "report": None,
             "forensics_skipped": False,
@@ -327,7 +422,9 @@ class InvestigationCrew:
         outcome["classification"] = self.detection.run(alert)
 
         try:
-            outcome["verdict"] = self.analysis.run(alert, outcome["classification"])
+            outcome["verdict"], outcome["conflict"] = self.analysis.run_checked(
+                alert, outcome["classification"]
+            )
         except AgentError as exc:
             outcome["problems"].append(str(exc))
 
