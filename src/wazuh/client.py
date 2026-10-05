@@ -197,6 +197,11 @@ class AlertFileReader:
     def read_new_alerts(self) -> list[Alert]:
         if not self.alerts_json_path.exists():
             return []
+        if not self.alerts_json_path.is_file():
+            raise ValueError(
+                f"Wazuh alerts path must point to alerts.json, got directory or non-file: "
+                f"{self.alerts_json_path}. Set WAZUH_ALERTS_JSON_PATH to the alerts.json file."
+            )
 
         stat = self.alerts_json_path.stat()
         current_inode = stat.st_ino

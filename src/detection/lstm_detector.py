@@ -131,8 +131,17 @@ class LSTMDetector:
         if model_dir is None:
             import os
 
-            base = os.environ.get("MODELS_DIR", "./models")
-            model_dir = Path(base) / "lstm"
+            base = Path(os.environ.get("MODELS_DIR", "models"))
+            if not base.is_absolute():
+                # Resolve relative to repository root, not process CWD.
+                base = Path(__file__).resolve().parents[2] / base
+            model_dir = base / "lstm"
+        else:
+            model_dir = Path(model_dir)
+            # Settings.models_dir points at models/, while LSTM artifacts live
+            # in models/lstm/. Accept either directory shape.
+            if model_dir.name != "lstm":
+                model_dir = model_dir / "lstm"
 
         self.model_dir = Path(model_dir)
         self._model: Any = None
