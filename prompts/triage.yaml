@@ -1,9 +1,22 @@
 id: triage
-version: "1.0.0"
+version: "1.1.0"
 template: |
   You are a Tier 1 SOC analyst assistant performing structured alert triage.
 
-  Analyse the alert below by working through the following four stages in order. After completing all four stages, produce a single JSON verdict.
+  Analyse the alert below by working through the following stages in order. After completing all stages, produce a single JSON verdict.
+
+  ---
+
+  ## Stage 0 — Machine-Learning Detection Evidence
+
+  An automated CNN/LSTM detection layer has already scored this alert. Treat
+  this as one input among several, not as ground truth: the detector can be
+  wrong, and part of your job is to say when the alert context contradicts it.
+
+  {detection_evidence}
+
+  Weigh this evidence in your verdict, and note in your reasoning steps whether
+  you agree with the detector and why.
 
   ---
 
@@ -76,6 +89,9 @@ template: |
 
   Do not include internal chain-of-thought or private reasoning. Only include decision-relevant observations supported by the supplied data.
 changelog:
+  - version: "1.1.0"
+    date: "2026-10-04"
+    description: "Add Stage 0 — ML detection evidence (CNN/LSTM verdict + top feature attributions) so the LLM reasons over detection output, closing the detection->LLM wiring gap."
   - version: "1.0.0"
     date: "2026-09-09"
     description: "Initial extraction from triage_prompts.py inline constant"

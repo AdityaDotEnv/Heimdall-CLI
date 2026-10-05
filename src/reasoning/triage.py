@@ -155,13 +155,35 @@ class AlertTriager:
         alert: Alert,
         context: CorrelationContext,
         log_entries: Optional[list[str]] = None,
+        classification: Optional[object] = None,
     ) -> TriageResult:
         """Run chain-of-thought triage on an alert.
 
-        Returns a validated ``TriageResult`` or raises ``TriageError`` if
-        the LLM cannot produce a valid response within the retry budget.
+        ``classification`` is the CNN/LSTM detection result for this alert; when
+        supplied it is rendered into the prompt so the LLM reasons over the
+        detection evidence.  Returns a validated ``TriageResult`` or raises
+        ``TriageError`` if the LLM cannot produce a valid response within the
+        retry budget.
         """
-        prompt = build_triage_prompt(alert, context, log_entries)
+        result, _prompt, _raw = self.triage_with_trace(
+            alert, context, log_entries, classification=classification
+        )
+        return result
+
+    def triage_with_trace(
+        self,
+        alert: Alert,
+        context: CorrelationContext,
+        log_entries: Optional[list[str]] = None,
+        classification: Optional[object] = None,
+    ) -> tuple[TriageResult, str, str]:
+        """Run triage and also return the exact prompt and raw LLM response.
+
+        The hallucination guard audits the prompt the LLM was shown and the
+        raw text it returned, so this variant exposes both.  ``triage`` is the
+        thin wrapper that keeps the common verdict-only return.
+        """
+        prompt = build_triage_prompt(alert, context, log_entries, classification=classification)
         input_text = _collect_input_text(alert, context, log_entries)
         triage_hash = get_triage_prompt_artifact().hash
 
@@ -182,7 +204,7 @@ class AlertTriager:
                     result.confidence,
                     attempt,
                 )
-                return result
+                return result, prompt, raw_text
             except TriageError as exc:
                 last_error = str(exc)
                 logger.warning(

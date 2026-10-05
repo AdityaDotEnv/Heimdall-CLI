@@ -106,9 +106,11 @@ class InvestigationNodes:
         detector: Any = None,
         explainer: Any = None,
         triager: Any = None,
+        guard: Any = None,
         forensics_client: Any = None,
         disk_client: Any = None,
         report_generator: Any = None,
+        detect_explain: bool = False,
         volatility_plugins: Sequence[str] = ("pslist", "netscan", "malfind", "modscan"),
     ) -> None:
         self.alert_store = alert_store
@@ -116,6 +118,10 @@ class InvestigationNodes:
         self.detector = detector
         self.explainer = explainer
         self.triager = triager
+        self.guard = guard
+        # When True, the detect node asks the detector for SHAP/LIME feature
+        # attributions (slow on CPU) so they flow into the LLM triage prompt.
+        self.detect_explain = detect_explain
         self.forensics_client = forensics_client
         self.disk_client = disk_client
         self.report_generator = report_generator
@@ -125,7 +131,7 @@ class InvestigationNodes:
         # recording live here, the actual responsibilities live on the agents,
         # so the graph and the crew can never drift apart.
         self.detection_agent = DetectionAgent(detector=detector, explainer=explainer)
-        self.analysis_agent = AnalysisAgent(triager=triager, context_window=context_window)
+        self.analysis_agent = AnalysisAgent(triager=triager, context_window=context_window, guard=guard)
         self.forensics_agent = ForensicsAgent(
             forensics_client=forensics_client,
             disk_client=disk_client,
@@ -155,9 +161,10 @@ class InvestigationNodes:
             return skipped("no detector configured")
 
         alert = Alert.model_validate(state["alert"])
-        # The explain node attaches attributions separately, so detection runs
-        # without them here rather than doing the work twice.
-        classification = self.detection_agent.run(alert, explain=False)
+        # Attributions are attached here (via the detector's own LIME explainer)
+        # only when detect_explain is on; otherwise detection stays fast and the
+        # LLM reasons over the verdict and confidence alone.
+        classification = self.detection_agent.run(alert, explain=self.detect_explain)
         return {
             "classification": _as_dict(classification),
             "__detail__": _describe(classification, "classification"),
@@ -169,6 +176,12 @@ class InvestigationNodes:
     def explain(self, state: InvestigationState) -> NodeResult:
         """Attach feature attributions to the detection result."""
         if self.explainer is None:
+            # When detect_explain is on, the detector already attached SHAP/LIME
+            # attributions during the detect node, so say that rather than the
+            # misleading "no explainer configured".
+            classification = state.get("classification")
+            if self.detect_explain and isinstance(classification, dict) and classification.get("feature_attributions"):
+                return skipped("attributions attached during detection")
             return skipped("no explainer configured")
         if not state.get("classification"):
             return skipped("nothing to explain; detection produced no classification")
@@ -180,19 +193,34 @@ class InvestigationNodes:
 
     @timed_node("reason")
     def reason(self, state: InvestigationState) -> NodeResult:
-        """Ask the LLM for a triage verdict, with correlation context."""
+        """Ask the LLM for a triage verdict, over the detection evidence.
+
+        The CNN/LSTM classification (with any SHAP/LIME attributions the explain
+        node attached) is reconstructed from state and passed to the triager, so
+        the LLM reasons over the detector's output rather than the raw alert
+        alone.  When a hallucination guard is configured, its cross-check of the
+        verdict against the detector is run here and recorded as ``conflict``.
+        """
         if not self.analysis_agent.available:
             return skipped("no triager configured")
 
         alert = Alert.model_validate(state["alert"])
-        result = self.analysis_agent.run(alert)
+        classification = _rebuild_classification(state)
+        result, conflict = self.analysis_agent.run_checked(alert, classification)
         payload = _as_dict(result)
-        verdict = payload.get("verdict")
-        confidence = payload.get("confidence")
-        return {
+        verdict = payload.get("verdict") if isinstance(payload, dict) else None
+        confidence = payload.get("confidence") if isinstance(payload, dict) else None
+
+        node_result: NodeResult = {
             "triage": payload,
             "__detail__": f"verdict={verdict} confidence={confidence}",
         }
+        if conflict is not None:
+            conflict_payload = _as_dict(conflict)
+            node_result["conflict"] = conflict_payload
+            status = conflict_payload.get("status") if isinstance(conflict_payload, dict) else None
+            node_result["__detail__"] += f" guard={status}"
+        return node_result
 
     # --- forensics -------------------------------------------------------- #
 
@@ -241,6 +269,41 @@ class InvestigationNodes:
             "report": _as_dict(report),
             "__detail__": f"events={len(timeline)} iocs={len(report.iocs)} confidence={report.confidence_score}",
         }
+
+
+def _rebuild_classification(state: InvestigationState) -> Any:
+    """Reconstruct the detection ThreatClassification from checkpointed state.
+
+    The detect node stores the bare classification; the explain node stores an
+    enriched copy with SHAP/LIME attributions attached. Prefer the enriched one
+    but fall back to the bare classification, and merge the explain node's
+    attributions/narrative onto the base when only it carries them. Returns
+    ``None`` when neither is present or the payload cannot be validated -- the
+    reason node then triages without detection evidence rather than failing.
+    """
+    base = state.get("classification")
+    enriched = state.get("explanation")
+
+    candidate: dict[str, Any] | None = None
+    if isinstance(base, dict) and base.get("predicted_class") is not None:
+        candidate = dict(base)
+    if isinstance(enriched, dict) and enriched.get("predicted_class") is not None:
+        if candidate is None:
+            candidate = dict(enriched)
+        else:
+            for key in ("feature_attributions", "explanation", "false_positive_likelihood"):
+                if enriched.get(key):
+                    candidate[key] = enriched[key]
+    if candidate is None:
+        return None
+
+    try:
+        from src.models.threat_classification import ThreatClassification
+
+        return ThreatClassification.model_validate(candidate)
+    except Exception as exc:  # pragma: no cover - defensive
+        logger.warning("could not rebuild classification for reasoning: %s", exc)
+        return None
 
 
 def _as_dict(value: Any) -> Any:

@@ -561,3 +561,43 @@ class TestTriageIntegration:
         assert "Log Correlation" in prompt
         assert "IOC Extraction" in prompt
         assert trigger.source_ip in prompt
+
+
+# --------------------------------------------------------------------------- #
+# Detection evidence reaches the triage prompt (detection -> LLM wiring gap)   #
+# --------------------------------------------------------------------------- #
+
+class TestDetectionEvidenceInPrompt:
+    def _classification(self):
+        from src.models.threat_classification import (
+            FeatureAttribution,
+            ModelFamily,
+            ThreatClassification,
+        )
+
+        return ThreatClassification(
+            id="cls-1",
+            alert_id="alert-001",
+            model_family=ModelFamily.CNN_CICIDS2017,
+            model_version="test",
+            predicted_class="DoS",
+            confidence=0.88,
+            feature_attributions=[
+                FeatureAttribution(feature_name="Flow Duration", value=1234.0, attribution=0.42),
+            ],
+        )
+
+    def test_prompt_includes_detection_verdict_and_features(self):
+        from src.reasoning.triage_prompts import build_triage_prompt
+
+        alert = make_alert()
+        prompt = build_triage_prompt(alert, _empty_context(), classification=self._classification())
+        assert "DoS" in prompt
+        assert "cnn_cicids2017" in prompt
+        assert "Flow Duration" in prompt
+
+    def test_prompt_notes_absence_of_detection_result(self):
+        from src.reasoning.triage_prompts import build_triage_prompt
+
+        prompt = build_triage_prompt(make_alert(), _empty_context(), classification=None)
+        assert "No ML detection result" in prompt
