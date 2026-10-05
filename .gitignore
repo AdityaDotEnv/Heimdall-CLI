@@ -124,3 +124,11 @@ temp/
 *.wazuh_alert_offset
 .run/
 *.jounrnalctl_cursor
+# Runtime SQLite stores created by the investigation pipeline / REPL
+alerts.db
+conflicts.db
+investigations.db
+ti_cache.db
+
+# Test fixtures are intentionally tracked despite the *.csv rule above
+!fixtures/datasets/**/sample.csv
