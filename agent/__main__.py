@@ -125,7 +125,7 @@ def _render_report(state: dict, alert_id: str) -> None:
 # Pipeline bootstrap
 # ---------------------------------------------------------------------------
 
-def _build_nodes(settings):  # type: ignore[no-untyped-def]
+def _build_nodes(settings, alert_store):  # type: ignore[no-untyped-def]
     from src.orchestration.nodes import InvestigationNodes
 
     log = logging.getLogger(__name__)
@@ -175,8 +175,18 @@ def _build_nodes(settings):  # type: ignore[no-untyped-def]
             log.info("Hallucination guard ready")
         except Exception as exc:
             log.warning("Hallucination guard unavailable: %s", exc)
+            
+    context_window = None
+    try:
+        from src.reasoning.context_window import ContextWindow
+        context_window = ContextWindow(store=alert_store)
+        log.info("Context window ready")
+    except Exception as exc:
+        log.warning("Context window unavailable: %s", exc)
 
     return InvestigationNodes(
+        alert_store=alert_store,
+        context_window=context_window,
         triager=triager,
         detector=detector,
         report_generator=report_generator,
@@ -241,10 +251,10 @@ def main() -> None:
 
     console.print("[dim]Initializing pipeline components…[/dim]")
 
-    nodes = _build_nodes(settings)
-
     from src.wazuh.storage import AlertStore
     alert_store = AlertStore(dsn=settings.postgres_dsn or "sqlite:///alerts.db")
+    
+    nodes = _build_nodes(settings, alert_store)
 
     from src.wazuh.client import AlertFileReader
     reader: AlertFileReader | None = None

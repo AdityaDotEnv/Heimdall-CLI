@@ -94,7 +94,12 @@ class DetectionAgent:
             logger.debug("detection agent has no detector configured; skipping")
             return None
 
-        classification = self.detector.predict_from_alerts([alert], explain=bool(self.explainer) and explain)
+        try:
+            classification = self.detector.predict_from_alerts([alert], explain=bool(self.explainer) and explain)
+        except ValueError as exc:
+            logger.warning("detection skipped: %s", exc)
+            return None
+
         if classification is None:
             return None
 
@@ -141,7 +146,17 @@ class AnalysisAgent:
             logger.debug("analysis agent has no triager configured; skipping")
             return None
 
-        context = self.context_window.build(alert) if self.context_window is not None else None
+        if self.context_window is not None:
+            context = self.context_window.build(alert)
+        else:
+            from src.reasoning.context_window import CorrelationContext
+            context = CorrelationContext(
+                alert_id=alert.id,
+                related_alerts=[],
+                summary_text="",
+                token_estimate=0,
+                truncated=False,
+            )
         try:
             return self.triager.triage(alert, context, explanation=explanation)
         except Exception as exc:

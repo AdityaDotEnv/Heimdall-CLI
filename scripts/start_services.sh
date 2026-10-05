@@ -70,12 +70,16 @@ ok "$ENV_FILE loaded"
 export AGENT_ENV="native"
 
 if [[ -z "${VIRTUAL_ENV:-}" ]]; then
-  if [[ -f "$ROOT_DIR/venv/bin/activate" ]]; then
+  if [[ -f "$ROOT_DIR/.venv/bin/activate" ]]; then
+    echo "Activating .venv..."
+    # shellcheck disable=SC1091
+    source "$ROOT_DIR/.venv/bin/activate"
+  elif [[ -f "$ROOT_DIR/venv/bin/activate" ]]; then
     echo "Activating venv..."
     # shellcheck disable=SC1091
     source "$ROOT_DIR/venv/bin/activate"
   else
-    warn "No virtualenv active and no ./venv found. Continuing with system Python."
+    warn "No virtualenv active and neither ./.venv nor ./venv found. Continuing with system Python."
   fi
 fi
 
