@@ -1,0 +1,19 @@
+{
+  "id": "alert-e2e-001",
+  "ts": "2026-10-04T09:15:00Z",
+  "severity": "high",
+  "severity_raw": 12,
+  "rule_id": "5710",
+  "rule_description": "sshd: Multiple authentication failures followed by a successful login",
+  "agent_id": "001",
+  "agent_name": "web-prod-01",
+  "source_ip": "203.0.113.47",
+  "dest_ip": "10.0.0.5",
+  "user": "root",
+  "decoder": "sshd",
+  "mitre_tactics": ["TA0006"],
+  "mitre_techniques": ["T1110"],
+  "raw_log": "Oct  4 09:15:00 web-prod-01 sshd[2211]: Accepted password for root from 203.0.113.47 port 55022 ssh2",
+  "full_log": {"srcip": "203.0.113.47", "dstuser": "root", "program_name": "sshd"},
+  "source": "wazuh"
+}
