@@ -157,9 +157,22 @@ class InvestigationNodes:
             return skipped("no detector configured")
 
         alert = Alert.model_validate(state["alert"])
+        
+        sequence = [alert]
+        if self.alert_store is not None:
+            historical = self.alert_store.find_related(
+                source_ip=alert.source_ip,
+                user=alert.user,
+                host=alert.agent_name or alert.agent_id,
+                exclude_alert_id=alert.id,
+                before=alert.ts,
+                limit=19,
+            )
+            sequence = list(reversed(historical)) + [alert]
+
         # The explain node attaches attributions separately, so detection runs
         # without them here rather than doing the work twice.
-        classification = self.detection_agent.run(alert, explain=False)
+        classification = self.detection_agent.run(sequence, explain=False)
         return {
             "classification": _as_dict(classification),
             "__detail__": _describe(classification, "classification"),

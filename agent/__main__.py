@@ -270,6 +270,18 @@ def main() -> None:
         "Type [cyan]help[/cyan] for commands or [cyan]quit[/cyan] to exit.\n"
     )
 
+    try:
+        import readline
+        import atexit
+        histfile = os.path.join(os.path.expanduser("~"), ".heimdall_history")
+        try:
+            readline.read_history_file(histfile)
+        except FileNotFoundError:
+            pass
+        atexit.register(readline.write_history_file, histfile)
+    except ImportError:
+        pass
+
     from rich.prompt import Prompt
     from src.models.alert import Alert
 

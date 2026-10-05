@@ -316,20 +316,23 @@ class LSTMDetector:
         """
         self._ensure_loaded()
         ws = self._feature_config.get("window_size", WINDOW_SIZE)
-
-        if len(alerts) < ws:
-            raise ValueError(
-                f"Need at least {ws} alerts for prediction, got {len(alerts)}"
-            )
+        n_feat = self._feature_config.get("n_features", N_FEATURES)
 
         # Use the most recent `ws` alerts
         recent = alerts[-ws:]
 
         buf = SlidingWindowBuffer(
             window_size=ws,
-            n_features=self._feature_config.get("n_features", N_FEATURES),
+            n_features=n_feat,
         )
 
+        pad_count = ws - len(recent)
+        if pad_count > 0:
+            zero_vec = np.zeros(n_feat)
+            for _ in range(pad_count):
+                buf.add_event(zero_vec)
+
+        result = None
         for a in recent:
             feat_dict = alert_to_features(a)
             vec = preprocess_event(feat_dict, self._encoders, self._scaler)

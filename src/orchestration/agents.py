@@ -88,14 +88,14 @@ class DetectionAgent:
         """
         return self.detector is not None
 
-    def run(self, alert: Alert, explain: bool = True) -> ThreatClassification | None:
-        """Classify the alert, returning None when no detector is configured."""
+    def run(self, alerts: list[Alert], explain: bool = True) -> ThreatClassification | None:
+        """Classify the alert(s), returning None when no detector is configured."""
         if not self.available:
             logger.debug("detection agent has no detector configured; skipping")
             return None
 
         try:
-            classification = self.detector.predict_from_alerts([alert], explain=bool(self.explainer) and explain)
+            classification = self.detector.predict_from_alerts(alerts, explain=bool(self.explainer) and explain)
         except ValueError as exc:
             logger.warning("detection skipped: %s", exc)
             return None
