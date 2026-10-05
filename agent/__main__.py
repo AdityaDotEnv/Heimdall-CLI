@@ -130,52 +130,110 @@ def _build_nodes(settings, alert_store):  # type: ignore[no-untyped-def]
 
     log = logging.getLogger(__name__)
 
-    triager = None
+    # ------------------------------------------------------------------
+    # LLM client (shared — avoids opening two Ollama connections)
+    # ------------------------------------------------------------------
+    llm = None
     try:
         from src.reasoning.llm_client import LLMClient
-        from src.reasoning.triage import AlertTriager
         llm = LLMClient(
             host=settings.ollama_host,
             timeout=settings.llm_request_timeout,
             max_retries=settings.llm_max_retries,
         )
-        triager = AlertTriager(llm_client=llm, model=settings.llm_primary_model)
-        log.info("LLM triager ready (model=%s)", settings.llm_primary_model)
+        log.info("LLM client ready (host=%s)", settings.ollama_host)
     except Exception as exc:
-        log.warning("LLM triager unavailable: %s", exc)
+        log.warning("LLM client unavailable: %s", exc)
 
-    detector = None
+    # ------------------------------------------------------------------
+    # Triage / LLM reasoning
+    # ------------------------------------------------------------------
+    triager = None
+    if llm is not None:
+        try:
+            from src.reasoning.triage import AlertTriager
+            triager = AlertTriager(llm_client=llm, model=settings.llm_primary_model)
+            log.info("LLM triager ready (model=%s)", settings.llm_primary_model)
+        except Exception as exc:
+            log.warning("LLM triager unavailable: %s", exc)
+
+    # ------------------------------------------------------------------
+    # LSTM detector (NSL-KDD, Keras)
+    # ------------------------------------------------------------------
+    lstm_detector = None
     try:
         from src.detection.lstm_detector import LSTMDetector
-        detector = LSTMDetector(model_dir=settings.models_dir)
-        log.info("LSTM detector loaded from %s", settings.models_dir)
+        lstm_dir = os.path.join(settings.models_dir, "lstm")
+        lstm_detector = LSTMDetector(model_dir=lstm_dir)
+        log.info("LSTM detector ready (dir=%s)", lstm_dir)
     except Exception as exc:
-        log.warning("ML detector unavailable: %s", exc)
+        log.warning("LSTM detector unavailable: %s", exc)
 
+    # ------------------------------------------------------------------
+    # LSTM explainer (LIME) — wired only when LSTM loaded successfully
+    # ------------------------------------------------------------------
+    lstm_explainer = None
+    if lstm_detector is not None:
+        try:
+            from src.xai.lime_explainer import LSTMExplainer
+            lstm_explainer = LSTMExplainer(detector=lstm_detector)
+            log.info("LSTM LIME explainer ready")
+        except Exception as exc:
+            log.warning("LSTM LIME explainer unavailable: %s", exc)
+
+    # ------------------------------------------------------------------
+    # CNN detector (CICIDS-2017, PyTorch) — uses models/cnn/
+    # ------------------------------------------------------------------
+    cnn_detector = None
+    try:
+        from src.detection.cnn_detector import CNNDetector
+        cnn_dir = os.path.join(settings.models_dir, "cnn")
+        cnn_detector = CNNDetector(model_dir=cnn_dir)
+        log.info("CNN detector ready (dir=%s)", cnn_dir)
+    except Exception as exc:
+        log.warning("CNN detector unavailable: %s", exc)
+
+    # LSTM takes precedence as primary detector (sequence-aware); CNN is
+    # a secondary fallback for flow-level features. Use whichever is available.
+    detector = lstm_detector or cnn_detector
+    explainer = lstm_explainer  # CNN explainer (SHAP) not yet wired end-to-end
+
+    # ------------------------------------------------------------------
+    # Report generator — pass LLM client so exec summaries are written
+    # ------------------------------------------------------------------
     report_generator = None
     try:
         from src.forensics.report import ReportGenerator
-        report_generator = ReportGenerator()
-        log.info("Report generator ready")
+        report_generator = ReportGenerator(
+            llm_client=llm,
+            model=settings.llm_primary_model,
+        )
+        log.info("Report generator ready (llm=%s)", "yes" if llm else "no")
     except Exception as exc:
         log.warning("Report generator unavailable: %s", exc)
 
+    # ------------------------------------------------------------------
+    # Hallucination guard
+    # ------------------------------------------------------------------
     hallucination_guard = None
-    if triager is not None:
+    if triager is not None and llm is not None:
         try:
             from src.reasoning.hallucination_guard import HallucinationGuard
             from src.reasoning.conflict_store import ConflictStore
-            store = ConflictStore(dsn=settings.conflict_log_dsn) if settings.conflict_log_dsn else ConflictStore()
+            conflict_store = ConflictStore(dsn=settings.conflict_log_dsn) if settings.conflict_log_dsn else ConflictStore()
             hallucination_guard = HallucinationGuard(
                 llm_client=llm,
                 secondary_model=settings.llm_secondary_validator_model,
-                store=store,
+                store=conflict_store,
                 secondary_validation_enabled=settings.llm_secondary_validation_enabled,
             )
             log.info("Hallucination guard ready")
         except Exception as exc:
             log.warning("Hallucination guard unavailable: %s", exc)
-            
+
+    # ------------------------------------------------------------------
+    # Context window (cross-alert correlation for LLM)
+    # ------------------------------------------------------------------
     context_window = None
     try:
         from src.reasoning.context_window import ContextWindow
@@ -184,11 +242,44 @@ def _build_nodes(settings, alert_store):  # type: ignore[no-untyped-def]
     except Exception as exc:
         log.warning("Context window unavailable: %s", exc)
 
+    # ------------------------------------------------------------------
+    # Volatility3 forensics client (memory images)
+    # ------------------------------------------------------------------
+    forensics_client = None
+    try:
+        from src.forensics.client import VolatilityClient  # type: ignore[attr-defined]
+        forensics_client = VolatilityClient(vol_bin=settings.volatility3_bin)
+        log.info("Volatility3 forensics client ready (bin=%s)", settings.volatility3_bin)
+    except (ImportError, AttributeError):
+        # VolatilityClient is the class name in client.py — fall back gracefully
+        log.info("Volatility3 client not available; forensics node will skip memory analysis")
+    except Exception as exc:
+        log.warning("Volatility3 forensics client unavailable: %s", exc)
+
+    # ------------------------------------------------------------------
+    # Disk forensics client (E01/raw images via pytsk3)
+    # ------------------------------------------------------------------
+    disk_client = None
+    try:
+        from src.forensics.disk import DiskForensicClient  # type: ignore[attr-defined]
+        disk_client = DiskForensicClient()
+        log.info("Disk forensics client ready")
+    except (ImportError, AttributeError):
+        log.info("Disk forensics client not available; forensics node will skip disk analysis")
+    except Exception as exc:
+        log.warning("Disk forensics client unavailable: %s", exc)
+
+    # ------------------------------------------------------------------
+    # Assemble the node graph
+    # ------------------------------------------------------------------
     return InvestigationNodes(
         alert_store=alert_store,
         context_window=context_window,
-        triager=triager,
         detector=detector,
+        explainer=explainer,
+        triager=triager,
+        forensics_client=forensics_client,
+        disk_client=disk_client,
         report_generator=report_generator,
         hallucination_guard=hallucination_guard,
     )
@@ -292,7 +383,12 @@ def main() -> None:
 
         try:
             while True:
-                cmd_line = Prompt.ask("[bold blue]heimdall>[/bold blue]").strip()
+                try:
+                    cmd_line = Prompt.ask("[bold blue]heimdall>[/bold blue]").strip()
+                except KeyboardInterrupt:
+                    console.print()
+                    continue
+                
                 if not cmd_line:
                     continue
                 
@@ -367,7 +463,9 @@ def main() -> None:
                     )
 
                     try:
-                        state = runner.run(alert, investigation_id=f"inv-{alert.id}")
+                        import uuid
+                        run_id = f"inv-{alert.id}-{uuid.uuid4().hex[:8]}"
+                        state = runner.run(alert, investigation_id=run_id)
                         _render_report(state, alert.id)
                     except Exception as exc:
                         log.error("Investigation failed for alert %s: %s", alert.id, exc)
@@ -376,8 +474,8 @@ def main() -> None:
                 else:
                     console.print(f"[red]Unknown command '{cmd}'. Type 'help' for available commands.[/red]")
 
-        except (KeyboardInterrupt, EOFError):
-            console.print("\n[dim]Shutdown signal received. Exiting…[/dim]")
+        except EOFError:
+            console.print("\n[dim]Shutdown signal received (EOF). Exiting…[/dim]")
             sys.exit(0)
 
 

@@ -89,26 +89,24 @@ class DetectionAgent:
         return self.detector is not None
 
     def run(self, alerts: list[Alert], explain: bool = True) -> ThreatClassification | None:
-        """Classify the alert(s), returning None when no detector is configured."""
+        """Classify the alert(s), returning None when no detector is configured.
+
+        When ``explain=True`` and the detector supports it (LSTM + LIME wired),
+        ``ThreatClassification.feature_attributions`` and ``.explanation`` are
+        populated by the detector internally (LSTMDetector → LSTMExplainer).
+        The explain graph-node then lifts those fields into state without a
+        second explainer call.
+        """
         if not self.available:
             logger.debug("detection agent has no detector configured; skipping")
             return None
 
         try:
-            classification = self.detector.predict_from_alerts(alerts, explain=bool(self.explainer) and explain)
+            classification = self.detector.predict_from_alerts(alerts, explain=explain)
         except ValueError as exc:
             logger.warning("detection skipped: %s", exc)
             return None
 
-        if classification is None:
-            return None
-
-        if self.explainer is not None and hasattr(self.explainer, "explain"):
-            try:
-                classification = self.explainer.explain(classification) or classification
-            except Exception as exc:
-                # An unexplained classification is still a classification.
-                logger.warning("explanation failed, keeping unexplained classification: %s", exc)
         return classification
 
 

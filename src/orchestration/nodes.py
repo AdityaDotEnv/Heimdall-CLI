@@ -157,7 +157,7 @@ class InvestigationNodes:
             return skipped("no detector configured")
 
         alert = Alert.model_validate(state["alert"])
-        
+
         sequence = [alert]
         if self.alert_store is not None:
             historical = self.alert_store.find_related(
@@ -170,9 +170,12 @@ class InvestigationNodes:
             )
             sequence = list(reversed(historical)) + [alert]
 
-        # The explain node attaches attributions separately, so detection runs
-        # without them here rather than doing the work twice.
-        classification = self.detection_agent.run(sequence, explain=False)
+        # Run with explain=True when an explainer is configured so that
+        # LSTMDetector.predict_sequence invokes LSTMExplainer internally and
+        # populates ThreatClassification.feature_attributions / .explanation.
+        # The explain node then lifts those fields into state without re-running.
+        run_explain = self.explainer is not None
+        classification = self.detection_agent.run(sequence, explain=run_explain)
         return {
             "classification": _as_dict(classification),
             "__detail__": _describe(classification, "classification"),
@@ -182,14 +185,28 @@ class InvestigationNodes:
 
     @timed_node("explain")
     def explain(self, state: InvestigationState) -> NodeResult:
-        """Attach feature attributions to the detection result."""
+        """Lift LIME/SHAP attributions from ThreatClassification into state.
+
+        LSTMDetector.predict_sequence runs LSTMExplainer internally when
+        explain=True is set in the detect node, populating
+        ThreatClassification.feature_attributions and .explanation.  This
+        node promotes those already-computed fields into the investigation
+        state without re-running LIME, keeping latency cost to zero.
+        """
         if self.explainer is None:
             return skipped("no explainer configured")
-        if not state.get("classification"):
+        raw = state.get("classification")
+        if not raw:
             return skipped("nothing to explain; detection produced no classification")
 
-        explanation = self.explainer.explain(state["classification"])
-        return {"explanation": _as_dict(explanation), "__detail__": "attributions attached"}
+        attributions = raw.get("feature_attributions", [])
+        narrative = raw.get("explanation")
+        if not attributions and not narrative:
+            return skipped("detection ran without explain=True; no attributions available")
+
+        explanation = {"feature_attributions": attributions, "narrative": narrative}
+        detail = f"{len(attributions)} attributions" + (" + narrative" if narrative else "")
+        return {"explanation": explanation, "__detail__": detail}
 
     # --- reason ----------------------------------------------------------- #
 
