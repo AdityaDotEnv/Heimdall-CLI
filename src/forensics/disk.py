@@ -138,6 +138,11 @@ class DiskForensicsClient:
 
     def open_image(self, image_path: str | Path) -> ImageReader:
         path = Path(image_path)
+        # Check existence up front: libewf's glob on a missing .E01 raises an
+        # opaque MemoryError ("unable to free globbed filenames") rather than a
+        # clear not-found error, which is baffling when the path is simply wrong.
+        if not path.is_file():
+            raise FileNotFoundError(f"disk image not found: {path}")
         if path.suffix.lower() == ".e01":
             return EwfImage(path)
         if path.suffix.lower() not in {".raw", ".dd", ".img"}:

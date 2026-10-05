@@ -111,7 +111,9 @@ download_dataset() {
         echo "ERROR: [$name] expected zip not found at $downloaded_zip" >&2
         exit 1
     fi
-    mv "$downloaded_zip" "$zip_path"
+    if [[ "$downloaded_zip" != "$zip_path" ]]; then
+        mv "$downloaded_zip" "$zip_path"
+    fi
 
     local sum
     sum="$(sha256_of "$zip_path")"
