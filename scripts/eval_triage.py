@@ -121,6 +121,7 @@ def main() -> None:
 
     tp = fp = fn = tn = 0
     errors: list[str] = []
+    records: list[dict] = []
 
     for i, entry in enumerate(entries, 1):
         alert = _parse_alert(entry["alert"])
@@ -153,6 +154,14 @@ def main() -> None:
             tn += 1
             tag = "TN"
 
+        records.append(
+            {
+                "alert_id": alert.id,
+                "ground_truth": ground_truth,
+                "predicted": predicted,
+                "outcome": tag,
+            }
+        )
         print(f"  pred={predicted:<20s}  [{tag}]")
 
     print("\n" + "=" * 60)
@@ -179,6 +188,62 @@ def main() -> None:
         "and represent a baseline/demo of the evaluation pipeline, "
         "NOT production model accuracy."
     )
+
+    # --- record results to disk (previously this script only printed) ------ #
+    results_dir = ROOT / "results"
+    results_dir.mkdir(exist_ok=True)
+    accuracy = (tp + tn) / len(entries) if entries else 0.0
+    f1 = (2 * precision * recall / (precision + recall)) if (precision + recall) > 0 else 0.0
+    summary = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "model": model,
+        "ollama_host": ollama_host,
+        "dataset": str(FIXTURE_PATH.relative_to(ROOT)),
+        "n": len(entries),
+        "label_note": "SYNTHETIC hand-labelled alerts — baseline/demo, not production ground truth",
+        "positive_class": POSITIVE_CLASS.value,
+        "confusion": {"tp": tp, "fp": fp, "fn": fn, "tn": tn},
+        "metrics": {"precision": precision, "recall": recall, "f1": f1, "accuracy": accuracy},
+        "errors": errors,
+        "records": records,
+    }
+
+    json_path = results_dir / "triage_eval.json"
+    json_path.write_text(json.dumps(summary, indent=2))
+
+    md_path = results_dir / "triage_eval.md"
+    md_lines = [
+        "# LLM triage evaluation (phi4-mini)",
+        "",
+        f"- Generated: {summary['generated_at']}",
+        f"- Model: `{model}`",
+        f"- Dataset: `{summary['dataset']}` ({len(entries)} alerts)",
+        "- Labels: **synthetic hand-labelled** — baseline/demo, not production ground truth.",
+        f"- Positive class: `{POSITIVE_CLASS.value}`",
+        "",
+        "## Metrics",
+        "",
+        "| metric | value |",
+        "| --- | --- |",
+        f"| precision | {precision:.2%} |",
+        f"| recall | {recall:.2%} |",
+        f"| f1 | {f1:.2%} |",
+        f"| accuracy | {accuracy:.2%} |",
+        "",
+        f"Confusion: TP={tp} FP={fp} FN={fn} TN={tn}. Errors: {len(errors)}.",
+        "",
+        "## Per-alert outcomes",
+        "",
+        "| alert | ground truth | predicted | outcome |",
+        "| --- | --- | --- | --- |",
+    ]
+    for rec in records:
+        md_lines.append(
+            f"| {rec['alert_id']} | {rec['ground_truth']} | {rec['predicted']} | {rec['outcome']} |"
+        )
+    md_path.write_text("\n".join(md_lines) + "\n")
+
+    print(f"\nWrote {json_path.relative_to(ROOT)} and {md_path.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

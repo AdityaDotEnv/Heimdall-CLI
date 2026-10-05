@@ -1,0 +1,191 @@
+{
+  "alert": {
+    "id": "alert-e2e-001",
+    "ts": "2026-10-04T09:15:00Z",
+    "ingested_at": "2026-10-04T06:36:46.265265Z",
+    "severity": "high",
+    "severity_raw": 12,
+    "rule_id": "5710",
+    "rule_description": "sshd: Multiple authentication failures followed by a successful login",
+    "agent_id": "001",
+    "agent_name": "web-prod-01",
+    "source_ip": "203.0.113.47",
+    "dest_ip": "10.0.0.5",
+    "user": "root",
+    "decoder": "sshd",
+    "location": null,
+    "mitre_tactics": [
+      "TA0006"
+    ],
+    "mitre_techniques": [
+      "T1110"
+    ],
+    "raw_log": "Oct  4 09:15:00 web-prod-01 sshd[2211]: Accepted password for root from 203.0.113.47 port 55022 ssh2",
+    "full_log": {
+      "srcip": "203.0.113.47",
+      "dstuser": "root",
+      "program_name": "sshd"
+    },
+    "source": "wazuh"
+  },
+  "investigation_id": "inv-a335564b95fb",
+  "classification": {
+    "id": "19e26895-7f12-4947-924f-40215f974173",
+    "alert_id": "alert-e2e-001",
+    "model_family": "lstm_nslkdd",
+    "model_version": "v1.0",
+    "predicted_class": "anomaly",
+    "confidence": 0.9525781273841858,
+    "class_probabilities": {
+      "anomaly": 0.9525781273841858,
+      "benign": 0.04742187261581421
+    },
+    "false_positive_likelihood": 0.04742187261581421,
+    "feature_attributions": [],
+    "explanation": null,
+    "classified_at": "2026-10-04T06:36:49.623681Z"
+  },
+  "triage": {
+    "verdict": "escalate",
+    "confidence": 0.9,
+    "reasoning_steps": [
+      "Alert involves a privileged account.",
+      "MITRE ATT&CK techniques indicate privilege escalation.",
+      "Multiple authentication failures followed by a successful login could indicate a compromised account.",
+      "High-severity indicator due to the severity level being high."
+    ],
+    "recommended_actions": [
+      "Investigate the compromised account immediately.",
+      "Change the password for the compromised account.",
+      "Review logs for further evidence of compromise or lateral movement.",
+      "Notify relevant stakeholders of the potential security breach."
+    ],
+    "extracted_iocs": [
+      {
+        "ioc_type": "IP",
+        "value": "203.0.113.47",
+        "context": "Source IP"
+      },
+      {
+        "ioc_type": "IP",
+        "value": "10.0.0.5",
+        "context": "Destination IP"
+      },
+      {
+        "ioc_type": "username",
+        "value": "root",
+        "context": "User"
+      }
+    ]
+  },
+  "conflict": {
+    "id": "87f968f5-e5a7-4eef-bcdb-9eac4659bd52",
+    "alert_id": "alert-e2e-001",
+    "status": "agreement",
+    "llm_verdict": "escalate",
+    "llm_confidence": 0.9,
+    "llm_says_malicious": true,
+    "ml_model_family": "lstm_nslkdd",
+    "ml_predicted_class": "anomaly",
+    "ml_confidence": 0.9525781273841858,
+    "ml_says_malicious": true,
+    "hallucinated_iocs": [],
+    "secondary_validation": null,
+    "triage_prompt": "You are a Tier 1 SOC analyst assistant performing structured alert triage.\n\nAnalyse the alert below by working through the following stages in order. After completing all stages, produce a single JSON verdict.\n\n---\n\n## Stage 0 \u2014 Machine-Learning Detection Evidence\n\nAn automated CNN/LSTM detection layer has already scored this alert. Treat\nthis as one input among several, not as ground truth: the detector can be\nwrong, and part of your job is to say when the alert context contradicts it.\n\n- Detector: lstm_nslkdd\n- Predicted class: anomaly\n- Model confidence: 0.95\n- Estimated false-positive likelihood: 0.05\n\nWeigh this evidence in your verdict, and note in your reasoning steps whether\nyou agree with the detector and why.\n\n---\n\n## Stage 1 \u2014 Relevance Indicators\n\nEvaluate how relevant and significant this alert is based on the available fields:\n\n- Severity: high (raw: 12)\n- Rule: sshd: Multiple authentication failures followed by a successful login\n- MITRE ATT&CK tactics: TA0006\n- MITRE ATT&CK techniques: T1110\n- Source IP: 203.0.113.47\n- Destination IP: 10.0.0.5\n- User: root\n- Host: 001\n- Source: wazuh\n- Decoder: sshd\n\nConsider whether the alert involves privileged accounts, critical assets, known-dangerous rule categories, or high-severity indicators.\n\n---\n\n## Stage 2 \u2014 Alert History\n\nConsider the following recent related alerts (same source IP, user, or host) and whether historical context increases or decreases the significance of the current alert.\n\nRelated alerts (0, oldest first):\n(no related alerts found)\n\nLook for:\n- Repeated activity from the same source\n- Escalating severity over time\n- Patterns consistent with multi-stage attacks\n- Evidence that this is routine/expected activity\n\n---\n\n## Stage 3 \u2014 Log Correlation\n\nCorrelate the alert with the available log data below. Look for supporting events, temporal relationships, related entities, suspicious sequences, contradictory evidence, or evidence that the alert is benign.\n\n### Alert raw log\nOct  4 09:15:00 web-prod-01 sshd[2211]: Accepted password for root from 203.0.113.47 port 55022 ssh2\n\n### Alert full log (structured)\n{\n  \"srcip\": \"203.0.113.47\",\n  \"dstuser\": \"root\",\n  \"program_name\": \"sshd\"\n}\n\n### Additional correlated log entries\n(none)\n\n---\n\n## Stage 4 \u2014 IOC Extraction\n\nIdentify Indicators of Compromise from the data provided in the previous stages. Potential IOC types: IP addresses, domains, URLs, hashes, file paths, usernames, email addresses.\n\nCRITICAL RULE: Only report an IOC when its value is explicitly present in the supplied alert, alert history, or log data. Never invent, infer, fabricate, or complete an IOC. If no IOCs are present, return an empty list.\n\n---\n\n## Output\n\nProduce ONLY a JSON object with no other text, in this exact schema:\n{\n  \"verdict\": \"<escalate | monitor | benign | insufficient_data>\",\n  \"confidence\": <float 0.0\u20131.0>,\n  \"reasoning_steps\": [\"<concise evidence-based reasoning step>\", ...],\n  \"recommended_actions\": [\"<recommended next step>\", ...],\n  \"extracted_iocs\": [\n    {\"ioc_type\": \"<ip|domain|url|hash|file_path|username|email>\", \"value\": \"<exact value from data>\", \"context\": \"<where it was found>\"},\n    ...\n  ]\n}\n\nThe ``reasoning_steps`` must contain concise, auditable, evidence-based summaries of the reasoning used to reach the verdict. For example:\n- \"Alert involves a privileged account.\"\n- \"A related failed-login sequence occurred within the same time window.\"\n- \"The source IP is present in the supplied IOC data.\"\n\nDo not include internal chain-of-thought or private reasoning. Only include decision-relevant observations supported by the supplied data.\n",
+    "triage_response": "{\n  \"verdict\": \"escalate\",\n  \"confidence\": 0.9,\n  \"reasoning_steps\": [\n    \"Alert involves a privileged account.\",\n    \"MITRE ATT&CK techniques indicate privilege escalation.\",\n    \"Multiple authentication failures followed by a successful login could indicate a compromised account.\",\n    \"High-severity indicator due to the severity level being high.\"\n  ],\n  \"recommended_actions\": [\n    \"Investigate the compromised account immediately.\",\n    \"Change the password for the compromised account.\",\n    \"Review logs for further evidence of compromise or lateral movement.\",\n    \"Notify relevant stakeholders of the potential security breach.\"\n  ],\n  \"extracted_iocs\": [\n    {\"ioc_type\": \"IP\", \"value\": \"203.0.113.47\", \"context\": \"Source IP\"},\n    {\"ioc_type\": \"IP\", \"value\": \"10.0.0.5\", \"context\": \"Destination IP\"},\n    {\"ioc_type\": \"username\", \"value\": \"root\", \"context\": \"User\"}\n  ]\n}",
+    "detected_at": "2026-10-04T06:38:14.822842Z"
+  },
+  "report": {
+    "report_id": "fr-354464184b87",
+    "alert_id": "alert-e2e-001",
+    "investigator": "heimdall-cli",
+    "status": "complete",
+    "memory_image_path": null,
+    "disk_image_path": null,
+    "volatility_plugins_run": [],
+    "findings": [],
+    "iocs": [
+      {
+        "ioc_type": "ip",
+        "value": "203.0.113.47",
+        "context": "wazuh: sshd: Multiple authentication failures followed by a successful login"
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-10-04T09:15:00Z",
+        "description": "sshd: Multiple authentication failures followed by a successful login",
+        "source_tool": "wazuh",
+        "phase": "unknown",
+        "metadata": {
+          "alert_id": "alert-e2e-001",
+          "rule_id": "5710",
+          "severity": "high",
+          "agent_name": "web-prod-01",
+          "source_ip": "203.0.113.47",
+          "mitre_tactics": [
+            "TA0006"
+          ]
+        }
+      }
+    ],
+    "exec_summary": null,
+    "recommendations": [
+      "No attack phase could be attributed; review the raw evidence manually before closing."
+    ],
+    "confidence_score": 0.1,
+    "created_at": "2026-10-04T06:38:14.824501Z",
+    "completed_at": "2026-10-04T06:38:14.824576Z"
+  },
+  "memory_image_path": null,
+  "disk_image_path": null,
+  "timings": [
+    {
+      "node": "ingest",
+      "status": "ok",
+      "started_at": "2026-10-04T06:36:46.584768+00:00",
+      "duration_ms": 3.98,
+      "detail": "alert=alert-e2e-001 severity=high"
+    },
+    {
+      "node": "detect",
+      "status": "ok",
+      "started_at": "2026-10-04T06:36:46.589430+00:00",
+      "duration_ms": 3034.324,
+      "detail": "classification"
+    },
+    {
+      "node": "explain",
+      "status": "skipped",
+      "started_at": "2026-10-04T06:36:49.624770+00:00",
+      "duration_ms": 0.003,
+      "detail": "no explainer configured"
+    },
+    {
+      "node": "reason",
+      "status": "ok",
+      "started_at": "2026-10-04T06:36:49.625112+00:00",
+      "duration_ms": 85197.81,
+      "detail": "verdict=escalate confidence=0.9 guard=agreement"
+    },
+    {
+      "node": "forensics",
+      "status": "skipped",
+      "started_at": "2026-10-04T06:38:14.823930+00:00",
+      "duration_ms": 0.003,
+      "detail": "no memory or disk image supplied"
+    },
+    {
+      "node": "report",
+      "status": "ok",
+      "started_at": "2026-10-04T06:38:14.824384+00:00",
+      "duration_ms": 0.25,
+      "detail": "events=1 iocs=1 confidence=0.1"
+    }
+  ],
+  "errors": [],
+  "skipped": [
+    "explain: no explainer configured",
+    "forensics: no memory or disk image supplied"
+  ]
+}
