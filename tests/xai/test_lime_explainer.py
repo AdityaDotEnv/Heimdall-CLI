@@ -37,11 +37,15 @@ def _make_detector(tmp_path: Path) -> LSTMDetector:
     LSTMDetector pointed at it, mirroring the helper in
     tests/detection/test_lstm_detector.py::TestPredictSequence._make_detector.
     """
+    # LSTMDetector auto-appends /lstm; save artifacts there
+    artifact_dir = tmp_path / "lstm"
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+
     scaler = StandardScaler()
     scaler.fit(
         np.random.default_rng(0).standard_normal((50, N_FEATURES)).astype(np.float32)
     )
-    joblib.dump(scaler, tmp_path / "scaler.pkl")
+    joblib.dump(scaler, artifact_dir / "scaler.pkl")
 
     encoders: dict = {}
     for col, classes in [
@@ -52,9 +56,9 @@ def _make_detector(tmp_path: Path) -> LSTMDetector:
         enc = LabelEncoder()
         enc.fit(classes)
         encoders[col] = enc
-    joblib.dump(encoders, tmp_path / "label_encoders.pkl")
+    joblib.dump(encoders, artifact_dir / "label_encoders.pkl")
 
-    (tmp_path / "feature_config.json").write_text(
+    (artifact_dir / "feature_config.json").write_text(
         json.dumps(
             {
                 "feature_names": list(range(N_FEATURES)),
@@ -64,12 +68,13 @@ def _make_detector(tmp_path: Path) -> LSTMDetector:
             }
         )
     )
-    (tmp_path / "threshold.json").write_text(json.dumps({"threshold": 0.5}))
+    (artifact_dir / "threshold.json").write_text(json.dumps({"threshold": 0.5}))
 
     model = build_lstm_model(n_features=N_FEATURES, window_size=WINDOW_SIZE)
-    model.save(str(tmp_path / "lstm_threat_model.keras"))
+    model.save(str(artifact_dir / "lstm_threat_model.keras"))
 
     return LSTMDetector(model_dir=tmp_path)
+
 
 
 def _random_window(seed: int = 1) -> np.ndarray:

@@ -36,13 +36,12 @@ console = Console()
 # Banner
 # ---------------------------------------------------------------------------
 
-def _banner(env: str, wazuh_url: str, ollama_url: str, inference_url: str) -> None:
+def _banner(env: str, wazuh_url: str, ollama_url: str) -> None:
     console.print()
     console.rule("[bold cyan]Heimdall-CLI Agent[/bold cyan]")
     console.print(f"  [dim]Environment :[/dim]  [bold]{env}[/bold]")
     console.print(f"  [dim]Wazuh API   :[/dim]  {wazuh_url}")
     console.print(f"  [dim]Ollama      :[/dim]  {ollama_url}")
-    console.print(f"  [dim]Inference   :[/dim]  {inference_url}")
     console.rule()
     console.print()
 
@@ -193,8 +192,28 @@ def _build_nodes(settings, alert_store):  # type: ignore[no-untyped-def]
     except Exception as exc:
         log.warning("CNN detector unavailable: %s", exc)
 
-    # LSTM takes precedence as primary detector (sequence-aware); CNN is
-    # a secondary fallback for flow-level features. Use whichever is available.
+    # ------------------------------------------------------------------
+    # DetectionService (buffered LSTM + stateless CNN)
+    # ------------------------------------------------------------------
+    detection_service = None
+    if lstm_detector is not None or cnn_detector is not None:
+        try:
+            from src.detection.service import DetectionService
+            detection_service = DetectionService(
+                lstm_detector=lstm_detector,
+                cnn_detector=cnn_detector,
+                lstm_explainer=lstm_explainer,
+                alert_store=alert_store,
+            )
+            log.info(
+                "DetectionService ready (lstm=%s cnn=%s)",
+                "yes" if lstm_detector else "no",
+                "yes" if cnn_detector else "no",
+            )
+        except Exception as exc:
+            log.warning("DetectionService unavailable: %s", exc)
+
+    # Backward-compat: keep a single 'detector' reference for legacy paths
     detector = lstm_detector or cnn_detector
     explainer = lstm_explainer  # CNN explainer (SHAP) not yet wired end-to-end
 
@@ -282,6 +301,7 @@ def _build_nodes(settings, alert_store):  # type: ignore[no-untyped-def]
         disk_client=disk_client,
         report_generator=report_generator,
         hallucination_guard=hallucination_guard,
+        detection_service=detection_service,
     )
 
 
@@ -337,7 +357,6 @@ def main() -> None:
         env=settings.agent_env,
         wazuh_url=settings.wazuh_api_url,
         ollama_url=settings.ollama_host,
-        inference_url=settings.inference_server_url,
     )
 
     console.print("[dim]Initializing pipeline components…[/dim]")

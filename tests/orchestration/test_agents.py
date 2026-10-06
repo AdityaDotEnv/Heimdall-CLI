@@ -81,7 +81,7 @@ class StubTriager:
     def __init__(self, result=None, fail=False):
         self.result, self.fail, self.contexts = result or verdict(), fail, []
 
-    def triage(self, alert, context=None):
+    def triage(self, alert, context=None, explanation=None):
         self.contexts.append(context)
         if self.fail:
             raise RuntimeError("ollama unreachable")

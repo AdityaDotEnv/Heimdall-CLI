@@ -318,6 +318,11 @@ class LSTMDetector:
         ws = self._feature_config.get("window_size", WINDOW_SIZE)
         n_feat = self._feature_config.get("n_features", N_FEATURES)
 
+        if len(alerts) < ws:
+            raise ValueError(
+                f"Need at least {ws} alerts for prediction, got {len(alerts)}."
+            )
+
         # Use the most recent `ws` alerts
         recent = alerts[-ws:]
 
@@ -326,11 +331,6 @@ class LSTMDetector:
             n_features=n_feat,
         )
 
-        pad_count = ws - len(recent)
-        if pad_count > 0:
-            zero_vec = np.zeros(n_feat)
-            for _ in range(pad_count):
-                buf.add_event(zero_vec)
 
         result = None
         for a in recent:

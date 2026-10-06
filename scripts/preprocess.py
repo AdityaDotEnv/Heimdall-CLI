@@ -180,6 +180,9 @@ LOADERS = {
 def stratified_sample(features: pd.DataFrame, labels: pd.Series, frac: float, seed: int) -> tuple[pd.DataFrame, pd.Series]:
     from sklearn.model_selection import train_test_split
 
+    if frac >= 1.0:
+        return features, labels
+
     sampled_features, _, sampled_labels, _ = train_test_split(
         features, labels, train_size=frac, random_state=seed, stratify=labels
     )
