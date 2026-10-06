@@ -567,8 +567,10 @@ class TestTriageIntegration:
         from src.models import Alert
         from src.reasoning.context_window import CorrelationContext
         
-        alert = Alert(id="test", source="test", rule_id="1", severity="1")
-        ctx = CorrelationContext(related_alerts=[])
+        from datetime import datetime, timezone
+        from src.models import Severity
+        alert = Alert(id="test", ts=datetime(2024, 1, 1, tzinfo=timezone.utc), rule_id="1", severity=Severity.LOW)
+        ctx = CorrelationContext(alert_id="test", related_alerts=[], summary_text="", token_estimate=0, truncated=False)
         prompt = build_triage_prompt(alert, ctx)
         assert "Detection Explanation" not in prompt
 
@@ -577,8 +579,10 @@ class TestTriageIntegration:
         from src.models import Alert
         from src.reasoning.context_window import CorrelationContext
         
-        alert = Alert(id="test", source="test", rule_id="1", severity="1")
-        ctx = CorrelationContext(related_alerts=[])
+        from datetime import datetime, timezone
+        from src.models import Severity
+        alert = Alert(id="test", ts=datetime(2024, 1, 1, tzinfo=timezone.utc), rule_id="1", severity=Severity.LOW)
+        ctx = CorrelationContext(alert_id="test", related_alerts=[], summary_text="", token_estimate=0, truncated=False)
         explanation = {
             "explanation": "Because of src bytes",
             "feature_attributions": [{"feature_name": "src_bytes", "attribution": 0.42}]

@@ -95,7 +95,18 @@ class StubDetector:
     def predict_from_alerts(self, alerts, explain: bool = False, top_n: int = 5):
         self.calls += 1
         self.explain_flags.append(explain)
-        return {"label": "malicious", "confidence": 0.91}
+        res = {
+            "id": "tc-mock",
+            "alert_id": "test-alert",
+            "model_family": "lstm_nslkdd",
+            "model_version": "mock-v1",
+            "predicted_class": "malicious",
+            "confidence": 0.91
+        }
+        if explain:
+            res["explanation"] = "Mock explanation narrative"
+            res["feature_attributions"] = [{"feature_name": "mock_feature", "attribution": 0.99}]
+        return res
 
 
 class StubDiskClient:
@@ -174,7 +185,7 @@ def test_state_carries_the_alert_and_each_intermediate_output(alert):
     state = runner.run(alert, disk_image_path="/evidence/lab.E01")
 
     assert state["alert"]["id"] == "alert-001"
-    assert state["classification"]["label"] == "malicious"
+    assert state["classification"]["predicted_class"] == "malicious"
     assert state["triage"]["verdict"] == "escalate"
     assert state["forensics"]["disk"]["image_path"] == "/evidence/lab.E01"
     assert state["report"]["alert_id"] == "alert-001"
@@ -419,9 +430,8 @@ def test_reason_node_receives_explanation(alert):
     triager = StubTriager()
     runner, _ = make_runner(detector=StubDetector(), explainer=explainer, triager=triager, disk_client=StubDiskClient())
     state = runner.run(alert, disk_image_path="/evidence/lab.E01")
-    assert explainer.calls > 0
     assert triager.last_explanation is not None
-    assert triager.last_explanation["explanation"] == "Mock explanation narrative"
+    assert triager.last_explanation["narrative"] == "Mock explanation narrative"
 
 
 def test_reason_node_skips_guard_when_no_ml_classification(alert):
@@ -440,9 +450,10 @@ def test_reason_node_calls_guard_on_conflict(alert):
         llm_verdict="escalate",
         llm_confidence=0.9,
         llm_says_malicious=True,
-        ml_model_family="cnn",
+        ml_model_family="cnn_cicids2017",
         ml_predicted_class="benign",
         ml_says_malicious=False,
+        ml_confidence=0.9,
         detected_at=datetime.now(timezone.utc),
         triage_prompt="p",
         triage_response="r"
@@ -464,9 +475,10 @@ def test_reason_node_calls_guard_on_agreement(alert):
         llm_verdict="escalate",
         llm_confidence=0.9,
         llm_says_malicious=True,
-        ml_model_family="cnn",
+        ml_model_family="cnn_cicids2017",
         ml_predicted_class="malicious",
         ml_says_malicious=True,
+        ml_confidence=0.9,
         detected_at=datetime.now(timezone.utc),
         triage_prompt="p",
         triage_response="r"
