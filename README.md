@@ -8,7 +8,7 @@
 
 ## What this project is
 
-Modern Security Operations Centers are drowning. Analysts face thousands of alerts daily, over 90% of which are false positives. The few that matter get buried. Junior analysts burn out. Investigations that should take minutes stretch into hours.
+Modern Security Operations Centers are drowning in alert volume. Exact false-positive rates and analyst-time savings depend on environment and workflow; Heimdall does not claim measured values for those outcomes. See release validation report for current evidence and limits.
 
 This project builds an autonomous agent that sits inside a terminal and does what a Tier 1 analyst does — triages incoming alerts, explains its reasoning, and when something looks serious, kicks off a full forensic investigation automatically. Everything runs on your own hardware. No data leaves your network.
 
@@ -46,7 +46,7 @@ Sending raw security alerts and internal log data to a third-party API is a sign
 
 ## Who this is for
 
-The immediate user is a Tier 1 SOC analyst who spends most of their shift doing repetitive triage on alerts that turn out to be nothing. The agent is designed to handle that 70–80% so the analyst can focus on the investigations that actually matter.
+The immediate user is a Tier 1 SOC analyst who spends much of their shift doing repetitive triage. Heimdall is designed to assist this work; measured workload reduction is not yet available. See the [authoritative validation report](results/system_authoritative_report.json).
 
 It is also designed as a learning tool — the explanations and reasoning traces help junior analysts understand why something was flagged, building their intuition over time rather than replacing it.
 
@@ -150,7 +150,7 @@ are both complete. Milestone 4 (LLM Reasoning Layer) is in progress.
 
 | Layer | Module | Status |
 |---|---|---|
-| LSTM sequence anomaly detection | `src/detection` | ✅ Trained on NSL-KDD; FPR 16.67% (PASS) |
+| LSTM sequence anomaly detection | `src/detection` | ✅ Implemented and benchmark-evaluated on the full held-out NSL-KDD `KDDTest+` corpus (22,525 windows). Authoritative evidence: [`docs/lstm_evaluation.md`](docs/lstm_evaluation.md) / [`results/lstm/authoritative_result.json`](results/lstm/authoritative_result.json). Benchmark-only; no temporal or deployment generalization claim |
 | CNN network-flow classification | `src/detection`, `docs/notebooks/` | ✅ Architecture + training notebook |
 | Model serving / inference API | `src/api` | ✅ FastAPI `/classify`, `/healthz`, `/metrics` |
 | Dataset download & preprocessing | `scripts/` | ✅ CICIDS2017, NSL-KDD, UNSW-NB15 |
@@ -323,17 +323,14 @@ python scripts/run_forensics_demo.py --dry-run
 ```
 Validates the memory forensics pipeline against MemLabs-style synthetic data. Identifies anomalies (e.g. `cmd.exe` spawned from `svchost.exe`), active C2 connections, injected memory regions, and builds an ATT&CK phase-labeled timeline. See `results/forensics_case_study.md` for a full writeup.
 
-**Explainable AI (XAI) Quality Evaluation:**
+**Unified release validation:**
 ```bash
-python scripts/eval_xai.py
+python scripts/run_release_validation.py --config configs/release_validation.yaml
+python -m pytest scripts/test_validation_suite.py tests/evaluation -q
 ```
-Evaluates the stability (Jaccard similarity ≥ 0.7 across runs) and faithfulness (prob drop ≥ 0.1 on occlusion) of the SHAP (CNN) and LIME (LSTM) explainers.
+Produces one run artifact at [`results/system_authoritative_report.json`](results/system_authoritative_report.json) and a scope-qualified [validation report](docs/release_validation_report.md). It reports LSTM benchmark metrics, fixture-only SHAP/LIME stability and masking checks, mock-path latency, and an assumption-driven analyst workflow simulation. It withholds triage production accuracy because available labels are synthetic.
 
-**Triage LLM Evaluation:**
-```bash
-python scripts/eval_triage.py
-```
-Measures the primary LLM triage accuracy and latency against a 100-alert balanced ground-truth dataset (`fixtures/datasets/triage_eval_100.json`). Outputs metrics including AUC-ROC and F1 score.
+**Metric claim boundary:** historic FPR-below-9.5%, analyst-workload-below-three-minutes, and approximately-45-second full-pipeline claims are not verified by current repository evidence. The LSTM is evaluated on 22,525 windows from the full held-out NSL-KDD `KDDTest+` corpus; on that benchmark the checkpoint barely discriminates (ROC-AUC 0.5418) and labels every window an attack at the shipped threshold, so measured FPR is 1.0. See all current metrics and scopes in [`results/system_authoritative_report.json`](results/system_authoritative_report.json), and the LSTM claim-scope audit in [`docs/lstm_evaluation.md`](docs/lstm_evaluation.md). True temporal generalization onto deployment telemetry remains unproven: no timestamped, labelled telemetry exists in the LSTM's feature schema.
 
 ---
 

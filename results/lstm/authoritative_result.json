@@ -1,0 +1,167 @@
+{
+  "artifact_schema_version": 2,
+  "generated_at_utc": "2026-10-10T14:43:15.194595+00:00",
+  "evaluation_mode": "nsl_kdd_benchmark_only",
+  "claim_scope": "benchmark_only",
+  "claim_statement": "Benchmark performance on the held-out NSL-KDD KDDTest+ corpus. NSL-KDD has no timestamps, so this result does not demonstrate temporal or deployment generalization.",
+  "metadata": {
+    "dataset_name": "NSL-KDD",
+    "dataset_version": "KDDTest+ (full canonical held-out test corpus, 22544 records)",
+    "dataset_provenance": "NSL-KDD, Canadian Institute for Cybersecurity (University of New Brunswick). Checked into this repository at data/raw/nslkdd/. KDDTest+.txt is the published held-out test partition of the NSL-KDD distribution.",
+    "dataset_path": "data/raw/nslkdd/KDDTest+.txt",
+    "dataset_sha256": "fa46b0935342616aa83b7c2578db355b6a7aaabbc492248172c7a1e8b7ab8f84",
+    "dataset_manifest_path": null,
+    "dataset_manifest_sha256": null,
+    "event_count": 22544,
+    "label_balance": {
+      "benign": 9711,
+      "attack": 12833
+    },
+    "checkpoint_path": "models/lstm/lstm_threat_model.keras",
+    "checkpoint_sha256": "584f49afd9c9fd471ba7e511e2545f559f5e5807f8e3255212b5ef6a26e77012",
+    "config_path": "configs/lstm_eval.yaml",
+    "config_sha256": "701d8dd73b262331aa109e5a5c94d353e4e7eb9b914ea681da99b604d6b66488",
+    "evaluation_script": "scripts/eval_lstm.py",
+    "evaluation_script_sha256": "db81d9a7794ce27cf8de112047261f98101882d52fd30133b6e4ae2161727cf9",
+    "reproduction_command": "python scripts/eval_lstm.py --config configs/lstm_eval.yaml",
+    "repository": {
+      "commit": "d1652d0800236e7fdcb9764d732e7740e5fd6e34",
+      "branch": "fix/issue-112-authoritative-lstm-evaluation",
+      "describe": "v1.0.0-53-gd1652d0-dirty",
+      "worktree_dirty": true
+    },
+    "random_seed": 42,
+    "window_size": 20,
+    "window_stride": 1,
+    "label_strategy": "last_event",
+    "min_events_for_inference": 20,
+    "windows_cross_split_boundaries": false,
+    "sequence_shape": [
+      20,
+      41
+    ],
+    "decision_threshold": 0.01,
+    "decision_threshold_source": "models/lstm/threshold.json",
+    "feature_columns": [
+      "duration",
+      "protocol_type",
+      "service",
+      "flag",
+      "src_bytes",
+      "dst_bytes",
+      "land",
+      "wrong_fragment",
+      "urgent",
+      "hot",
+      "num_failed_logins",
+      "logged_in",
+      "num_compromised",
+      "root_shell",
+      "su_attempted",
+      "num_root",
+      "num_file_creations",
+      "num_shells",
+      "num_access_files",
+      "num_outbound_cmds",
+      "is_host_login",
+      "is_guest_login",
+      "count",
+      "srv_count",
+      "serror_rate",
+      "srv_serror_rate",
+      "rerror_rate",
+      "srv_rerror_rate",
+      "same_srv_rate",
+      "diff_srv_rate",
+      "srv_diff_host_rate",
+      "dst_host_count",
+      "dst_host_srv_count",
+      "dst_host_same_srv_rate",
+      "dst_host_diff_srv_rate",
+      "dst_host_same_src_port_rate",
+      "dst_host_srv_diff_host_rate",
+      "dst_host_serror_rate",
+      "dst_host_srv_serror_rate",
+      "dst_host_rerror_rate",
+      "dst_host_srv_rerror_rate"
+    ],
+    "preprocessing": {
+      "transform": "production_artifacts",
+      "missing_value_policy": "fail",
+      "unseen_categorical_values": {},
+      "unseen_categorical_total": 0,
+      "scaler_path": "models/lstm/scaler.pkl",
+      "label_encoders_path": "models/lstm/label_encoders.pkl",
+      "feature_count": 41,
+      "row_count": 22544
+    },
+    "split_boundaries": {
+      "note": "NSL-KDD carries no timestamps; row order is file order, not chronology."
+    },
+    "partition_rows": {
+      "test": 22544
+    },
+    "partition_sequences": {
+      "test": 22525
+    },
+    "library_versions": {
+      "python": "3.11.9",
+      "numpy": "2.4.6",
+      "pandas": "2.3.3",
+      "tensorflow": "2.21.0",
+      "scikit_learn": "1.6.1"
+    }
+  },
+  "metrics": {
+    "accuracy": 0.569322974472808,
+    "precision": 0.569322974472808,
+    "recall": 1.0,
+    "f1": 0.7255650796345017,
+    "false_positive_rate": 1.0,
+    "false_negative_rate": 0.0,
+    "confusion_matrix": {
+      "TP": 12824,
+      "TN": 0,
+      "FP": 9701,
+      "FN": 0
+    },
+    "evaluation_sequence_count": 22525,
+    "positive_sequence_count": 12824,
+    "negative_sequence_count": 9701,
+    "decision_threshold": 0.01,
+    "roc_auc": 0.5417998104330074,
+    "pr_auc": 0.6064680348150565,
+    "score_distribution": {
+      "min": 0.38838469982147217,
+      "max": 0.5271155834197998,
+      "mean": 0.46945151686668396,
+      "std": 0.01928000897169113
+    }
+  },
+  "latency": {
+    "average_latency_ms": 44.83882632001041,
+    "p50_latency_ms": 43.26156649995028,
+    "p95_latency_ms": 52.78391625010954,
+    "min_latency_ms": 40.58856299980107,
+    "max_latency_ms": 158.15771199959272,
+    "latency_sample_size": 200,
+    "batch_inference_seconds": 5.9127052620006,
+    "batch_size": 256,
+    "throughput_sequences_per_second": 3809.592902382983,
+    "measurement_note": "Throughput is measured over the full batched pass. Latency percentiles are measured one sequence at a time after warm-up, so they describe single-request inference on this host and runtime, not a service-level guarantee."
+  },
+  "validation": {
+    "passed": true,
+    "checks": [
+      "required artifact keys present",
+      "classification metrics finite and within [0, 1]",
+      "confusion matrix well-formed and consistent with sequence count",
+      "threshold-free metrics valid when reported",
+      "latency metrics finite, non-negative and ordered",
+      "provenance fields populated (dataset, checkpoint, config, script, commit, seed)",
+      "window size, stride, sequence shape and feature schema match the config",
+      "claim scope consistent with evaluation mode"
+    ],
+    "problems": []
+  }
+}
