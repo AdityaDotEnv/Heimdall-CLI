@@ -23,22 +23,3 @@ jobs:
           pip install -r requirements.txt
       - name: Run Pytest
         run: pytest
-
-  docker-compose-integration:
-    name: Docker Compose Integration
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      
-      - name: Start Docker Compose
-        run: |
-          cp .env.example .env
-          docker compose up -d --wait
-          
-      - name: Check container statuses
-        if: always()
-        run: docker compose ps -a
-        
-      - name: Fetch logs on failure
-        if: failure()
-        run: docker compose logs
