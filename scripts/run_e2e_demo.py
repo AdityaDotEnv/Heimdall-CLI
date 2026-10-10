@@ -89,15 +89,17 @@ def _try_build_triager():
         # Quick connectivity check
         import urllib.request
         urllib.request.urlopen(f"{host}/api/tags", timeout=3)
-        # The previous 10s ceiling was far below what a real triage call costs:
-        # a measured call against phi4-mini on this path took ~107s, and
-        # scripts/eval_triage.py completes 100/100 alerts using a 120s timeout.
-        # At 10s the demo could only ever time out, which is why it reported a
-        # failed `reason` node on every run. 120s is the empirically validated
-        # value; raise LLM_TIMEOUT_SECONDS for slower hardware or a larger
-        # model. Retries are off so a stalled model cannot multiply the demo's
-        # wall time -- a failure now degrades to a skipped node instead.
-        timeout = float(os.environ.get("LLM_TIMEOUT_SECONDS", "120"))
+        # The previous 10s ceiling was far below what a real triage call costs,
+        # so the demo could only ever time out and reported a failed `reason`
+        # node on every run. Measured calls against phi4-mini on this path
+        # ranged from ~107s to ~135s, while the 100-alert run recorded in
+        # results/triage_eval_baseline.json averaged 8.7s per alert -- the same
+        # model and prompt shape vary by more than an order of magnitude with
+        # host load, so the ceiling is set for the slow end rather than the
+        # average. Retries are off so a stalled model cannot multiply the
+        # demo's wall time, and a failure now degrades to a skipped node.
+        # Override with LLM_TIMEOUT_SECONDS.
+        timeout = float(os.environ.get("LLM_TIMEOUT_SECONDS", "180"))
         client = LLMClient(host=host, timeout=timeout, max_retries=0)
         triager = AlertTriager(llm_client=client, model=model)
         logger.info("LLM triager ready (model=%s)", model)

@@ -20,7 +20,7 @@ the following before the commands in section 3 will run.
 | Git LFS content | LSTM, CNN, XAI | `git lfs install && git lfs pull` |
 | Raw datasets (`data/raw/`, gitignored) | LSTM benchmark | `scripts/download_datasets.sh --dataset nslkdd` |
 | Trained checkpoints (`models/`) | LSTM, CNN, XAI | Shipped in-repo; see the LFS note below |
-| A running Ollama + `phi4-mini` | triage baseline only | `ollama serve` and `ollama pull phi4-mini` |
+| A running Ollama + `phi4-mini` | triage baseline, e2e demo | `ollama serve` and `ollama pull phi4-mini` |
 
 Each script fails with an actionable message when a prerequisite is missing,
 rather than silently falling back to a smaller input. The test suite skips the
@@ -34,6 +34,14 @@ neither datasets nor LFS content.
 > different model under the same path. Artifacts record `checkpoint_sha256` so
 > this is detectable rather than silent. See
 > [`docs/lstm_evaluation.md`](lstm_evaluation.md).
+
+> **LLM latency varies by more than an order of magnitude on the same host.**
+> The 100-alert triage run averaged 8.7 s/alert, while individual calls measured
+> later the same session took 107–135 s for the same model and prompt shape.
+> Timeouts in `scripts/run_e2e_demo.py` (180 s) and `scripts/eval_triage.py`
+> (120 s) are set for the slow end; override the demo with
+> `LLM_TIMEOUT_SECONDS`. A triage timeout degrades the `reason` node to a skip
+> rather than failing the investigation.
 
 ---
 
