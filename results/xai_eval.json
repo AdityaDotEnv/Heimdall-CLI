@@ -1,0 +1,349 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-10-10T14:48:11.647869+00:00",
+  "explainer": "shap.GradientExplainer via CNNExplainer",
+  "input_scope": "deterministic synthetic flows centred on the model's training mean; not captured traffic and not deployment-representative",
+  "claim_scope": "synthetic_input_smoke_evaluation",
+  "configuration": {
+    "flows": 10,
+    "stability_top_n": 10,
+    "stability_runs_per_flow": 5,
+    "faithfulness_ablated_features": 5,
+    "perturbation_std_scaled": 0.01,
+    "random_seed": 42,
+    "feature_count": 78
+  },
+  "thresholds": {
+    "minimum_jaccard_stability": 0.7,
+    "minimum_probability_drop": 0.1
+  },
+  "per_flow": [
+    {
+      "stability": {
+        "pairwise_jaccard": [
+          0.25,
+          0.25,
+          0.05263157894736842,
+          0.1111111111111111,
+          0.3333333333333333,
+          0.17647058823529413,
+          0.25,
+          0.05263157894736842,
+          0.25,
+          0.05263157894736842
+        ],
+        "mean_jaccard": 0.17788097695218438,
+        "min_jaccard": 0.05263157894736842,
+        "runs": 5
+      },
+      "faithfulness": {
+        "probability_drop": [
+          1.240191409124236e-06,
+          5.979189268146001e-07,
+          5.598152483798795e-07,
+          -0.015600468742377416,
+          2.137384851551828e-06
+        ],
+        "mean_probability_drop": -0.003119186686388309,
+        "ablated_features": 5,
+        "ablation_baseline": "training-set mean (scaler mean) in raw feature space"
+      },
+      "flow_index": 0
+    },
+    {
+      "stability": {
+        "pairwise_jaccard": [
+          0.3333333333333333,
+          0.42857142857142855,
+          0.17647058823529413,
+          0.1111111111111111,
+          0.25,
+          0.3333333333333333,
+          0.25,
+          0.1111111111111111,
+          0.05263157894736842,
+          0.05263157894736842
+        ],
+        "mean_jaccard": 0.20991940635903483,
+        "min_jaccard": 0.05263157894736842,
+        "runs": 5
+      },
+      "faithfulness": {
+        "probability_drop": [
+          1.5215124901999853e-29,
+          8.869885405203105e-32,
+          1.7817067836062984e-29,
+          1.5366381136095981e-28,
+          3.2867487957403593e-31
+        ],
+        "mean_probability_drop": 3.7422675566529746e-29,
+        "ablated_features": 5,
+        "ablation_baseline": "training-set mean (scaler mean) in raw feature space"
+      },
+      "flow_index": 1
+    },
+    {
+      "stability": {
+        "pairwise_jaccard": [
+          0.25,
+          0.17647058823529413,
+          0.17647058823529413,
+          0.17647058823529413,
+          0.1111111111111111,
+          0.1111111111111111,
+          0.17647058823529413,
+          0.25,
+          0.17647058823529413,
+          0.17647058823529413
+        ],
+        "mean_jaccard": 0.1781045751633987,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5
+      },
+      "faithfulness": {
+        "probability_drop": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          -1.576437565966019e-34
+        ],
+        "mean_probability_drop": -3.152875131932038e-35,
+        "ablated_features": 5,
+        "ablation_baseline": "training-set mean (scaler mean) in raw feature space"
+      },
+      "flow_index": 2
+    },
+    {
+      "stability": {
+        "pairwise_jaccard": [
+          0.42857142857142855,
+          0.3333333333333333,
+          0.0,
+          0.17647058823529413,
+          0.25,
+          0.17647058823529413,
+          0.25,
+          0.05263157894736842,
+          0.3333333333333333,
+          0.17647058823529413
+        ],
+        "mean_jaccard": 0.21772814388913458,
+        "min_jaccard": 0.0,
+        "runs": 5
+      },
+      "faithfulness": {
+        "probability_drop": [
+          0.0,
+          -6.909585337176529e-25,
+          -8.911320736183026e-34,
+          0.0,
+          -0.4067155420780182
+        ],
+        "mean_probability_drop": -0.08134310841560363,
+        "ablated_features": 5,
+        "ablation_baseline": "training-set mean (scaler mean) in raw feature space"
+      },
+      "flow_index": 3
+    },
+    {
+      "stability": {
+        "pairwise_jaccard": [
+          0.25,
+          0.3333333333333333,
+          0.17647058823529413,
+          0.17647058823529413,
+          0.17647058823529413,
+          0.17647058823529413,
+          0.17647058823529413,
+          0.0,
+          0.25,
+          0.1111111111111111
+        ],
+        "mean_jaccard": 0.18267973856209152,
+        "min_jaccard": 0.0,
+        "runs": 5
+      },
+      "faithfulness": {
+        "probability_drop": [
+          6.284209731665553e-36,
+          -3.051273086843151e-22,
+          8.656241676296955e-35,
+          -6.831502283480789e-27,
+          1.695229305722525e-35
+        ],
+        "mean_probability_drop": -6.102682803729775e-23,
+        "ablated_features": 5,
+        "ablation_baseline": "training-set mean (scaler mean) in raw feature space"
+      },
+      "flow_index": 4
+    },
+    {
+      "stability": {
+        "pairwise_jaccard": [
+          0.1111111111111111,
+          0.42857142857142855,
+          0.42857142857142855,
+          0.42857142857142855,
+          0.25,
+          0.25,
+          0.1111111111111111,
+          0.42857142857142855,
+          0.3333333333333333,
+          0.25
+        ],
+        "mean_jaccard": 0.30198412698412697,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5
+      },
+      "faithfulness": {
+        "probability_drop": [
+          1.1176377157084971e-08,
+          1.5204641101718153e-08,
+          1.2184877995480292e-08,
+          4.493488692247638e-09,
+          6.512377836997985e-08
+        ],
+        "mean_probability_drop": 2.163663266330218e-08,
+        "ablated_features": 5,
+        "ablation_baseline": "training-set mean (scaler mean) in raw feature space"
+      },
+      "flow_index": 5
+    },
+    {
+      "stability": {
+        "pairwise_jaccard": [
+          0.3333333333333333,
+          0.42857142857142855,
+          0.3333333333333333,
+          0.42857142857142855,
+          0.42857142857142855,
+          0.25,
+          0.25,
+          0.25,
+          0.3333333333333333,
+          0.6666666666666666
+        ],
+        "mean_jaccard": 0.3702380952380952,
+        "min_jaccard": 0.25,
+        "runs": 5
+      },
+      "faithfulness": {
+        "probability_drop": [
+          4.8246076188292204e-32,
+          1.2072340868471912e-30,
+          7.943889260145108e-30,
+          1.9681973734348942e-29,
+          1.0237734266170222e-29
+        ],
+        "mean_probability_drop": 7.823815484739951e-30,
+        "ablated_features": 5,
+        "ablation_baseline": "training-set mean (scaler mean) in raw feature space"
+      },
+      "flow_index": 6
+    },
+    {
+      "stability": {
+        "pairwise_jaccard": [
+          0.05263157894736842,
+          0.1111111111111111,
+          0.8181818181818182,
+          0.0,
+          0.05263157894736842,
+          0.05263157894736842,
+          0.5384615384615384,
+          0.1111111111111111,
+          0.05263157894736842,
+          0.0
+        ],
+        "mean_jaccard": 0.17893918946550524,
+        "min_jaccard": 0.0,
+        "runs": 5
+      },
+      "faithfulness": {
+        "probability_drop": [
+          -7.118316147729034e-19,
+          -1.6836169739131574e-19,
+          -8.965750647226355e-25,
+          -1.0979046838333061e-10,
+          -3.0382724873315013e-13
+        ],
+        "mean_probability_drop": -2.2018859302451595e-11,
+        "ablated_features": 5,
+        "ablation_baseline": "training-set mean (scaler mean) in raw feature space"
+      },
+      "flow_index": 7
+    },
+    {
+      "stability": {
+        "pairwise_jaccard": [
+          0.1111111111111111,
+          0.05263157894736842,
+          0.17647058823529413,
+          0.25,
+          0.5384615384615384,
+          0.3333333333333333,
+          0.05263157894736842,
+          0.42857142857142855,
+          0.1111111111111111,
+          0.1111111111111111
+        ],
+        "mean_jaccard": 0.21654333798296646,
+        "min_jaccard": 0.05263157894736842,
+        "runs": 5
+      },
+      "faithfulness": {
+        "probability_drop": [
+          -3.265054989634947e-31,
+          0.0,
+          0.0,
+          0.0,
+          -7.107892341213969e-35
+        ],
+        "mean_probability_drop": -6.531531557738137e-32,
+        "ablated_features": 5,
+        "ablation_baseline": "training-set mean (scaler mean) in raw feature space"
+      },
+      "flow_index": 8
+    },
+    {
+      "stability": {
+        "pairwise_jaccard": [
+          0.17647058823529413,
+          0.3333333333333333,
+          0.3333333333333333,
+          0.1111111111111111,
+          0.42857142857142855,
+          0.42857142857142855,
+          0.17647058823529413,
+          0.6666666666666666,
+          0.25,
+          0.3333333333333333
+        ],
+        "mean_jaccard": 0.3237861811391223,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5
+      },
+      "faithfulness": {
+        "probability_drop": [
+          -0.9481516673695296,
+          0.0014944602735340595,
+          0.006290015764534473,
+          0.014981357380747795,
+          0.00373770110309124
+        ],
+        "mean_probability_drop": -0.1843296265695244,
+        "ablated_features": 5,
+        "ablation_baseline": "training-set mean (scaler mean) in raw feature space"
+      },
+      "flow_index": 9
+    }
+  ],
+  "mean_stability": 0.235780377173566,
+  "min_stability": 0.17788097695218438,
+  "mean_faithfulness_delta": -0.026879190005690255,
+  "min_faithfulness_delta": -0.1843296265695244,
+  "stability_pass": false,
+  "faithfulness_pass": false,
+  "pass": false
+}
