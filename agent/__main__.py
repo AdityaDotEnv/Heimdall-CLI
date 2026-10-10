@@ -36,13 +36,12 @@ console = Console()
 # Banner
 # ---------------------------------------------------------------------------
 
-def _banner(env: str, wazuh_url: str, ollama_url: str, inference_url: str) -> None:
+def _banner(env: str, wazuh_url: str, ollama_url: str) -> None:
     console.print()
     console.rule("[bold cyan]Heimdall-CLI Agent[/bold cyan]")
     console.print(f"  [dim]Environment :[/dim]  [bold]{env}[/bold]")
     console.print(f"  [dim]Wazuh API   :[/dim]  {wazuh_url}")
     console.print(f"  [dim]Ollama      :[/dim]  {ollama_url}")
-    console.print(f"  [dim]Inference   :[/dim]  {inference_url}")
     console.rule()
     console.print()
 
@@ -125,62 +124,184 @@ def _render_report(state: dict, alert_id: str) -> None:
 # Pipeline bootstrap
 # ---------------------------------------------------------------------------
 
-def _build_nodes(settings):  # type: ignore[no-untyped-def]
+def _build_nodes(settings, alert_store):  # type: ignore[no-untyped-def]
     from src.orchestration.nodes import InvestigationNodes
 
     log = logging.getLogger(__name__)
 
-    triager = None
+    # ------------------------------------------------------------------
+    # LLM client (shared — avoids opening two Ollama connections)
+    # ------------------------------------------------------------------
+    llm = None
     try:
         from src.reasoning.llm_client import LLMClient
-        from src.reasoning.triage import AlertTriager
         llm = LLMClient(
             host=settings.ollama_host,
             timeout=settings.llm_request_timeout,
             max_retries=settings.llm_max_retries,
         )
-        triager = AlertTriager(llm_client=llm, model=settings.llm_primary_model)
-        log.info("LLM triager ready (model=%s)", settings.llm_primary_model)
+        log.info("LLM client ready (host=%s)", settings.ollama_host)
     except Exception as exc:
-        log.warning("LLM triager unavailable: %s", exc)
+        log.warning("LLM client unavailable: %s", exc)
 
-    detector = None
+    # ------------------------------------------------------------------
+    # Triage / LLM reasoning
+    # ------------------------------------------------------------------
+    triager = None
+    if llm is not None:
+        try:
+            from src.reasoning.triage import AlertTriager
+            triager = AlertTriager(llm_client=llm, model=settings.llm_primary_model)
+            log.info("LLM triager ready (model=%s)", settings.llm_primary_model)
+        except Exception as exc:
+            log.warning("LLM triager unavailable: %s", exc)
+
+    # ------------------------------------------------------------------
+    # LSTM detector (NSL-KDD, Keras)
+    # ------------------------------------------------------------------
+    lstm_detector = None
     try:
         from src.detection.lstm_detector import LSTMDetector
-        detector = LSTMDetector(model_dir=settings.models_dir)
-        log.info("LSTM detector loaded from %s", settings.models_dir)
+        lstm_dir = os.path.join(settings.models_dir, "lstm")
+        lstm_detector = LSTMDetector(model_dir=lstm_dir)
+        log.info("LSTM detector ready (dir=%s)", lstm_dir)
     except Exception as exc:
-        log.warning("ML detector unavailable: %s", exc)
+        log.warning("LSTM detector unavailable: %s", exc)
 
+    # ------------------------------------------------------------------
+    # LSTM explainer (LIME) — wired only when LSTM loaded successfully
+    # ------------------------------------------------------------------
+    lstm_explainer = None
+    if lstm_detector is not None:
+        try:
+            from src.xai.lime_explainer import LSTMExplainer
+            lstm_explainer = LSTMExplainer(detector=lstm_detector)
+            log.info("LSTM LIME explainer ready")
+        except Exception as exc:
+            log.warning("LSTM LIME explainer unavailable: %s", exc)
+
+    # ------------------------------------------------------------------
+    # CNN detector (CICIDS-2017, PyTorch) — uses models/cnn/
+    # ------------------------------------------------------------------
+    cnn_detector = None
+    try:
+        from src.detection.cnn_detector import CNNDetector
+        cnn_dir = os.path.join(settings.models_dir, "cnn")
+        cnn_detector = CNNDetector(model_dir=cnn_dir)
+        log.info("CNN detector ready (dir=%s)", cnn_dir)
+    except Exception as exc:
+        log.warning("CNN detector unavailable: %s", exc)
+
+    # ------------------------------------------------------------------
+    # DetectionService (buffered LSTM + stateless CNN)
+    # ------------------------------------------------------------------
+    detection_service = None
+    if lstm_detector is not None or cnn_detector is not None:
+        try:
+            from src.detection.service import DetectionService
+            detection_service = DetectionService(
+                lstm_detector=lstm_detector,
+                cnn_detector=cnn_detector,
+                lstm_explainer=lstm_explainer,
+                alert_store=alert_store,
+            )
+            log.info(
+                "DetectionService ready (lstm=%s cnn=%s)",
+                "yes" if lstm_detector else "no",
+                "yes" if cnn_detector else "no",
+            )
+        except Exception as exc:
+            log.warning("DetectionService unavailable: %s", exc)
+
+    # Backward-compat: keep a single 'detector' reference for legacy paths
+    detector = lstm_detector or cnn_detector
+    explainer = lstm_explainer  # CNN explainer (SHAP) not yet wired end-to-end
+
+    # ------------------------------------------------------------------
+    # Report generator — pass LLM client so exec summaries are written
+    # ------------------------------------------------------------------
     report_generator = None
     try:
         from src.forensics.report import ReportGenerator
-        report_generator = ReportGenerator()
-        log.info("Report generator ready")
+        report_generator = ReportGenerator(
+            llm_client=llm,
+            model=settings.llm_primary_model,
+        )
+        log.info("Report generator ready (llm=%s)", "yes" if llm else "no")
     except Exception as exc:
         log.warning("Report generator unavailable: %s", exc)
 
+    # ------------------------------------------------------------------
+    # Hallucination guard
+    # ------------------------------------------------------------------
     hallucination_guard = None
-    if triager is not None:
+    if triager is not None and llm is not None:
         try:
             from src.reasoning.hallucination_guard import HallucinationGuard
             from src.reasoning.conflict_store import ConflictStore
-            store = ConflictStore(dsn=settings.conflict_log_dsn) if settings.conflict_log_dsn else ConflictStore()
+            conflict_store = ConflictStore(dsn=settings.conflict_log_dsn) if settings.conflict_log_dsn else ConflictStore()
             hallucination_guard = HallucinationGuard(
                 llm_client=llm,
                 secondary_model=settings.llm_secondary_validator_model,
-                store=store,
+                store=conflict_store,
                 secondary_validation_enabled=settings.llm_secondary_validation_enabled,
             )
             log.info("Hallucination guard ready")
         except Exception as exc:
             log.warning("Hallucination guard unavailable: %s", exc)
 
+    # ------------------------------------------------------------------
+    # Context window (cross-alert correlation for LLM)
+    # ------------------------------------------------------------------
+    context_window = None
+    try:
+        from src.reasoning.context_window import ContextWindow
+        context_window = ContextWindow(store=alert_store)
+        log.info("Context window ready")
+    except Exception as exc:
+        log.warning("Context window unavailable: %s", exc)
+
+    # ------------------------------------------------------------------
+    # Volatility3 forensics client (memory images)
+    # ------------------------------------------------------------------
+    forensics_client = None
+    try:
+        from src.forensics.client import VolatilityClient  # type: ignore[attr-defined]
+        forensics_client = VolatilityClient(vol_bin=settings.volatility3_bin)
+        log.info("Volatility3 forensics client ready (bin=%s)", settings.volatility3_bin)
+    except (ImportError, AttributeError):
+        # VolatilityClient is the class name in client.py — fall back gracefully
+        log.info("Volatility3 client not available; forensics node will skip memory analysis")
+    except Exception as exc:
+        log.warning("Volatility3 forensics client unavailable: %s", exc)
+
+    # ------------------------------------------------------------------
+    # Disk forensics client (E01/raw images via pytsk3)
+    # ------------------------------------------------------------------
+    disk_client = None
+    try:
+        from src.forensics.disk import DiskForensicClient  # type: ignore[attr-defined]
+        disk_client = DiskForensicClient()
+        log.info("Disk forensics client ready")
+    except (ImportError, AttributeError):
+        log.info("Disk forensics client not available; forensics node will skip disk analysis")
+    except Exception as exc:
+        log.warning("Disk forensics client unavailable: %s", exc)
+
+    # ------------------------------------------------------------------
+    # Assemble the node graph
+    # ------------------------------------------------------------------
     return InvestigationNodes(
-        triager=triager,
+        alert_store=alert_store,
+        context_window=context_window,
         detector=detector,
+        explainer=explainer,
+        triager=triager,
+        forensics_client=forensics_client,
+        disk_client=disk_client,
         report_generator=report_generator,
         hallucination_guard=hallucination_guard,
+        detection_service=detection_service,
     )
 
 
@@ -236,15 +357,14 @@ def main() -> None:
         env=settings.agent_env,
         wazuh_url=settings.wazuh_api_url,
         ollama_url=settings.ollama_host,
-        inference_url=settings.inference_server_url,
     )
 
     console.print("[dim]Initializing pipeline components…[/dim]")
 
-    nodes = _build_nodes(settings)
-
     from src.wazuh.storage import AlertStore
     alert_store = AlertStore(dsn=settings.postgres_dsn or "sqlite:///alerts.db")
+    
+    nodes = _build_nodes(settings, alert_store)
 
     from src.wazuh.client import AlertFileReader
     reader: AlertFileReader | None = None
@@ -260,6 +380,18 @@ def main() -> None:
         "Type [cyan]help[/cyan] for commands or [cyan]quit[/cyan] to exit.\n"
     )
 
+    try:
+        import readline
+        import atexit
+        histfile = os.path.join(os.path.expanduser("~"), ".heimdall_history")
+        try:
+            readline.read_history_file(histfile)
+        except FileNotFoundError:
+            pass
+        atexit.register(readline.write_history_file, histfile)
+    except ImportError:
+        pass
+
     from rich.prompt import Prompt
     from src.models.alert import Alert
 
@@ -270,7 +402,12 @@ def main() -> None:
 
         try:
             while True:
-                cmd_line = Prompt.ask("[bold blue]heimdall>[/bold blue]").strip()
+                try:
+                    cmd_line = Prompt.ask("[bold blue]heimdall>[/bold blue]").strip()
+                except KeyboardInterrupt:
+                    console.print()
+                    continue
+                
                 if not cmd_line:
                     continue
                 
@@ -345,7 +482,9 @@ def main() -> None:
                     )
 
                     try:
-                        state = runner.run(alert, investigation_id=f"inv-{alert.id}")
+                        import uuid
+                        run_id = f"inv-{alert.id}-{uuid.uuid4().hex[:8]}"
+                        state = runner.run(alert, investigation_id=run_id)
                         _render_report(state, alert.id)
                     except Exception as exc:
                         log.error("Investigation failed for alert %s: %s", alert.id, exc)
@@ -354,8 +493,8 @@ def main() -> None:
                 else:
                     console.print(f"[red]Unknown command '{cmd}'. Type 'help' for available commands.[/red]")
 
-        except (KeyboardInterrupt, EOFError):
-            console.print("\n[dim]Shutdown signal received. Exiting…[/dim]")
+        except EOFError:
+            console.print("\n[dim]Shutdown signal received (EOF). Exiting…[/dim]")
             sys.exit(0)
 
 

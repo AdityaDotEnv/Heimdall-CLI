@@ -244,12 +244,10 @@ class CNNDetector:
         self._ensure_loaded()
 
         # Arrange values in the exact column order the scaler was fit on.
-        missing = [col for col in self._feature_columns if col not in features]
-        if missing:
-            raise ValueError(f"Missing expected CICIDS2017 feature(s): {missing}")
-
+        # Missing keys are zero-filled so callers don't need to populate every
+        # CICIDS2017 column (e.g. NetworkFlow adapters omit rarely-used ones).
         raw = np.array(
-            [float(features[col]) for col in self._feature_columns],
+            [float(features.get(col, 0.0)) for col in self._feature_columns],
             dtype=np.float64,
         )
         scaled = (raw - self._scaler_mean) / self._scaler_scale

@@ -84,10 +84,23 @@ def build_triage_prompt(
     log_entries_text = "\n".join(log_entries) if log_entries else "(none)"
     
     if explanation:
-        import json as jsn
-        explanation_text = jsn.dumps(explanation, indent=2, default=str)
+        narrative = explanation.get("explanation") or explanation.get("narrative") or ""
+        attributions = explanation.get("feature_attributions") or []
+        attr_lines = []
+        for a in attributions:
+            name = a.get("feature_name", "?")
+            val = a.get("attribution", 0.0)
+            sign = "+" if val >= 0 else ""
+            attr_lines.append(f"  - {name}={sign}{val:.2f}")
+        attr_text = "\n".join(attr_lines) or "  (none)"
+        explanation_text = (
+            f"## Detection Explanation\n\n"
+            f"The ML model flagged this alert for the following reasons:\n\n"
+            f"{narrative}\n\n"
+            f"Top contributing features:\n{attr_text}\n\n---\n\n"
+        )
     else:
-        explanation_text = "(none)"
+        explanation_text = ""
 
 
     template = get_triage_prompt_artifact().template

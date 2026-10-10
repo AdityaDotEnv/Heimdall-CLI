@@ -108,10 +108,14 @@ class TestPredictSequence:
         import joblib
         from sklearn.preprocessing import LabelEncoder, StandardScaler
 
+        # LSTMDetector auto-appends /lstm; save artifacts there
+        artifact_dir = tmp_path / "lstm"
+        artifact_dir.mkdir(parents=True, exist_ok=True)
+
         # Save preprocessing artifacts
         scaler = StandardScaler()
         scaler.fit(np.random.randn(50, N_FEATURES).astype(np.float32))
-        joblib.dump(scaler, tmp_path / "scaler.pkl")
+        joblib.dump(scaler, artifact_dir / "scaler.pkl")
 
         encoders = {}
         for col, classes in [
@@ -122,24 +126,25 @@ class TestPredictSequence:
             enc = LabelEncoder()
             enc.fit(classes)
             encoders[col] = enc
-        joblib.dump(encoders, tmp_path / "label_encoders.pkl")
+        joblib.dump(encoders, artifact_dir / "label_encoders.pkl")
 
-        (tmp_path / "feature_config.json").write_text(json.dumps({
+        (artifact_dir / "feature_config.json").write_text(json.dumps({
             "feature_names": list(range(N_FEATURES)),
             "window_size": WINDOW_SIZE,
             "n_features": N_FEATURES,
             "model_version": "v1.0-test",
         }))
-        (tmp_path / "threshold.json").write_text(json.dumps({
+        (artifact_dir / "threshold.json").write_text(json.dumps({
             "threshold": threshold,
         }))
 
         # Save a real (untrained) Keras model
         model = build_lstm_model(n_features=N_FEATURES, window_size=WINDOW_SIZE)
-        model.save(str(tmp_path / "lstm_threat_model.keras"))
+        model.save(str(artifact_dir / "lstm_threat_model.keras"))
 
         detector = LSTMDetector(model_dir=tmp_path)
         return detector
+
 
     def test_returns_threat_classification(self, tmp_path: Path) -> None:
         from src.models import ThreatClassification

@@ -69,41 +69,65 @@ def log_notifier(report: ForensicReport) -> None:
 class DetectionAgent:
     """Runs the CNN/LSTM detection layer over an alert.
 
-    Responsibility: turn raw alert data into a :class:`ThreatClassification`.
+    Responsibility: turn raw alert data into a detection result.
     It owns no verdict about what to do next -- that belongs to Analysis.
+
+    Uses :class:`~src.detection.service.DetectionService` for buffered
+    LSTM inference and stateless CNN inference.  Never calls
+    ``predict_from_alerts()`` directly — the service handles sequence
+    accumulation.
     """
 
     name = "detection"
 
-    def __init__(self, detector: Any = None, explainer: Any = None) -> None:
+    def __init__(
+        self,
+        detector: Any = None,
+        explainer: Any = None,
+        *,
+        detection_service: Any | None = None,
+    ) -> None:
         self.detector = detector
         self.explainer = explainer
+        self.detection_service = detection_service
 
     @property
     def available(self) -> bool:
-        """False when no model artefacts are configured.
-
-        A fresh checkout has no trained weights, and the investigation must
-        still run without them rather than refusing to start.
-        """
+        """False when no detection capability is configured."""
+        if self.detection_service is not None:
+            return self.detection_service.available
         return self.detector is not None
 
-    def run(self, alert: Alert, explain: bool = True) -> ThreatClassification | None:
-        """Classify the alert, returning None when no detector is configured."""
+    def run(self, alert: Alert, *, explain: bool = True) -> Any | None:
+        """Run detection on a single alert, returning a DetectionResult or
+        ThreatClassification (legacy fallback).
+
+        When a :class:`DetectionService` is configured, returns a
+        :class:`~src.detection.service.DetectionResult` with independent
+        CNN/LSTM results and buffer status.
+
+        Falls back to the legacy ``predict_from_alerts`` path when no
+        service is configured (backwards compatibility).
+        """
         if not self.available:
             logger.debug("detection agent has no detector configured; skipping")
             return None
 
-        classification = self.detector.predict_from_alerts([alert], explain=bool(self.explainer) and explain)
-        if classification is None:
+        # --- New path: DetectionService (buffered, dual-model) ---
+        if self.detection_service is not None:
+            try:
+                return self.detection_service.ingest_alert(alert, explain=explain)
+            except Exception as exc:
+                logger.warning("detection service failed: %s", exc)
+                return None
+
+        # --- Legacy fallback: raw detector ---
+        try:
+            classification = self.detector.predict_from_alerts([alert], explain=explain)
+        except ValueError as exc:
+            logger.warning("detection skipped: %s", exc)
             return None
 
-        if self.explainer is not None and hasattr(self.explainer, "explain"):
-            try:
-                classification = self.explainer.explain(classification) or classification
-            except Exception as exc:
-                # An unexplained classification is still a classification.
-                logger.warning("explanation failed, keeping unexplained classification: %s", exc)
         return classification
 
 
@@ -141,7 +165,17 @@ class AnalysisAgent:
             logger.debug("analysis agent has no triager configured; skipping")
             return None
 
-        context = self.context_window.build(alert) if self.context_window is not None else None
+        if self.context_window is not None:
+            context = self.context_window.build(alert)
+        else:
+            from src.reasoning.context_window import CorrelationContext
+            context = CorrelationContext(
+                alert_id=alert.id,
+                related_alerts=[],
+                summary_text="",
+                token_estimate=0,
+                truncated=False,
+            )
         try:
             return self.triager.triage(alert, context, explanation=explanation)
         except Exception as exc:

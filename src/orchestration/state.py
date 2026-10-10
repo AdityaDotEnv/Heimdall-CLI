@@ -46,7 +46,8 @@ class InvestigationState(TypedDict, total=False):
     investigation_id: str
 
     # Filled in by the corresponding node, or left absent when it could not run.
-    classification: dict[str, Any] | None
+    detection: dict[str, Any] | None  # new: {lstm, cnn, status, buffer_depth, sequence_key}
+    classification: dict[str, Any] | None  # backward-compat: primary result
     explanation: dict[str, Any] | None
     triage: dict[str, Any] | None
     conflict: dict[str, Any] | None

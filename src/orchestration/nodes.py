@@ -110,6 +110,7 @@ class InvestigationNodes:
         disk_client: Any = None,
         report_generator: Any = None,
         hallucination_guard: Any = None,
+        detection_service: Any = None,
         volatility_plugins: Sequence[str] = ("pslist", "netscan", "malfind", "modscan"),
     ) -> None:
         self.alert_store = alert_store
@@ -121,12 +122,17 @@ class InvestigationNodes:
         self.disk_client = disk_client
         self.report_generator = report_generator
         self.hallucination_guard = hallucination_guard
+        self.detection_service = detection_service
         self.volatility_plugins = tuple(volatility_plugins)
 
         # The nodes are adapters: LangGraph state plumbing and latency
         # recording live here, the actual responsibilities live on the agents,
         # so the graph and the crew can never drift apart.
-        self.detection_agent = DetectionAgent(detector=detector, explainer=explainer)
+        self.detection_agent = DetectionAgent(
+            detector=detector,
+            explainer=explainer,
+            detection_service=detection_service,
+        )
         self.analysis_agent = AnalysisAgent(triager=triager, context_window=context_window)
         self.forensics_agent = ForensicsAgent(
             forensics_client=forensics_client,
@@ -152,31 +158,76 @@ class InvestigationNodes:
 
     @timed_node("detect")
     def detect(self, state: InvestigationState) -> NodeResult:
-        """Run the ML detection layer over the alert."""
+        """Run the ML detection layer over the alert.
+
+        Uses DetectionService for buffered LSTM + stateless CNN.
+        Stores results under 'detection' (new) and 'classification'
+        (backward-compat, primary result) state keys.
+        """
         if not self.detection_agent.available:
             return skipped("no detector configured")
 
         alert = Alert.model_validate(state["alert"])
-        # The explain node attaches attributions separately, so detection runs
-        # without them here rather than doing the work twice.
-        classification = self.detection_agent.run(alert, explain=False)
+        run_explain = self.explainer is not None
+        result = self.detection_agent.run(alert, explain=run_explain)
+
+        if result is None:
+            return skipped("detection returned no result")
+
+        # DetectionResult (new path) vs ThreatClassification (legacy)
+        if hasattr(result, "to_dict"):
+            detection_dict = result.to_dict()
+            # Backward compat: 'classification' = primary result
+            primary = result.primary()
+            classification_dict = _as_dict(primary)
+            detail = f"status={result.status} buffer={result.buffer_depth}"
+            if primary:
+                detail += f" {_describe(primary, 'primary')}"
+        else:
+            detection_dict = {"lstm": _as_dict(result), "cnn": None, "status": "ready", "buffer_depth": 0}
+            classification_dict = _as_dict(result)
+            detail = _describe(result, "classification")
+
         return {
-            "classification": _as_dict(classification),
-            "__detail__": _describe(classification, "classification"),
+            "detection": detection_dict,
+            "classification": classification_dict,
+            "__detail__": detail,
         }
 
     # --- explain ---------------------------------------------------------- #
 
     @timed_node("explain")
     def explain(self, state: InvestigationState) -> NodeResult:
-        """Attach feature attributions to the detection result."""
+        """Lift LIME/SHAP attributions from ThreatClassification into state.
+
+        Reads from either the new 'detection' dict (checking lstm then cnn
+        sub-results) or the legacy 'classification' key for backward compat.
+        """
         if self.explainer is None:
             return skipped("no explainer configured")
-        if not state.get("classification"):
+
+        # Try new-shape detection dict first, fall back to classification
+        raw = state.get("classification")
+        detection = state.get("detection")
+        if detection:
+            # Prefer LSTM attributions (sequence-level), fall back to CNN
+            for model_key in ("lstm", "cnn"):
+                sub = detection.get(model_key)
+                if sub and (sub.get("feature_attributions") or sub.get("explanation")):
+                    raw = sub
+                    break
+
+        if not raw:
             return skipped("nothing to explain; detection produced no classification")
 
-        explanation = self.explainer.explain(state["classification"])
-        return {"explanation": _as_dict(explanation), "__detail__": "attributions attached"}
+        attributions = raw.get("feature_attributions", [])
+        narrative = raw.get("explanation")
+        if not attributions and not narrative:
+            return skipped("detection ran without explain=True; no attributions available")
+
+        explanation = {"feature_attributions": attributions, "narrative": narrative}
+        detail = f"{len(attributions)} attributions" + (" + narrative" if narrative else "")
+        return {"explanation": explanation, "__detail__": detail}
 
     # --- reason ----------------------------------------------------------- #
 
@@ -199,9 +250,14 @@ class InvestigationNodes:
         }
 
         if self.hallucination_guard is not None and result is not None:
-            if "classification" in state and state["classification"]:
+            # Read primary classification from new detection shape or legacy key
+            cls_dict = state.get("classification")
+            if not cls_dict:
+                detection = state.get("detection", {})
+                cls_dict = detection.get("lstm") or detection.get("cnn")
+            if cls_dict:
                 from src.models.threat_classification import ThreatClassification
-                ml_class = ThreatClassification.model_validate(state["classification"])
+                ml_class = ThreatClassification.model_validate(cls_dict)
                 conflict = self.hallucination_guard.check(
                     alert=alert,
                     triage_result=result,
