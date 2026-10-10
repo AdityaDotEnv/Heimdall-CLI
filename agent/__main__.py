@@ -532,6 +532,40 @@ def main() -> None:
                 f"Manual 'ingest <file>' still works.[/yellow]"
             )
 
+        # ------------------------------------------------------------------
+        # Natural-language SOC analyst (issue #104)
+        # ------------------------------------------------------------------
+        investigations: dict = {}
+        soc_agent = None
+        try:
+            from src.soc_agent.agent import SOCAnalystAgent
+            from src.soc_agent.tools import build_registry
+
+            registry = build_registry(
+                alert_store=alert_store,
+                runner=runner,
+                ti_client=getattr(nodes, "ti_client", None),
+                pipeline=pipeline,
+                nodes=nodes,
+                investigations=investigations,
+            )
+            soc_agent = SOCAnalystAgent(
+                llm_client=getattr(getattr(nodes, "triager", None), "llm_client", None),
+                registry=registry,
+                model=settings.llm_primary_model,
+            )
+            if soc_agent.available:
+                console.print(
+                    f"[dim]SOC analyst ready ({settings.llm_primary_model}, "
+                    f"{len(registry)} tools). Ask in plain English, or type 'help'.[/dim]\n"
+                )
+            else:
+                console.print(
+                    "[yellow]SOC analyst unavailable (no LLM). Explicit commands still work.[/yellow]\n"
+                )
+        except Exception as exc:
+            log.warning("SOC analyst unavailable: %s: %s", type(exc).__name__, exc)
+
         try:
             while True:
                 try:
@@ -560,6 +594,12 @@ def main() -> None:
                     console.print("      [dim]--memory <path>[/dim]    - Also analyse a memory image with Volatility 3")
                     console.print("      [dim]--disk <path>[/dim]      - Also analyse a disk image (.E01/.raw/.dd/.img)")
                     console.print("  [cyan]quit[/cyan]                  - Exit the agent")
+                    console.print()
+                    console.print("[bold]Or just ask in plain English:[/bold]")
+                    console.print("  [dim]what happened with the latest high severity alert?[/dim]")
+                    console.print("  [dim]investigate it[/dim]")
+                    console.print("  [dim]why was it classified as malicious?[/dim]")
+                    console.print("  [dim]show me the current health of Heimdall[/dim]")
                 
                 elif cmd == "status":
                     console.print("[bold]Agent Status:[/bold]")
@@ -654,7 +694,24 @@ def main() -> None:
                         console.print(f"[red]Investigation error:[/red] {exc}")
                 
                 else:
-                    console.print(f"[red]Unknown command '{cmd}'. Type 'help' for available commands.[/red]")
+                    # Anything that is not an explicit command is a question for
+                    # the SOC analyst. Commands and natural language coexist.
+                    if soc_agent is None or not soc_agent.available:
+                        console.print(
+                            f"[red]Unknown command '{cmd}'.[/red] "
+                            "[dim]Natural language needs the SOC analyst model; "
+                            "type 'help' for commands.[/dim]"
+                        )
+                        continue
+                    try:
+                        with console.status("[dim]thinking…[/dim]", spinner="dots"):
+                            reply = soc_agent.ask(cmd_line)
+                    except Exception as exc:
+                        console.print(f"[red]SOC analyst error:[/red] {exc}")
+                        continue
+                    if reply.tool_calls:
+                        console.print(f"[dim]  → {', '.join(reply.tool_calls)}[/dim]")
+                    console.print(f"\n[bold cyan]Heimdall:[/bold cyan]\n{reply.text}\n")
 
         except EOFError:
             console.print("\n[dim]Shutdown signal received (EOF). Exiting…[/dim]")

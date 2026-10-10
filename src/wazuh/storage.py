@@ -84,6 +84,28 @@ class AlertStore:
         with Session(self.engine) as session:
             return session.get(AlertRecord, alert_id)
 
+    def recent(
+        self,
+        *,
+        limit: int = 10,
+        severity: Optional[str] = None,
+    ) -> list[Alert]:
+        """The most recent alerts, newest first, optionally one severity only.
+
+        Added for the SOC agent's `list_alerts` tool: an analyst asking "show
+        me the last five high severity alerts" needs an ordered read, and
+        without one the agent would have no choice but to answer from the
+        model's imagination.
+        """
+        if limit < 1:
+            return []
+        with Session(self.engine) as session:
+            query = session.query(AlertRecord)
+            if severity:
+                query = query.filter(AlertRecord.severity == severity.lower())
+            rows = query.order_by(AlertRecord.ts.desc()).limit(limit).all()
+        return [Alert.model_validate(row.payload) for row in rows]
+
     def find_related(
         self,
         *,
