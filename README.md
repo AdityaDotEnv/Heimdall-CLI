@@ -330,6 +330,8 @@ python -m pytest scripts/test_validation_suite.py tests/evaluation -q
 ```
 Produces one run artifact at [`results/system_authoritative_report.json`](results/system_authoritative_report.json) and a scope-qualified [validation report](docs/release_validation_report.md). It reports LSTM benchmark metrics, fixture-only SHAP/LIME stability and masking checks, mock-path latency, and an assumption-driven analyst workflow simulation. It withholds triage production accuracy because available labels are synthetic.
 
+**Every quantitative claim, its artifact and its scope are indexed in [`docs/evaluation.md`](docs/evaluation.md)** — including prerequisites for reproducing each one from a clean checkout.
+
 **Metric claim boundary:** historic FPR-below-9.5%, analyst-workload-below-three-minutes, and approximately-45-second full-pipeline claims are not verified by current repository evidence. The LSTM is evaluated on 22,525 windows from the full held-out NSL-KDD `KDDTest+` corpus; on that benchmark the checkpoint barely discriminates (ROC-AUC 0.5418) and labels every window an attack at the shipped threshold, so measured FPR is 1.0. See all current metrics and scopes in [`results/system_authoritative_report.json`](results/system_authoritative_report.json), and the LSTM claim-scope audit in [`docs/lstm_evaluation.md`](docs/lstm_evaluation.md). True temporal generalization onto deployment telemetry remains unproven: no timestamped, labelled telemetry exists in the LSTM's feature schema.
 
 ---

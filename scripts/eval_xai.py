@@ -53,7 +53,9 @@ def main() -> None:
     cols = detector._feature_columns
     logger.info("Feature columns: %d", len(cols))
 
-    flows = synthetic_flows(cols, n=10)
+    # Pass the detector so synthetic inputs are centred on the model's own
+    # training mean rather than an arbitrary standard normal.
+    flows = synthetic_flows(cols, n=10, detector=detector)
     report = run_eval(flows, detector, explainer)
 
     out_path = ROOT / "results" / "xai_eval.json"

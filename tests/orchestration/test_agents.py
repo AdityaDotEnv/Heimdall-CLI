@@ -370,3 +370,76 @@ def test_a_bare_crew_runs_without_any_collaborators(alert):
 def test_crew_exposes_its_four_roles_in_order():
     crew = InvestigationCrew()
     assert [agent.name for agent in crew.agents] == ["detection", "analysis", "forensics", "reporting"]
+
+
+class TestReasonNodeDegradesOnLLMFailure:
+    """A slow or unreachable LLM must not fail the investigation.
+
+    scripts/run_e2e_demo.py previously capped the LLM at 10s while a measured
+    triage call against phi4-mini takes ~107s, so the reason node could only
+    ever time out and the run ended with a recorded error and a traceback.
+    Transient LLM failures now degrade to a clean skip, while real defects
+    still surface as errors.
+    """
+
+    def _nodes(self, run_side_effect):
+        from unittest.mock import MagicMock
+
+        from src.orchestration.nodes import InvestigationNodes
+
+        analysis_agent = MagicMock()
+        analysis_agent.available = True
+        analysis_agent.run.side_effect = run_side_effect
+
+        nodes = InvestigationNodes.__new__(InvestigationNodes)
+        nodes.analysis_agent = analysis_agent
+        nodes.hallucination_guard = None
+        return nodes
+
+    def _state(self):
+        sample = Alert(
+            id="alert-001",
+            ts=datetime(2024, 3, 14, 9, 0, tzinfo=UTC),
+            severity=Severity.CRITICAL,
+            rule_id="5710",
+            rule_description="SSH brute force: multiple failed logins",
+            agent_name="web-01",
+        )
+        return {"alert": sample.model_dump(mode="json")}
+
+    def _agent_error(self, cause):
+        from src.orchestration.agents import AgentError
+
+        error = AgentError("triage failed for alert alert-001")
+        error.__cause__ = cause
+        return error
+
+    def test_llm_timeout_is_recorded_as_skipped_not_an_error(self) -> None:
+        from src.reasoning.llm_client import LLMClientError
+
+        nodes = self._nodes(self._agent_error(LLMClientError("read timed out")))
+        result = nodes.reason(self._state())
+
+        assert "errors" not in result, "a slow LLM should not be recorded as a failure"
+        assert any("triage unavailable" in entry for entry in result["skipped"])
+        assert result["timings"][0]["status"] == "skipped"
+
+    def test_connection_failure_is_also_skipped(self) -> None:
+        from src.reasoning.llm_client import LLMClientError
+
+        nodes = self._nodes(self._agent_error(LLMClientError("connection refused")))
+        result = nodes.reason(self._state())
+
+        assert result["timings"][0]["status"] == "skipped"
+        assert "errors" not in result
+
+    def test_non_llm_failures_still_surface_as_errors(self) -> None:
+        """Graceful degradation must not swallow genuine defects."""
+        nodes = self._nodes(
+            self._agent_error(ValueError("verdict 'banana' is not a valid Verdict"))
+        )
+        result = nodes.reason(self._state())
+
+        assert "skipped" not in result
+        assert result["timings"][0]["status"] == "error"
+        assert any("AgentError" in entry for entry in result["errors"])
