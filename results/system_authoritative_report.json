@@ -1,0 +1,244 @@
+{
+  "report_schema_version": 1,
+  "generated_at_utc": "2026-10-10T10:16:25.726554+00:00",
+  "overall_claim_status": "limited_evidence_no_deployment_claims",
+  "metadata": {
+    "config_path": "configs/release_validation.yaml",
+    "config_sha256": "447d1a5784fe7c2d05a3fc186c1ffe3fa27a3a6c5de24afffa9b353e7f53c4bd",
+    "random_seed": 42,
+    "library_versions": {
+      "python": "3.11.9",
+      "numpy": "2.4.6",
+      "pandas": "2.3.3",
+      "tensorflow": "2.21.0",
+      "torch": "2.14.0+cpu",
+      "shap": "0.51.0",
+      "lime": "0.2.0.1",
+      "scikit_learn": "1.6.1",
+      "PyYAML": "6.0.3"
+    },
+    "dataset_sha256": {
+      "fixtures/datasets/nslkdd/sample.txt": "8cf0328ed14652d71d17adb2caef94405d858e596b659543b0a52c5cc5fffe8e",
+      "fixtures/datasets/cicids2017/sample.csv": "c4c6ce39785a9af4a364fdecc745532012ce2f116a342becfc586be417854d4a",
+      "fixtures/datasets/triage_eval_100.json": "c080f77738d3e0c1d57fca27ec270f25832f74e6714e036cdf6afcc043e5882c"
+    },
+    "checkpoint_sha256": {
+      "models/lstm/lstm_threat_model.keras": "f3b80b9b12beef36723e807b2bb445050326322b21cf285cda778097a3144590",
+      "models/cnn/cnn_cicids.pt": "c643dc3ca968e3fbf04a0803f9d67b375477b9ebfa6730649d85e9e23eea6bd9"
+    }
+  },
+  "modules": {
+    "lstm": {
+      "status": "measured_benchmark",
+      "evaluation_mode": "nsl_kdd_benchmark_only",
+      "claim_scope": "benchmark_only",
+      "metrics": {
+        "accuracy": 0.45454545454545453,
+        "precision": 0.45454545454545453,
+        "recall": 1.0,
+        "f1": 0.625,
+        "false_positive_rate": 1.0,
+        "false_negative_rate": 0.0,
+        "confusion_matrix": {
+          "TP": 5,
+          "TN": 0,
+          "FP": 6,
+          "FN": 0
+        },
+        "evaluation_sequence_count": 11
+      },
+      "latency": {
+        "total_inference_seconds": 0.19577213999991727,
+        "total_throughput_sequences_per_second": 56.187770129113616,
+        "average_latency_ms": 17.79656309091396,
+        "p50_latency_ms": 17.79656309091396,
+        "p95_latency_ms": 17.79656309091396,
+        "measurement_note": "Per-window batch elapsed time divided evenly across batch; throughput includes model.predict batch overhead."
+      },
+      "adequate_sample_for_claim": false,
+      "fpr_budget_pass": false,
+      "p95_latency_budget_pass": true,
+      "claim_verified": false,
+      "sample_count": 11,
+      "source_sha256": "82ebaa2445ec895be57e148b2d48639060743a47a20193c136fd398382cadf88",
+      "source_config_sha256": "c92724b8ade020d11746812087cdbed985ff20758204ec3ee18e34890d5db079",
+      "checkpoint_sha256": "f3b80b9b12beef36723e807b2bb445050326322b21cf285cda778097a3144590",
+      "warning": "Temporal generalization is unproven without deployment-representative telemetry and checkpoint time-split provenance.",
+      "runner_wall_seconds": 3.2070940570001767
+    },
+    "triage": {
+      "status": "not_evaluable",
+      "reason": "Only constructed/synthetic triage labels exist; verified independent ground truth required by config.",
+      "example_count": 100,
+      "class_distribution": {
+        "benign": 30,
+        "insufficient_data": 20,
+        "escalate": 30,
+        "monitor": 20
+      },
+      "missing_classes": null,
+      "underrepresented_classes": null,
+      "label_provenance": "SYNTHETIC \u2014 constructed from realistic CVE/attack patterns and known Wazuh decoders. Ground truth is derived from manual assignment against standard SOC playbooks.",
+      "production_metrics": null,
+      "source_sha256": "c080f77738d3e0c1d57fca27ec270f25832f74e6714e036cdf6afcc043e5882c"
+    },
+    "xai": {
+      "status": "measured_fixture_smoke",
+      "dataset_scope": "repository fixtures; not representative deployment telemetry",
+      "background_provenance": "SHAP uses 16 seeded standard-normal scaled-space background rows; LIME training neighborhood is deterministic synthetic standard-normal data",
+      "lime": {
+        "stability": {
+          "pairwise_jaccard": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "mean_jaccard": 1.0,
+          "runs": 3
+        },
+        "faithfulness": {
+          "probability_drop": [
+            2.0265579223632812e-06,
+            2.2649765014648438e-06,
+            2.1457672119140625e-06
+          ],
+          "mean_probability_drop": 2.1457672119140625e-06
+        },
+        "samples_per_explanation": 100
+      },
+      "shap": {
+        "stability": {
+          "pairwise_jaccard": [
+            0.42857142857142855,
+            0.6666666666666666,
+            0.42857142857142855
+          ],
+          "mean_jaccard": 0.5079365079365079,
+          "runs": 3
+        },
+        "faithfulness": {
+          "probability_drop": [
+            -3.983899587617989e-34,
+            -7.015024960508649e-17,
+            -3.6043480004700596e-26
+          ],
+          "mean_probability_drop": -2.3383416547043323e-17
+        },
+        "background_samples": 16
+      },
+      "thresholds": {
+        "minimum_jaccard_stability": 0.7,
+        "minimum_probability_drop": 0.1
+      },
+      "threshold_pass": {
+        "lime_stability": true,
+        "shap_stability": false,
+        "lime_faithfulness": false,
+        "shap_faithfulness": false
+      },
+      "source_sha256": {
+        "nslkdd_fixture": "8cf0328ed14652d71d17adb2caef94405d858e596b659543b0a52c5cc5fffe8e",
+        "cicids_fixture": "c4c6ce39785a9af4a364fdecc745532012ce2f116a342becfc586be417854d4a"
+      }
+    },
+    "end_to_end": {
+      "status": "mock_pipeline_trace",
+      "trace_scope": "fixture packet + real CNN inference and SHAP; deterministic local verdict adapter; excludes LLM triage, network I/O, analyst time, and forensic work",
+      "packet_count": 3,
+      "stage_median_ms": {
+        "ingestion": 0.001964000148291234,
+        "detection": 2.8294509997977,
+        "xai": 463.42588500010606,
+        "triage": 0.0010130002010555472
+      },
+      "total_latency_seconds": {
+        "p50": 0.4641314269997565,
+        "p95": 0.8328917048001585,
+        "samples": [
+          0.8738650690002032,
+          0.3223870019996866,
+          0.4641314269997565
+        ]
+      },
+      "claimed_runtime_seconds": 45.0,
+      "observed_mock_p95_budget_pass": true,
+      "claim_verified": false,
+      "traces": [
+        {
+          "stage_latency_ms": {
+            "ingestion": 0.001859000349213602,
+            "detection": 2.8294509997977,
+            "xai": 871.0286990003624,
+            "triage": 0.0015919999896141235
+          },
+          "total_seconds": 0.8738650690002032,
+          "mock_verdict": "monitor",
+          "attribution_count": 5
+        },
+        {
+          "stage_latency_ms": {
+            "ingestion": 0.0025050003387150355,
+            "detection": 2.9147639997972874,
+            "xai": 319.4647669997721,
+            "triage": 0.0008899996828404255
+          },
+          "total_seconds": 0.3223870019996866,
+          "mock_verdict": "monitor",
+          "attribution_count": 5
+        },
+        {
+          "stage_latency_ms": {
+            "ingestion": 0.001964000148291234,
+            "detection": 0.6991959999140818,
+            "xai": 463.42588500010606,
+            "triage": 0.0010130002010555472
+          },
+          "total_seconds": 0.4641314269997565,
+          "mock_verdict": "monitor",
+          "attribution_count": 5
+        }
+      ]
+    },
+    "analyst_workflow": {
+      "status": "assumption_driven_simulation",
+      "scenario_count": 100,
+      "label_provenance": "SYNTHETIC \u2014 constructed from realistic CVE/attack patterns and known Wazuh decoders. Ground truth is derived from manual assignment against standard SOC playbooks.",
+      "manual_total_assumed_seconds": 13500.0,
+      "assisted_total_assumed_seconds": 5700.0,
+      "simulated_median_assisted_minutes_per_alert": 1.0,
+      "claimed_maximum_minutes": 3.0,
+      "simulation_below_claimed_limit": true,
+      "claim_verified": false,
+      "observed_human_measurements": false,
+      "assumptions_seconds": {
+        "manual": {
+          "escalate": 180,
+          "monitor": 120,
+          "benign": 90,
+          "insufficient_data": 150
+        },
+        "assisted": {
+          "escalate": 90,
+          "monitor": 45,
+          "benign": 20,
+          "insufficient_data": 75
+        }
+      },
+      "limitations": [
+        "Durations are configured assumptions, not instrumented analyst observations.",
+        "Input verdict labels are synthetic and unsuitable for production workload claims."
+      ]
+    }
+  },
+  "claim_policy": {
+    "verified_deployment_generalization": false,
+    "verified_triage_accuracy": false,
+    "verified_human_workload": false,
+    "verified_full_pipeline_runtime": false
+  },
+  "limitations": [
+    "NSL-KDD benchmark rows do not carry timestamps; LSTM score is benchmark-only.",
+    "Triage fixture labels explicitly identify themselves as synthetic.",
+    "Analyst workload durations are assumptions, not human observations."
+  ]
+}

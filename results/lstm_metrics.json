@@ -1,12 +1,6 @@
 {
-  "model": "lstm_nslkdd",
-  "window_size": 20,
-  "metrics": {
-    "FPR": 0.16666666666666666,
-    "FNR": 0.6,
-    "TP": 2,
-    "TN": 5,
-    "FP": 1,
-    "FN": 3
-  }
+  "status": "superseded_legacy_result",
+  "reason": "Conflicts with historical LSTM reports and lacks reproducible dataset/checkpoint provenance.",
+  "authoritative_replacement": "results/system_authoritative_report.json",
+  "regenerate_with": "python scripts/run_release_validation.py --config configs/release_validation.yaml"
 }

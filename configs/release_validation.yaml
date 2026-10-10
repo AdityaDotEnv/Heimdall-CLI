@@ -1,0 +1,81 @@
+schema_version: 1
+dataset:
+  name: Heimdall mixed evaluation fixtures
+  version: repository fixtures + processed benchmark snapshots
+  random_seed: 42
+  label_column: ground_truth_verdict
+  provenance:
+    nslkdd: fixtures/datasets/nslkdd/sample.txt
+    cicids2017: fixtures/datasets/cicids2017/sample.csv
+    triage: fixtures/datasets/triage_eval_100.json
+  temporal:
+    timestamp_column: null
+    train_fraction: 0.70
+    validation_fraction: 0.15
+    test_fraction: 0.15
+  schemas:
+    nslkdd:
+      features: src/detection/feature_extraction.py::NSL_KDD_FEATURE_NAMES
+      feature_count: 41
+      categorical: [protocol_type, service, flag]
+      label: label
+      record_order: dataset order only; not temporal without timestamps
+    cicids2017:
+      features: models/cnn/cnn_cicids.pt::feature_columns
+      feature_count: 78
+      label: Label
+    triage:
+      record: alert + ground_truth_verdict
+      accepted_verdicts: [escalate, monitor, benign, insufficient_data]
+
+modules:
+  lstm:
+    config: configs/lstm_eval.yaml
+    expected_window_size: 20
+    stride: 1
+    max_fpr: 0.095
+    minimum_sequences_for_claim: 1000
+  triage:
+    fixture: fixtures/datasets/triage_eval_100.json
+    require_verified_ground_truth: true
+    positive_verdict: escalate
+    minimum_verified_examples: 100
+    required_verdicts: [escalate, monitor, benign, insufficient_data]
+    minimum_examples_per_verdict: 10
+  xai:
+    cnn_algorithm: gradient_shap
+    shap_background_samples: 16
+    shap_stability_runs: 3
+    lime_perturbation_samples: 100
+    lime_stability_runs: 3
+    top_features: 5
+    input_perturbation_std_scaled: 0.01
+    faithfulness_baseline: zero_in_scaled_space
+    minimum_jaccard_stability: 0.70
+    minimum_probability_drop: 0.10
+  end_to_end:
+    mock_packet_count: 3
+    stages: [ingestion, detection, xai, triage]
+    claimed_runtime_seconds: 45.0
+  analyst_workflow:
+    alerts_per_simulation: 100
+    assumed_human_seconds:
+      escalate: 180
+      monitor: 120
+      benign: 90
+      insufficient_data: 150
+    assumed_assisted_seconds:
+      escalate: 90
+      monitor: 45
+      benign: 20
+      insufficient_data: 75
+    claimed_maximum_minutes: 3.0
+
+budgets:
+  lstm_p95_inference_ms: 100.0
+  e2e_p95_seconds: 45.0
+  analyst_median_minutes: 3.0
+
+paths:
+  report_json: results/system_authoritative_report.json
+  report_markdown: docs/release_validation_report.md
