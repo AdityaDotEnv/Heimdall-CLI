@@ -1,0 +1,101 @@
+{
+  "artifact_schema_version": 1,
+  "generated_at_utc": "2026-10-10T09:53:26.716314+00:00",
+  "evaluation_mode": "nsl_kdd_benchmark_only",
+  "claim_scope": "benchmark_only",
+  "metadata": {
+    "dataset_name": "NSL-KDD",
+    "dataset_version": "Repository's processed NSL-KDD sample; manifest contains 200 rows total",
+    "dataset_path": "data/processed/nslkdd/test.parquet",
+    "dataset_sha256": "82ebaa2445ec895be57e148b2d48639060743a47a20193c136fd398382cadf88",
+    "dataset_manifest_path": "data/processed/nslkdd/manifest.json",
+    "dataset_manifest_sha256": "68f5be4ccb2ea1f2624c9576578d87a3cdabedbc1c693fe16acb409a19ed97e9",
+    "checkpoint_path": "models/lstm/lstm_threat_model.keras",
+    "checkpoint_sha256": "f3b80b9b12beef36723e807b2bb445050326322b21cf285cda778097a3144590",
+    "config_path": "configs/lstm_eval.yaml",
+    "config_sha256": "c92724b8ade020d11746812087cdbed985ff20758204ec3ee18e34890d5db079",
+    "random_seed": 42,
+    "window_size": 20,
+    "window_stride": 1,
+    "threshold": 0.01,
+    "feature_columns": [
+      "duration",
+      "protocol_type",
+      "service",
+      "flag",
+      "src_bytes",
+      "dst_bytes",
+      "land",
+      "wrong_fragment",
+      "urgent",
+      "hot",
+      "num_failed_logins",
+      "logged_in",
+      "num_compromised",
+      "root_shell",
+      "su_attempted",
+      "num_root",
+      "num_file_creations",
+      "num_shells",
+      "num_access_files",
+      "num_outbound_cmds",
+      "is_host_login",
+      "is_guest_login",
+      "count",
+      "srv_count",
+      "serror_rate",
+      "srv_serror_rate",
+      "rerror_rate",
+      "srv_rerror_rate",
+      "same_srv_rate",
+      "diff_srv_rate",
+      "srv_diff_host_rate",
+      "dst_host_count",
+      "dst_host_srv_count",
+      "dst_host_same_srv_rate",
+      "dst_host_diff_srv_rate",
+      "dst_host_same_src_port_rate",
+      "dst_host_srv_diff_host_rate",
+      "dst_host_serror_rate",
+      "dst_host_srv_serror_rate",
+      "dst_host_rerror_rate",
+      "dst_host_srv_rerror_rate"
+    ],
+    "library_versions": {
+      "python": "3.11.9",
+      "numpy": "2.4.6",
+      "pandas": "2.3.3",
+      "tensorflow": "2.21.0",
+      "scikit_learn": "1.6.1"
+    },
+    "partition_rows": {
+      "test": 30
+    },
+    "partition_sequences": {
+      "test": 11
+    }
+  },
+  "metrics": {
+    "accuracy": 0.45454545454545453,
+    "precision": 0.45454545454545453,
+    "recall": 1.0,
+    "f1": 0.625,
+    "false_positive_rate": 1.0,
+    "false_negative_rate": 0.0,
+    "confusion_matrix": {
+      "TP": 5,
+      "TN": 0,
+      "FP": 6,
+      "FN": 0
+    },
+    "evaluation_sequence_count": 11
+  },
+  "latency": {
+    "total_inference_seconds": 0.2050015639999856,
+    "total_throughput_sequences_per_second": 53.658127213121034,
+    "average_latency_ms": 18.635494363624357,
+    "p50_latency_ms": 18.635494363624357,
+    "p95_latency_ms": 18.635494363624357,
+    "measurement_note": "Per-window batch elapsed time divided evenly across batch; throughput includes model.predict batch overhead."
+  }
+}

@@ -1,0 +1,76 @@
+dataset:
+  name: NSL-KDD
+  version: Repository's processed NSL-KDD sample; manifest contains 200 rows total
+  input_path: data/processed/nslkdd/test.parquet
+  label_column: label
+  timestamp_column: null
+  window_size: 20
+  window_stride: 1
+  feature_schema:
+    source: src/detection/feature_extraction.py::NSL_KDD_FEATURE_NAMES
+    columns:
+      - duration
+      - protocol_type
+      - service
+      - flag
+      - src_bytes
+      - dst_bytes
+      - land
+      - wrong_fragment
+      - urgent
+      - hot
+      - num_failed_logins
+      - logged_in
+      - num_compromised
+      - root_shell
+      - su_attempted
+      - num_root
+      - num_file_creations
+      - num_shells
+      - num_access_files
+      - num_outbound_cmds
+      - is_host_login
+      - is_guest_login
+      - count
+      - srv_count
+      - serror_rate
+      - srv_serror_rate
+      - rerror_rate
+      - srv_rerror_rate
+      - same_srv_rate
+      - diff_srv_rate
+      - srv_diff_host_rate
+      - dst_host_count
+      - dst_host_srv_count
+      - dst_host_same_srv_rate
+      - dst_host_diff_srv_rate
+      - dst_host_same_src_port_rate
+      - dst_host_srv_diff_host_rate
+      - dst_host_serror_rate
+      - dst_host_srv_serror_rate
+      - dst_host_rerror_rate
+      - dst_host_srv_rerror_rate
+    categorical_columns: [protocol_type, service, flag]
+    values_are_pre_scaled: true
+  chronological_split:
+    train_fraction: 0.70
+    validation_fraction: 0.15
+    test_fraction: 0.15
+
+model:
+  checkpoint: models/lstm/lstm_threat_model.keras
+  threshold_file: models/lstm/threshold.json
+  threshold: 0.01
+  architecture:
+    recurrent_units: [64, 32]
+    dropout: 0.2
+    dense_units: 16
+    output_activation: sigmoid
+    expected_features: 41
+
+evaluation:
+  random_seed: 42
+  output_path: results/lstm/authoritative_result.json
+  positive_label: 1
+  negative_label: 0
+  prediction_batch_size: 256
