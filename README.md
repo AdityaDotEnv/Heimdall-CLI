@@ -62,6 +62,47 @@ Heimdall-CLI deliberately runs Wazuh's manager without its indexer/dashboard sta
 
 ## Getting Started
 
+### Quick start (Linux)
+
+```bash
+git clone https://github.com/AdityaDotEnv/Heimdall-CLI.git
+cd Heimdall-CLI
+git lfs install && git lfs pull     # model weights
+./Heimdall-CLI.sh
+```
+
+That is the whole installation. The launcher creates the Python environment,
+installs dependencies, starts the LLM runtime, pulls `phi4-mini`, checks the
+ML weights and Wazuh, and drops you at a SOC analyst prompt:
+
+```text
+  [✓] Python environment (3.11.9)
+  [✓] Python dependencies
+  [✓] Configuration
+  [✓] LSTM model weights
+  [✓] CNN model weights
+  [✓] LLM runtime
+  [✓] SOC analyst model (phi4-mini)
+  [✓] Natural-language SOC analyst
+  [✓] Wazuh alert ingestion
+
+HEIMDALL-CLI READY
+
+heimdall> what happened with the latest high severity alert?
+```
+
+First launch downloads dependencies and the model; later launches are fast.
+`./Heimdall-CLI.sh --check` validates the installation without starting
+anything, and `--offline` refuses to touch the network. Full details, the
+tool list and the release checklist are in
+[`docs/application.md`](docs/application.md).
+
+You can talk to Heimdall in plain English or use explicit commands
+(`help`, `status`, `investigate <id>`, `ingest <file>`, `quit`) — anything
+that is not a command is routed to the SOC analyst, which answers only from
+real Heimdall data and will say when something is not stored rather than
+inventing it.
+
 ### Disk image forensics
 
 Install native forensic dependencies with `./setup_env.sh`, then analyze an
@@ -77,9 +118,11 @@ it streams each file to `evidence.E01.recovered/`. Filesystem traversal uses
 go to an adjacent `.forensics.jsonl` sidecar. Tune the cap and materialisation
 guard with `--entry-cap` and `--max-memory-mb`.
 
-Heimdall-CLI supports two setup strategies. Complete installation steps can be found in [docs/install.md](docs/install.md).
+### Manual setup
 
-### 1. Native Setup (Primary & Required)
+The steps below are the manual equivalent of what `./Heimdall-CLI.sh` does for you. Use them when you want control over individual services. Complete installation steps are in [docs/install.md](docs/install.md).
+
+### 1. Native Setup
 
 Wazuh's manager is Linux-only. On Linux/macOS everything below runs directly on your host. **On Windows, the Wazuh manager runs inside WSL2** while Ollama and PostgreSQL run natively on Windows — see [docs/install.md](docs/install.md) for the full per-service breakdown and why it's split this way.
 
@@ -150,6 +193,8 @@ are both complete. Milestone 4 (LLM Reasoning Layer) is in progress.
 
 | Layer | Module | Status |
 |---|---|---|
+| Natural-language SOC analyst | `src/soc_agent/` | ✅ `phi4-mini` with Heimdall tool calling, bounded context, grounded answers. See [`docs/application.md`](docs/application.md) |
+| Single-command launcher | `Heimdall-CLI.sh` | ✅ Bootstraps env, deps, LLM runtime, models; health checks; graceful shutdown |
 | Continuous Wazuh ingestion | `src/ingestion/pipeline.py` | ✅ Background polling, incremental reads, dedup, bounded non-blocking queue; throughput via `status`. See [`docs/ingestion.md`](docs/ingestion.md) |
 | Threat-intel enrichment | `src/orchestration/enrichment.py` | ✅ `enrich` node in the investigation graph; cached and rate-limited; failures degrade to a skip |
 | LSTM sequence anomaly detection | `src/detection` | ✅ Implemented and benchmark-evaluated on the full held-out NSL-KDD `KDDTest+` corpus (22,525 windows). Authoritative evidence: [`docs/lstm_evaluation.md`](docs/lstm_evaluation.md) / [`results/lstm/authoritative_result.json`](results/lstm/authoritative_result.json). Benchmark-only; no temporal or deployment generalization claim |
