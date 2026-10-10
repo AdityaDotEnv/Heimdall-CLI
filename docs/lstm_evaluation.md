@@ -191,10 +191,10 @@ threshold 0.01 (read from `models/lstm/threshold.json`):
 
 | Latency (single-sequence, 200 sampled windows after warm-up) | |
 |---|---|
-| Average | 44.07 ms |
-| P50 | 42.63 ms |
-| P95 | 50.42 ms |
-| Throughput (batched, batch size 256) | 3,808 sequences/s |
+| Average | 44.56 ms |
+| P50 | 43.30 ms |
+| P95 | 49.29 ms |
+| Throughput (batched, batch size 256) | 3,924 sequences/s |
 
 Latency percentiles are measured one window at a time so they describe real
 single-request inference. Throughput is measured over the batched pass. Both are
@@ -241,7 +241,7 @@ change what ROC-AUC 0.4534 means.
 | Accuracy / F1 | 0.4545 / 0.6250 | 0.5693 / 0.7256 |
 | FPR | 1.0 | 1.0 |
 | ROC-AUC | not reported | 0.4534 |
-| P50 / P95 latency | 17.80 / 17.80 ms (identical — a batch average) | 42.63 / 50.42 ms (measured per sequence) |
+| P50 / P95 latency | 17.80 / 17.80 ms (identical — a batch average) | 43.30 / 49.29 ms (measured per sequence) |
 | Claim scope | benchmark-only | benchmark-only |
 
 The two runs are **not** two readings of the same quantity. The earlier one fed

@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 from scripts.eval_lstm import (  # noqa: E402
     REQUIRED_LATENCY_KEYS,
     REQUIRED_METRIC_KEYS,
+    is_lfs_pointer,
     load_config,
     resolve_path,
     validate_artifact,
@@ -308,15 +309,39 @@ def test_artifact_claim_scope_matches_the_evidence(artifact: dict) -> None:
 
 
 def test_artifact_checkpoint_hash_matches_the_checked_in_model(artifact: dict) -> None:
+    """Catches an artifact left stale by a checkpoint update.
+
+    The checkpoint is stored in Git LFS. A checkout without LFS (CI uses
+    `lfs: false`) leaves a pointer stub whose hash is unrelated to the model,
+    so there is nothing meaningful to compare and the check is skipped.
+    """
     from scripts.eval_lstm import sha256_file
 
     checkpoint = resolve_path(artifact["metadata"]["checkpoint_path"])
     if not checkpoint.is_file():
         pytest.skip("Checkpoint not present in this checkout")
+    if is_lfs_pointer(checkpoint):
+        pytest.skip("Checkpoint is an unfetched Git LFS pointer; run `git lfs pull` to verify")
     assert sha256_file(checkpoint) == artifact["metadata"]["checkpoint_sha256"], (
         "the checkpoint on disk differs from the one the artifact was generated from; "
         "re-run scripts/eval_lstm.py"
     )
+
+
+def test_lfs_pointer_detection(tmp_path: Path) -> None:
+    """The LFS guard must not mistake a real binary for a pointer, or vice versa."""
+    pointer = tmp_path / "pointer.keras"
+    pointer.write_bytes(
+        b"version https://git-lfs.github.com/spec/v1\n"
+        b"oid sha256:0000000000000000000000000000000000000000000000000000000000000000\n"
+        b"size 521091\n"
+    )
+    real = tmp_path / "real.keras"
+    real.write_bytes(b"PK\x03\x04\x14\x00\x00\x00")  # zip magic, as a .keras file begins
+
+    assert is_lfs_pointer(pointer) is True
+    assert is_lfs_pointer(real) is False
+    assert is_lfs_pointer(tmp_path / "missing.keras") is False
 
 
 # --------------------------------------------------------------------------- #

@@ -88,6 +88,21 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+# Large artifacts (the checkpoint, processed parquet) are stored in Git LFS.
+# A checkout made without LFS leaves a small text pointer in place of the real
+# file, which would otherwise surface as a confusing deserialisation error.
+LFS_POINTER_PREFIX = b"version https://git-lfs.github.com/spec/v1"
+
+
+def is_lfs_pointer(path: Path) -> bool:
+    """True when `path` is an unfetched Git LFS pointer rather than content."""
+    try:
+        with path.open("rb") as stream:
+            return stream.read(len(LFS_POINTER_PREFIX)) == LFS_POINTER_PREFIX
+    except OSError:
+        return False
+
+
 def resolve_path(value: str, base: Path = REPO_ROOT) -> Path:
     path = Path(value)
     return path if path.is_absolute() else base / path
@@ -699,6 +714,12 @@ def main() -> int:
     checkpoint_path = resolve_path(model_cfg["checkpoint"])
     if not checkpoint_path.is_file():
         raise EvaluationError(f"Model checkpoint not found: {checkpoint_path}")
+    if is_lfs_pointer(checkpoint_path):
+        raise EvaluationError(
+            f"Model checkpoint is an unfetched Git LFS pointer: {checkpoint_path}\n"
+            "Fetch the real checkpoint before evaluating:\n"
+            "    git lfs install && git lfs pull"
+        )
 
     window_size = int(sequence_cfg["window_size"])
     stride = int(sequence_cfg["window_stride"])

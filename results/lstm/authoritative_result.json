@@ -1,6 +1,6 @@
 {
   "artifact_schema_version": 2,
-  "generated_at_utc": "2026-10-10T14:20:15.053966+00:00",
+  "generated_at_utc": "2026-10-10T14:33:28.231923+00:00",
   "evaluation_mode": "nsl_kdd_benchmark_only",
   "claim_scope": "benchmark_only",
   "claim_statement": "Benchmark performance on the held-out NSL-KDD KDDTest+ corpus. NSL-KDD has no timestamps, so this result does not demonstrate temporal or deployment generalization.",
@@ -22,12 +22,12 @@
     "config_path": "configs/lstm_eval.yaml",
     "config_sha256": "701d8dd73b262331aa109e5a5c94d353e4e7eb9b914ea681da99b604d6b66488",
     "evaluation_script": "scripts/eval_lstm.py",
-    "evaluation_script_sha256": "11fe90d0ac37f50d01158460d064acdbb9fb0c3b5b4b8848a52bf86d7190b9be",
+    "evaluation_script_sha256": "db81d9a7794ce27cf8de112047261f98101882d52fd30133b6e4ae2161727cf9",
     "reproduction_command": "python scripts/eval_lstm.py --config configs/lstm_eval.yaml",
     "repository": {
-      "commit": "13fd27ef2e3c2404e5fc2f5071c1803f23c6407d",
-      "branch": "fix/issue-107-validation-framework",
-      "describe": "v1.0.0-41-g13fd27e-dirty",
+      "commit": "7530c33b3a9748e907f0062a4556ccb86840c5ed",
+      "branch": "fix/issue-112-authoritative-lstm-evaluation",
+      "describe": "v1.0.0-42-g7530c33-dirty",
       "worktree_dirty": true
     },
     "random_seed": 42,
@@ -139,15 +139,15 @@
     }
   },
   "latency": {
-    "average_latency_ms": 44.0738140150097,
-    "p50_latency_ms": 42.63431400022455,
-    "p95_latency_ms": 50.415451450157875,
-    "min_latency_ms": 40.32991799977026,
-    "max_latency_ms": 160.5082860000948,
+    "average_latency_ms": 44.555047419992206,
+    "p50_latency_ms": 43.30096149988094,
+    "p95_latency_ms": 49.293180549966564,
+    "min_latency_ms": 40.58770700021341,
+    "max_latency_ms": 152.76076800000737,
     "latency_sample_size": 200,
-    "batch_inference_seconds": 5.915286295999977,
+    "batch_inference_seconds": 5.740437531000225,
     "batch_size": 256,
-    "throughput_sequences_per_second": 3807.930651679837,
+    "throughput_sequences_per_second": 3923.9169276484054,
     "measurement_note": "Throughput is measured over the full batched pass. Latency percentiles are measured one sequence at a time after warm-up, so they describe single-request inference on this host and runtime, not a service-level guarantee."
   },
   "validation": {
