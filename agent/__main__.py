@@ -22,8 +22,11 @@ from __future__ import annotations
 
 import logging
 import os
+import shutil
 import sys
 import time
+from collections.abc import Sequence
+from pathlib import Path
 
 from rich.console import Console
 from rich.panel import Panel
@@ -123,6 +126,70 @@ def _render_report(state: dict, alert_id: str) -> None:
 # ---------------------------------------------------------------------------
 # Pipeline bootstrap
 # ---------------------------------------------------------------------------
+
+def parse_investigate_args(parts: Sequence[str]) -> tuple[str, str | None, str | None]:
+    """Parse `investigate <alert_id> [--memory PATH] [--disk PATH]`.
+
+    Returns ``(alert_id, memory_image_path, disk_image_path)`` and raises
+    ``ValueError`` with an operator-readable message on bad input. Paths are
+    checked for existence here so an analyst learns about a typo immediately,
+    rather than after the graph has run detection and triage.
+    """
+    if len(parts) < 2:
+        raise ValueError("Usage: investigate <alert_id> [--memory <path>] [--disk <path>]")
+
+    alert_id = parts[1]
+    if alert_id.startswith("--"):
+        raise ValueError("Usage: investigate <alert_id> [--memory <path>] [--disk <path>]")
+
+    memory_path: str | None = None
+    disk_path: str | None = None
+    index = 2
+    while index < len(parts):
+        flag = parts[index]
+        if flag in ("--memory", "--mem", "--memory-image"):
+            key = "memory"
+        elif flag in ("--disk", "--disk-image"):
+            key = "disk"
+        else:
+            raise ValueError(f"Unknown option {flag!r}. Expected --memory or --disk.")
+        if index + 1 >= len(parts):
+            raise ValueError(f"{flag} needs a path")
+        value = parts[index + 1]
+        if value.startswith("--"):
+            raise ValueError(f"{flag} needs a path, got option {value!r}")
+        if not Path(value).is_file():
+            raise ValueError(f"{key} image not found: {value}")
+        if key == "memory":
+            memory_path = value
+        else:
+            disk_path = value
+        index += 2
+
+    return alert_id, memory_path, disk_path
+
+
+def _resolve_volatility_bin(configured: str) -> str:
+    """Locate the Volatility 3 entry point.
+
+    `volatility3` installs its `vol` script into the interpreter's own bin
+    directory, which is on PATH for an activated virtualenv but not when the
+    interpreter is invoked by absolute path (`.venv/bin/python ...`) or from a
+    service manager. Resolving against `sys.executable` means memory forensics
+    works in both cases instead of failing with a bare FileNotFoundError at the
+    moment an analyst supplies an image.
+    """
+    if os.path.isabs(configured):
+        return configured
+    if shutil.which(configured):
+        return configured
+    candidate = Path(sys.executable).parent / configured
+    if candidate.is_file() and os.access(candidate, os.X_OK):
+        return str(candidate)
+    # Fall back to the configured name so the failure, if any, names the thing
+    # the operator configured rather than a path they never chose.
+    return configured
+
 
 def _build_nodes(settings, alert_store):  # type: ignore[no-untyped-def]
     from src.orchestration.nodes import InvestigationNodes
@@ -254,39 +321,50 @@ def _build_nodes(settings, alert_store):  # type: ignore[no-untyped-def]
     # Context window (cross-alert correlation for LLM)
     # ------------------------------------------------------------------
     context_window = None
-    try:
-        from src.reasoning.context_window import ContextWindow
-        context_window = ContextWindow(store=alert_store)
-        log.info("Context window ready")
-    except Exception as exc:
-        log.warning("Context window unavailable: %s", exc)
+    if alert_store is None:
+        # A ContextWindow without a store constructs fine and then fails at
+        # correlation time with an opaque AttributeError, which surfaces as a
+        # failed `reason` node far from the real cause.
+        log.info("No alert store supplied; cross-alert correlation disabled")
+    else:
+        try:
+            from src.reasoning.context_window import ContextWindow
+            context_window = ContextWindow(store=alert_store)
+            log.info("Context window ready")
+        except Exception as exc:
+            log.warning("Context window unavailable: %s", exc)
 
     # ------------------------------------------------------------------
     # Volatility3 forensics client (memory images)
     # ------------------------------------------------------------------
     forensics_client = None
     try:
-        from src.forensics.client import VolatilityClient  # type: ignore[attr-defined]
-        forensics_client = VolatilityClient(vol_bin=settings.volatility3_bin)
-        log.info("Volatility3 forensics client ready (bin=%s)", settings.volatility3_bin)
-    except (ImportError, AttributeError):
-        # VolatilityClient is the class name in client.py — fall back gracefully
-        log.info("Volatility3 client not available; forensics node will skip memory analysis")
+        from src.forensics.client import ForensicsClient
+
+        forensics_client = ForensicsClient(volatility_bin=_resolve_volatility_bin(settings.volatility3_bin))
+        log.info("Volatility3 forensics client ready (bin=%s)", forensics_client.volatility_bin)
     except Exception as exc:
-        log.warning("Volatility3 forensics client unavailable: %s", exc)
+        # Always report the cause. A silent "not available" here previously
+        # hid a wiring bug (a class name that did not exist) for the entire
+        # life of the feature, so the reason is never swallowed again.
+        log.warning("Volatility3 forensics client unavailable: %s: %s", type(exc).__name__, exc)
 
     # ------------------------------------------------------------------
-    # Disk forensics client (E01/raw images via pytsk3)
+    # Disk forensics client (E01/raw images via pytsk3 + libewf)
     # ------------------------------------------------------------------
     disk_client = None
     try:
-        from src.forensics.disk import DiskForensicClient  # type: ignore[attr-defined]
-        disk_client = DiskForensicClient()
+        from src.forensics.disk import DiskForensicsClient
+
+        disk_client = DiskForensicsClient()
         log.info("Disk forensics client ready")
-    except (ImportError, AttributeError):
-        log.info("Disk forensics client not available; forensics node will skip disk analysis")
+    except ImportError as exc:
+        # pytsk3/libewf are native extensions and are genuinely optional.
+        log.info(
+            "Disk forensics unavailable (%s); install pytsk3 and libewf-python to enable it", exc
+        )
     except Exception as exc:
-        log.warning("Disk forensics client unavailable: %s", exc)
+        log.warning("Disk forensics client unavailable: %s: %s", type(exc).__name__, exc)
 
     # ------------------------------------------------------------------
     # Assemble the node graph
@@ -423,6 +501,8 @@ def main() -> None:
                     console.print("  [cyan]status[/cyan]                - Show agent status")
                     console.print("  [cyan]ingest <file|mock>[/cyan]    - Ingest alerts from a file or generate mocks")
                     console.print("  [cyan]investigate <alert_id>[/cyan] - Run the investigation graph for a specific alert")
+                    console.print("      [dim]--memory <path>[/dim]    - Also analyse a memory image with Volatility 3")
+                    console.print("      [dim]--disk <path>[/dim]      - Also analyse a disk image (.E01/.raw/.dd/.img)")
                     console.print("  [cyan]quit[/cyan]                  - Exit the agent")
                 
                 elif cmd == "status":
@@ -464,10 +544,16 @@ def main() -> None:
                             console.print(f"[red]Failed to ingest from {source}: {exc}[/red]")
                 
                 elif cmd == "investigate":
-                    if len(parts) < 2:
-                        console.print("[red]Usage: investigate <alert_id>[/red]")
+                    try:
+                        alert_id, memory_image, disk_image = parse_investigate_args(parts)
+                    except ValueError as exc:
+                        console.print(f"[red]{exc}[/red]")
                         continue
-                    alert_id = parts[1]
+                    if (memory_image or disk_image) and not nodes.forensics_agent.available:
+                        console.print(
+                            "[yellow]No forensic client is configured; the image will be "
+                            "ignored and the forensics node will report a skip.[/yellow]"
+                        )
                     record = alert_store.get(alert_id)
                     if record is None:
                         console.print(f"[red]Alert {alert_id} not found in database[/red]")
@@ -484,7 +570,12 @@ def main() -> None:
                     try:
                         import uuid
                         run_id = f"inv-{alert.id}-{uuid.uuid4().hex[:8]}"
-                        state = runner.run(alert, investigation_id=run_id)
+                        state = runner.run(
+                            alert,
+                            investigation_id=run_id,
+                            memory_image_path=memory_image,
+                            disk_image_path=disk_image,
+                        )
                         _render_report(state, alert.id)
                     except Exception as exc:
                         log.error("Investigation failed for alert %s: %s", alert.id, exc)
