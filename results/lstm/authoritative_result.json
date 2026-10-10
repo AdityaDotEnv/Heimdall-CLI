@@ -1,23 +1,47 @@
 {
-  "artifact_schema_version": 1,
-  "generated_at_utc": "2026-10-10T09:53:26.716314+00:00",
+  "artifact_schema_version": 2,
+  "generated_at_utc": "2026-10-10T14:20:15.053966+00:00",
   "evaluation_mode": "nsl_kdd_benchmark_only",
   "claim_scope": "benchmark_only",
+  "claim_statement": "Benchmark performance on the held-out NSL-KDD KDDTest+ corpus. NSL-KDD has no timestamps, so this result does not demonstrate temporal or deployment generalization.",
   "metadata": {
     "dataset_name": "NSL-KDD",
-    "dataset_version": "Repository's processed NSL-KDD sample; manifest contains 200 rows total",
-    "dataset_path": "data/processed/nslkdd/test.parquet",
-    "dataset_sha256": "82ebaa2445ec895be57e148b2d48639060743a47a20193c136fd398382cadf88",
-    "dataset_manifest_path": "data/processed/nslkdd/manifest.json",
-    "dataset_manifest_sha256": "68f5be4ccb2ea1f2624c9576578d87a3cdabedbc1c693fe16acb409a19ed97e9",
+    "dataset_version": "KDDTest+ (full canonical held-out test corpus, 22544 records)",
+    "dataset_provenance": "NSL-KDD, Canadian Institute for Cybersecurity (University of New Brunswick). Checked into this repository at data/raw/nslkdd/. KDDTest+.txt is the published held-out test partition of the NSL-KDD distribution.",
+    "dataset_path": "data/raw/nslkdd/KDDTest+.txt",
+    "dataset_sha256": "fa46b0935342616aa83b7c2578db355b6a7aaabbc492248172c7a1e8b7ab8f84",
+    "dataset_manifest_path": null,
+    "dataset_manifest_sha256": null,
+    "event_count": 22544,
+    "label_balance": {
+      "benign": 9711,
+      "attack": 12833
+    },
     "checkpoint_path": "models/lstm/lstm_threat_model.keras",
     "checkpoint_sha256": "f3b80b9b12beef36723e807b2bb445050326322b21cf285cda778097a3144590",
     "config_path": "configs/lstm_eval.yaml",
-    "config_sha256": "c92724b8ade020d11746812087cdbed985ff20758204ec3ee18e34890d5db079",
+    "config_sha256": "701d8dd73b262331aa109e5a5c94d353e4e7eb9b914ea681da99b604d6b66488",
+    "evaluation_script": "scripts/eval_lstm.py",
+    "evaluation_script_sha256": "11fe90d0ac37f50d01158460d064acdbb9fb0c3b5b4b8848a52bf86d7190b9be",
+    "reproduction_command": "python scripts/eval_lstm.py --config configs/lstm_eval.yaml",
+    "repository": {
+      "commit": "13fd27ef2e3c2404e5fc2f5071c1803f23c6407d",
+      "branch": "fix/issue-107-validation-framework",
+      "describe": "v1.0.0-41-g13fd27e-dirty",
+      "worktree_dirty": true
+    },
     "random_seed": 42,
     "window_size": 20,
     "window_stride": 1,
-    "threshold": 0.01,
+    "label_strategy": "last_event",
+    "min_events_for_inference": 20,
+    "windows_cross_split_boundaries": false,
+    "sequence_shape": [
+      20,
+      41
+    ],
+    "decision_threshold": 0.01,
+    "decision_threshold_source": "models/lstm/threshold.json",
     "feature_columns": [
       "duration",
       "protocol_type",
@@ -61,41 +85,83 @@
       "dst_host_rerror_rate",
       "dst_host_srv_rerror_rate"
     ],
+    "preprocessing": {
+      "transform": "production_artifacts",
+      "missing_value_policy": "fail",
+      "unseen_categorical_values": {},
+      "unseen_categorical_total": 0,
+      "scaler_path": "models/lstm/scaler.pkl",
+      "label_encoders_path": "models/lstm/label_encoders.pkl",
+      "feature_count": 41,
+      "row_count": 22544
+    },
+    "split_boundaries": {
+      "note": "NSL-KDD carries no timestamps; row order is file order, not chronology."
+    },
+    "partition_rows": {
+      "test": 22544
+    },
+    "partition_sequences": {
+      "test": 22525
+    },
     "library_versions": {
       "python": "3.11.9",
       "numpy": "2.4.6",
       "pandas": "2.3.3",
       "tensorflow": "2.21.0",
       "scikit_learn": "1.6.1"
-    },
-    "partition_rows": {
-      "test": 30
-    },
-    "partition_sequences": {
-      "test": 11
     }
   },
   "metrics": {
-    "accuracy": 0.45454545454545453,
-    "precision": 0.45454545454545453,
+    "accuracy": 0.569322974472808,
+    "precision": 0.569322974472808,
     "recall": 1.0,
-    "f1": 0.625,
+    "f1": 0.7255650796345017,
     "false_positive_rate": 1.0,
     "false_negative_rate": 0.0,
     "confusion_matrix": {
-      "TP": 5,
+      "TP": 12824,
       "TN": 0,
-      "FP": 6,
+      "FP": 9701,
       "FN": 0
     },
-    "evaluation_sequence_count": 11
+    "evaluation_sequence_count": 22525,
+    "positive_sequence_count": 12824,
+    "negative_sequence_count": 9701,
+    "decision_threshold": 0.01,
+    "roc_auc": 0.45340934908216046,
+    "pr_auc": 0.5468142025707861,
+    "score_distribution": {
+      "min": 0.4428711235523224,
+      "max": 0.5879566073417664,
+      "mean": 0.49734964966773987,
+      "std": 0.015131114982068539
+    }
   },
   "latency": {
-    "total_inference_seconds": 0.2050015639999856,
-    "total_throughput_sequences_per_second": 53.658127213121034,
-    "average_latency_ms": 18.635494363624357,
-    "p50_latency_ms": 18.635494363624357,
-    "p95_latency_ms": 18.635494363624357,
-    "measurement_note": "Per-window batch elapsed time divided evenly across batch; throughput includes model.predict batch overhead."
+    "average_latency_ms": 44.0738140150097,
+    "p50_latency_ms": 42.63431400022455,
+    "p95_latency_ms": 50.415451450157875,
+    "min_latency_ms": 40.32991799977026,
+    "max_latency_ms": 160.5082860000948,
+    "latency_sample_size": 200,
+    "batch_inference_seconds": 5.915286295999977,
+    "batch_size": 256,
+    "throughput_sequences_per_second": 3807.930651679837,
+    "measurement_note": "Throughput is measured over the full batched pass. Latency percentiles are measured one sequence at a time after warm-up, so they describe single-request inference on this host and runtime, not a service-level guarantee."
+  },
+  "validation": {
+    "passed": true,
+    "checks": [
+      "required artifact keys present",
+      "classification metrics finite and within [0, 1]",
+      "confusion matrix well-formed and consistent with sequence count",
+      "threshold-free metrics valid when reported",
+      "latency metrics finite, non-negative and ordered",
+      "provenance fields populated (dataset, checkpoint, config, script, commit, seed)",
+      "window size, stride, sequence shape and feature schema match the config",
+      "claim scope consistent with evaluation mode"
+    ],
+    "problems": []
   }
 }

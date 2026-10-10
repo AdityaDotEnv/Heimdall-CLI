@@ -150,7 +150,7 @@ are both complete. Milestone 4 (LLM Reasoning Layer) is in progress.
 
 | Layer | Module | Status |
 |---|---|---|
-| LSTM sequence anomaly detection | `src/detection` | ✅ Trained on NSL-KDD; current small benchmark in [authoritative report](results/system_authoritative_report.json); no deployment generalization claim |
+| LSTM sequence anomaly detection | `src/detection` | ✅ Implemented and benchmark-evaluated on the full held-out NSL-KDD `KDDTest+` corpus (22,525 windows). Authoritative evidence: [`docs/lstm_evaluation.md`](docs/lstm_evaluation.md) / [`results/lstm/authoritative_result.json`](results/lstm/authoritative_result.json). Benchmark-only; no temporal or deployment generalization claim |
 | CNN network-flow classification | `src/detection`, `docs/notebooks/` | ✅ Architecture + training notebook |
 | Model serving / inference API | `src/api` | ✅ FastAPI `/classify`, `/healthz`, `/metrics` |
 | Dataset download & preprocessing | `scripts/` | ✅ CICIDS2017, NSL-KDD, UNSW-NB15 |
@@ -326,11 +326,11 @@ Validates the memory forensics pipeline against MemLabs-style synthetic data. Id
 **Unified release validation:**
 ```bash
 python scripts/run_release_validation.py --config configs/release_validation.yaml
-python -m pytest scripts/test_validation_suite.py -q
+python -m pytest scripts/test_validation_suite.py tests/evaluation -q
 ```
 Produces one run artifact at [`results/system_authoritative_report.json`](results/system_authoritative_report.json) and a scope-qualified [validation report](docs/release_validation_report.md). It reports LSTM benchmark metrics, fixture-only SHAP/LIME stability and masking checks, mock-path latency, and an assumption-driven analyst workflow simulation. It withholds triage production accuracy because available labels are synthetic.
 
-**Metric claim boundary:** historic FPR-below-9.5%, analyst-workload-below-three-minutes, and approximately-45-second full-pipeline claims are not verified by current repository evidence. Current LSTM report uses 11 windows from a 30-row static NSL-KDD test sample and is below the configured sample minimum. See all current metrics and scopes in [`results/system_authoritative_report.json`](results/system_authoritative_report.json). True temporal generalization onto deployment telemetry remains unproven because timestamped, labeled deployment telemetry is unavailable.
+**Metric claim boundary:** historic FPR-below-9.5%, analyst-workload-below-three-minutes, and approximately-45-second full-pipeline claims are not verified by current repository evidence. The LSTM is evaluated on 22,525 windows from the full held-out NSL-KDD `KDDTest+` corpus; on that benchmark the checkpoint does not discriminate (ROC-AUC 0.4534) and labels every window an attack at the shipped threshold, so measured FPR is 1.0. See all current metrics and scopes in [`results/system_authoritative_report.json`](results/system_authoritative_report.json), and the LSTM claim-scope audit in [`docs/lstm_evaluation.md`](docs/lstm_evaluation.md). True temporal generalization onto deployment telemetry remains unproven: no timestamped, labelled telemetry exists in the LSTM's feature schema.
 
 ---
 

@@ -1,6 +1,7 @@
 {
   "status": "superseded_legacy_result",
-  "reason": "Conflicts with historical LSTM reports and lacks reproducible dataset/checkpoint provenance.",
-  "authoritative_replacement": "results/system_authoritative_report.json",
-  "regenerate_with": "python scripts/run_release_validation.py --config configs/release_validation.yaml"
+  "reason": "Written by scripts/retrain_lstm.py from a different pipeline; lacks reproducible dataset and checkpoint provenance, and conflicts with the authoritative evaluation.",
+  "authoritative_replacement": "results/lstm/authoritative_result.json",
+  "authoritative_documentation": "docs/lstm_evaluation.md",
+  "regenerate_with": "python scripts/eval_lstm.py --config configs/lstm_eval.yaml"
 }

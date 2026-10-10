@@ -1,6 +1,6 @@
 {
   "report_schema_version": 1,
-  "generated_at_utc": "2026-10-10T10:16:25.726554+00:00",
+  "generated_at_utc": "2026-10-10T14:19:57.105052+00:00",
   "overall_claim_status": "limited_evidence_no_deployment_claims",
   "metadata": {
     "config_path": "configs/release_validation.yaml",
@@ -33,38 +33,56 @@
       "evaluation_mode": "nsl_kdd_benchmark_only",
       "claim_scope": "benchmark_only",
       "metrics": {
-        "accuracy": 0.45454545454545453,
-        "precision": 0.45454545454545453,
+        "accuracy": 0.569322974472808,
+        "precision": 0.569322974472808,
         "recall": 1.0,
-        "f1": 0.625,
+        "f1": 0.7255650796345017,
         "false_positive_rate": 1.0,
         "false_negative_rate": 0.0,
         "confusion_matrix": {
-          "TP": 5,
+          "TP": 12824,
           "TN": 0,
-          "FP": 6,
+          "FP": 9701,
           "FN": 0
         },
-        "evaluation_sequence_count": 11
+        "evaluation_sequence_count": 22525,
+        "positive_sequence_count": 12824,
+        "negative_sequence_count": 9701,
+        "decision_threshold": 0.01,
+        "roc_auc": 0.45340934908216046,
+        "pr_auc": 0.5468142025707861,
+        "score_distribution": {
+          "min": 0.4428711235523224,
+          "max": 0.5879566073417664,
+          "mean": 0.49734964966773987,
+          "std": 0.015131114982068539
+        }
       },
       "latency": {
-        "total_inference_seconds": 0.19577213999991727,
-        "total_throughput_sequences_per_second": 56.187770129113616,
-        "average_latency_ms": 17.79656309091396,
-        "p50_latency_ms": 17.79656309091396,
-        "p95_latency_ms": 17.79656309091396,
-        "measurement_note": "Per-window batch elapsed time divided evenly across batch; throughput includes model.predict batch overhead."
+        "average_latency_ms": 44.0738140150097,
+        "p50_latency_ms": 42.63431400022455,
+        "p95_latency_ms": 50.415451450157875,
+        "min_latency_ms": 40.32991799977026,
+        "max_latency_ms": 160.5082860000948,
+        "latency_sample_size": 200,
+        "batch_inference_seconds": 5.915286295999977,
+        "batch_size": 256,
+        "throughput_sequences_per_second": 3807.930651679837,
+        "measurement_note": "Throughput is measured over the full batched pass. Latency percentiles are measured one sequence at a time after warm-up, so they describe single-request inference on this host and runtime, not a service-level guarantee."
       },
-      "adequate_sample_for_claim": false,
+      "adequate_sample_for_claim": true,
       "fpr_budget_pass": false,
       "p95_latency_budget_pass": true,
       "claim_verified": false,
-      "sample_count": 11,
-      "source_sha256": "82ebaa2445ec895be57e148b2d48639060743a47a20193c136fd398382cadf88",
-      "source_config_sha256": "c92724b8ade020d11746812087cdbed985ff20758204ec3ee18e34890d5db079",
+      "sample_count": 22525,
+      "dataset_version": "KDDTest+ (full canonical held-out test corpus, 22544 records)",
+      "dataset_path": "data/raw/nslkdd/KDDTest+.txt",
+      "repository_commit": "13fd27ef2e3c2404e5fc2f5071c1803f23c6407d",
+      "source_sha256": "fa46b0935342616aa83b7c2578db355b6a7aaabbc492248172c7a1e8b7ab8f84",
+      "source_config_sha256": "701d8dd73b262331aa109e5a5c94d353e4e7eb9b914ea681da99b604d6b66488",
       "checkpoint_sha256": "f3b80b9b12beef36723e807b2bb445050326322b21cf285cda778097a3144590",
       "warning": "Temporal generalization is unproven without deployment-representative telemetry and checkpoint time-split provenance.",
-      "runner_wall_seconds": 3.2070940570001767
+      "runner_wall_seconds": 18.576756097999805
     },
     "triage": {
       "status": "not_evaluable",
@@ -146,18 +164,18 @@
       "trace_scope": "fixture packet + real CNN inference and SHAP; deterministic local verdict adapter; excludes LLM triage, network I/O, analyst time, and forensic work",
       "packet_count": 3,
       "stage_median_ms": {
-        "ingestion": 0.001964000148291234,
-        "detection": 2.8294509997977,
-        "xai": 463.42588500010606,
-        "triage": 0.0010130002010555472
+        "ingestion": 0.003250000190746505,
+        "detection": 3.1723430001875386,
+        "xai": 540.3868449998299,
+        "triage": 0.0013299995771376416
       },
       "total_latency_seconds": {
-        "p50": 0.4641314269997565,
-        "p95": 0.8328917048001585,
+        "p50": 0.5435689669998283,
+        "p95": 0.912561139699801,
         "samples": [
-          0.8738650690002032,
-          0.3223870019996866,
-          0.4641314269997565
+          0.953560269999798,
+          0.5323189999999158,
+          0.5435689669998283
         ]
       },
       "claimed_runtime_seconds": 45.0,
@@ -166,34 +184,34 @@
       "traces": [
         {
           "stage_latency_ms": {
-            "ingestion": 0.001859000349213602,
-            "detection": 2.8294509997977,
-            "xai": 871.0286990003624,
-            "triage": 0.0015919999896141235
+            "ingestion": 0.0018910000108007807,
+            "detection": 2.6835450003090955,
+            "xai": 950.8647339998788,
+            "triage": 0.003178000042680651
           },
-          "total_seconds": 0.8738650690002032,
+          "total_seconds": 0.953560269999798,
           "mock_verdict": "monitor",
           "attribution_count": 5
         },
         {
           "stage_latency_ms": {
-            "ingestion": 0.0025050003387150355,
-            "detection": 2.9147639997972874,
-            "xai": 319.4647669997721,
-            "triage": 0.0008899996828404255
+            "ingestion": 0.004917999831377529,
+            "detection": 3.3393829999113223,
+            "xai": 528.9679409997916,
+            "triage": 0.0013299995771376416
           },
-          "total_seconds": 0.3223870019996866,
+          "total_seconds": 0.5323189999999158,
           "mock_verdict": "monitor",
           "attribution_count": 5
         },
         {
           "stage_latency_ms": {
-            "ingestion": 0.001964000148291234,
-            "detection": 0.6991959999140818,
-            "xai": 463.42588500010606,
-            "triage": 0.0010130002010555472
+            "ingestion": 0.003250000190746505,
+            "detection": 3.1723430001875386,
+            "xai": 540.3868449998299,
+            "triage": 0.0012509999578469433
           },
-          "total_seconds": 0.4641314269997565,
+          "total_seconds": 0.5435689669998283,
           "mock_verdict": "monitor",
           "attribution_count": 5
         }

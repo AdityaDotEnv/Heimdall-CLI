@@ -1,13 +1,63 @@
+# Authoritative LSTM evaluation configuration (issue #112).
+#
+# This file is the single source of truth for how the LSTM checkpoint is
+# evaluated. Every number in results/lstm/authoritative_result.json is
+# traceable to this config, the checkpoint it names, and the evaluation
+# script scripts/eval_lstm.py.
+#
+# Reproduce with:
+#     python scripts/eval_lstm.py --config configs/lstm_eval.yaml
+
+schema_version: 2
+
 dataset:
+  # ---------------------------------------------------------------------
+  # NSL-KDD KDDTest+ is the canonical held-out evaluation corpus for a
+  # checkpoint trained on KDDTrain+. The two files are disjoint by dataset
+  # construction, and KDDTest+ additionally contains attack categories that
+  # do not appear in KDDTrain+.
+  #
+  # NSL-KDD carries NO event timestamps and no stable session chronology.
+  # Row order is file order, not time order. This dataset therefore supports
+  # a *benchmark* claim only. See docs/lstm_evaluation.md.
+  # ---------------------------------------------------------------------
   name: NSL-KDD
-  version: Repository's processed NSL-KDD sample; manifest contains 200 rows total
-  input_path: data/processed/nslkdd/test.parquet
+  version: KDDTest+ (full canonical held-out test corpus, 22544 records)
+  format: nsl_kdd_raw
+  input_path: data/raw/nslkdd/KDDTest+.txt
+  provenance: >-
+    NSL-KDD, Canadian Institute for Cybersecurity (University of New Brunswick).
+    Checked into this repository at data/raw/nslkdd/. KDDTest+.txt is the
+    published held-out test partition of the NSL-KDD distribution.
+  collection_methodology: >-
+    Derived from the 1998 DARPA/KDD Cup 99 network intrusion simulation.
+    Records are aggregated connection summaries, not raw packets or live
+    deployment telemetry.
+
   label_column: label
+  label_mapping:
+    # NSL-KDD ships a multi-class attack name; the LSTM is a binary detector.
+    strategy: binary_from_attack_name
+    negative_value: normal      # the only benign class name in NSL-KDD
+    negative_label: 0
+    positive_label: 1           # every other attack name maps to 1
+
+  # No timestamp column exists in NSL-KDD. Leave null to force benchmark-only
+  # mode. Set this to a real timestamp column to enable chronological
+  # evaluation (see evaluation.temporal below).
   timestamp_column: null
-  window_size: 20
-  window_stride: 1
+
+  sequence:
+    window_size: 20             # must match models/lstm/feature_config.json
+    window_stride: 1
+    label_strategy: last_event  # window label = label of its final event
+    min_events_for_inference: 20
+    allow_windows_across_split_boundaries: false
+
   feature_schema:
     source: src/detection/feature_extraction.py::NSL_KDD_FEATURE_NAMES
+    expected_feature_count: 41
+    categorical_columns: [protocol_type, service, flag]
     columns:
       - duration
       - protocol_type
@@ -50,17 +100,33 @@ dataset:
       - dst_host_srv_serror_rate
       - dst_host_rerror_rate
       - dst_host_srv_rerror_rate
-    categorical_columns: [protocol_type, service, flag]
-    values_are_pre_scaled: true
-  chronological_split:
-    train_fraction: 0.70
-    validation_fraction: 0.15
-    test_fraction: 0.15
+
+preprocessing:
+  # `production_artifacts` applies the exact transforms the deployed detector
+  # uses (src/detection/preprocessing.py::preprocess_event): the fitted
+  # LabelEncoders then the fitted StandardScaler shipped alongside the
+  # checkpoint. Evaluation inputs are therefore in the same space the model
+  # was trained in, and the measurement mirrors deployment inference.
+  #
+  # `pre_scaled` consumes an already-scaled feature matrix unchanged. Only use
+  # it when the matrix was scaled with the SAME artifacts as the checkpoint.
+  transform: production_artifacts
+  scaler: models/lstm/scaler.pkl
+  label_encoders: models/lstm/label_encoders.pkl
+  # Categorical values absent from the fitted encoders fall back to the
+  # defaults in src/detection/preprocessing.py. KDDTest+ legitimately contains
+  # service values unseen in KDDTrain+; the fallback count is recorded in the
+  # result artifact rather than silently absorbed.
+  unseen_categorical_policy: fallback_to_default
+  # Evaluation never imputes. A missing or non-finite feature is a hard error.
+  missing_value_policy: fail
+  require_finite_features: true
 
 model:
   checkpoint: models/lstm/lstm_threat_model.keras
+  feature_config: models/lstm/feature_config.json
   threshold_file: models/lstm/threshold.json
-  threshold: 0.01
+  threshold: 0.01               # fallback when threshold_file is absent
   architecture:
     recurrent_units: [64, 32]
     dropout: 0.2
@@ -74,3 +140,15 @@ evaluation:
   positive_label: 1
   negative_label: 0
   prediction_batch_size: 256
+  # Per-sequence latency is measured one window at a time so that P50/P95
+  # describe a real single-request distribution rather than a batch average.
+  latency_sample_sequences: 200
+  latency_warmup_sequences: 10
+  report_threshold_free_metrics: true   # ROC-AUC / PR-AUC
+
+  temporal:
+    # Applied only when dataset.timestamp_column is set. Windows are built
+    # independently inside each partition, so no window spans a boundary.
+    train_fraction: 0.70
+    validation_fraction: 0.15
+    test_fraction: 0.15
