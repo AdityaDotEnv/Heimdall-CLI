@@ -20,6 +20,7 @@ from typing import Any
 
 from src.models.alert import Alert
 from src.orchestration.agents import (
+    AgentError,
     AnalysisAgent,
     DetectionAgent,
     ForensicsAgent,
@@ -239,7 +240,21 @@ class InvestigationNodes:
 
         alert = Alert.model_validate(state["alert"])
         explanation = state.get("explanation")
-        result = self.analysis_agent.run(alert, explanation=explanation)
+        try:
+            result = self.analysis_agent.run(alert, explanation=explanation)
+        except AgentError as exc:
+            # An LLM that is slow, busy or unreachable degrades the
+            # investigation; it does not invalidate it. Ingestion, detection,
+            # XAI and reporting still stand, so the run continues without a
+            # verdict rather than aborting with a traceback. Anything else --
+            # a malformed response, a schema violation, a bug -- is a real
+            # failure and still surfaces as an error.
+            from src.reasoning.llm_client import LLMClientError
+
+            if isinstance(exc.__cause__, LLMClientError):
+                logger.warning("triage unavailable, continuing without a verdict: %s", exc.__cause__)
+                return skipped(f"triage unavailable: {exc.__cause__}")
+            raise
         payload = _as_dict(result)
         verdict = payload.get("verdict")
         confidence = payload.get("confidence")

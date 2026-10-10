@@ -28,6 +28,7 @@ Usage (Linux/macOS):
 
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from sklearn.metrics import roc_auc_score, f1_score
@@ -199,21 +200,69 @@ def main() -> None:
     print(f"AUC-ROC:   {auc:.4f}")
     print(f"Avg Latency: {avg_lat:.2f}s")
     
-    # Save baseline
+    # False positive / negative rates are what the release claims are phrased
+    # in, so they are recorded rather than left to be derived by the reader.
+    fpr = fp / (fp + tn) if (fp + tn) > 0 else 0.0
+    fnr = fn / (fn + tp) if (fn + tp) > 0 else 0.0
+    ordered_latencies = sorted(latencies)
+    percentile = lambda q: (
+        float(ordered_latencies[min(int(q * len(ordered_latencies)), len(ordered_latencies) - 1)])
+        if ordered_latencies
+        else 0.0
+    )
+
+    print(f"FPR:       {fpr:.2%}")
+    print(f"FNR:       {fnr:.2%}")
+
+    # Save baseline. The artifact carries its own provenance so a number read
+    # from it can be traced back to a fixture, a model and a run (issue #107).
     out_file = ROOT / "results" / "triage_eval_baseline.json"
     out_file.parent.mkdir(parents=True, exist_ok=True)
+    fixture_digest = hashlib.sha256(Path(FIXTURE_PATH).read_bytes()).hexdigest()
     with open(out_file, "w") as out:
         import json as jsn
         jsn.dump({
+            "schema_version": 2,
+            "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+            "claim_scope": "synthetic_label_baseline",
+            "claim_statement": (
+                "Baseline against SYNTHETIC triage labels. This is a demonstration of the "
+                "evaluation pipeline, NOT production triage accuracy, and must not be cited "
+                "as a measured detection or escalation quality claim."
+            ),
             "model": model,
+            "provenance": {
+                "fixture_path": str(Path(FIXTURE_PATH).relative_to(ROOT)),
+                "fixture_sha256": fixture_digest,
+                "evaluation_script": "scripts/eval_triage.py",
+                "ollama_host": ollama_host,
+                "label_provenance": "synthetic; constructed test labels, not verified ground truth",
+                "positive_class": POSITIVE_CLASS.value,
+                "example_count": len(entries),
+                "error_count": len(errors),
+            },
             "metrics": {
                 "precision": precision,
                 "recall": recall,
                 "f1": f1,
+                "false_positive_rate": fpr,
+                "false_negative_rate": fnr,
                 "auc_roc": auc,
+                "confusion_matrix": {"TP": tp, "FP": fp, "TN": tn, "FN": fn},
+                "tp": tp, "fp": fp, "tn": tn, "fn": fn,
+            },
+            "latency": {
                 "avg_latency_s": avg_lat,
-                "tp": tp, "fp": fp, "tn": tn, "fn": fn
-            }
+                "p50_latency_s": percentile(0.50),
+                "p95_latency_s": percentile(0.95),
+                "min_latency_s": float(ordered_latencies[0]) if ordered_latencies else 0.0,
+                "max_latency_s": float(ordered_latencies[-1]) if ordered_latencies else 0.0,
+                "measured_calls": len(latencies),
+                "measurement_note": (
+                    "Wall-clock per triage call against a local Ollama instance; depends on host "
+                    "load and model, and is not a service-level guarantee."
+                ),
+            },
         }, out, indent=2)
     print(f"Saved baseline metrics to {out_file}")
 
