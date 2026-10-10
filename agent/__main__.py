@@ -27,6 +27,7 @@ import sys
 import time
 from collections.abc import Sequence
 from pathlib import Path
+from uuid import uuid4
 
 from rich.console import Console
 from rich.panel import Panel
@@ -335,6 +336,21 @@ def _build_nodes(settings, alert_store):  # type: ignore[no-untyped-def]
             log.warning("Context window unavailable: %s", exc)
 
     # ------------------------------------------------------------------
+    # Threat-intelligence client (enrichment node)
+    # ------------------------------------------------------------------
+    ti_client = None
+    if getattr(settings, "ti_enabled", True):
+        try:
+            from src.threat_intel.client import TIClient
+
+            ti_client = TIClient(settings=settings)
+            log.info("Threat-intel client ready (cache=%s)", settings.ti_cache_backend)
+        except Exception as exc:
+            log.warning("Threat-intel client unavailable: %s: %s", type(exc).__name__, exc)
+    else:
+        log.info("Threat intelligence disabled (TI_ENABLED=false); enrichment will skip")
+
+    # ------------------------------------------------------------------
     # Volatility3 forensics client (memory images)
     # ------------------------------------------------------------------
     forensics_client = None
@@ -380,6 +396,7 @@ def _build_nodes(settings, alert_store):  # type: ignore[no-untyped-def]
         report_generator=report_generator,
         hallucination_guard=hallucination_guard,
         detection_service=detection_service,
+        ti_client=ti_client,
     )
 
 
@@ -478,6 +495,43 @@ def main() -> None:
         app = build_graph(nodes, checkpointer=checkpointer)
         runner = InvestigationRunner(app)
 
+        # ------------------------------------------------------------------
+        # Continuous Wazuh ingestion (issue #105)
+        #   Wazuh -> AlertFileReader -> dedup -> queue -> investigation
+        # Runs on background threads so the prompt below never blocks on
+        # polling or on an investigation.
+        # ------------------------------------------------------------------
+        pipeline = None
+        try:
+            from src.ingestion.pipeline import IngestionPipeline
+            from src.wazuh.client import AlertFileReader
+
+            def _investigate_queued(alert) -> None:
+                run_id = f"inv-{alert.id}-{uuid4().hex[:8]}"
+                runner.run(alert, investigation_id=run_id)
+
+            pipeline = IngestionPipeline(
+                reader=AlertFileReader(settings.wazuh_alerts_json_path),
+                store=alert_store,
+                poll_interval_seconds=float(
+                    os.environ.get("WAZUH_POLL_INTERVAL_SECONDS", "5")
+                ),
+                investigate=_investigate_queued,
+                auto_investigate=os.environ.get("AUTO_INVESTIGATE", "1") != "0",
+            )
+            pipeline.start()
+            console.print(
+                f"[dim]Continuous ingestion started "
+                f"({settings.wazuh_alerts_json_path}, every "
+                f"{pipeline.poll_interval_seconds:g}s). Type 'status' for throughput.[/dim]"
+            )
+        except Exception as exc:
+            log.warning("Continuous ingestion unavailable: %s: %s", type(exc).__name__, exc)
+            console.print(
+                f"[yellow]Continuous ingestion unavailable ({exc}). "
+                f"Manual 'ingest <file>' still works.[/yellow]"
+            )
+
         try:
             while True:
                 try:
@@ -493,13 +547,15 @@ def main() -> None:
                 cmd = parts[0].lower()
                 
                 if cmd in ("quit", "exit"):
+                    if pipeline is not None:
+                        pipeline.stop()
                     break
                 
                 elif cmd == "help":
                     console.print("[bold]Available commands:[/bold]")
                     console.print("  [cyan]help[/cyan]                  - Show this help message")
                     console.print("  [cyan]status[/cyan]                - Show agent status")
-                    console.print("  [cyan]ingest <file|mock>[/cyan]    - Ingest alerts from a file or generate mocks")
+                    console.print("  [cyan]ingest <file|mock>[/cyan]    - Manually ingest alerts (continuous polling runs automatically)")
                     console.print("  [cyan]investigate <alert_id>[/cyan] - Run the investigation graph for a specific alert")
                     console.print("      [dim]--memory <path>[/dim]    - Also analyse a memory image with Volatility 3")
                     console.print("      [dim]--disk <path>[/dim]      - Also analyse a disk image (.E01/.raw/.dd/.img)")
@@ -510,6 +566,22 @@ def main() -> None:
                     console.print(f"  Ollama: {settings.ollama_host}")
                     console.print(f"  Wazuh URL: {settings.wazuh_api_url}")
                     console.print(f"  Alerts in DB: {alert_store.count()}")
+                    console.print(f"  Threat intel: {'enabled' if nodes.enrichment_agent.available else 'disabled'}")
+                    if pipeline is None:
+                        console.print("  [bold]Ingestion:[/bold] not running (manual 'ingest' only)")
+                    else:
+                        st = pipeline.status()
+                        state = "running" if st["running"] else "stopped"
+                        console.print(f"  [bold]Ingestion:[/bold] {state} (every {st['poll_interval_seconds']:g}s)")
+                        console.print(f"    Polls: {st['polls']}  Read: {st['alerts_read']}  New: {st['alerts_new']}  Duplicates: {st['duplicates']}")
+                        console.print(f"    Throughput: {st['alerts_per_minute']} alerts/min")
+                        console.print(f"    Queue depth: {st['queue_depth']}  Investigated: {st['investigated']}  Failed: {st['investigation_failures']}")
+                        if st["dropped_queue_full"]:
+                            console.print(f"    [yellow]Dropped (queue full): {st['dropped_queue_full']}[/yellow]")
+                        if st["last_poll_at"]:
+                            console.print(f"    Last poll: {st['last_poll_at']}")
+                        if st["last_error"]:
+                            console.print(f"    [yellow]Last error: {st['last_error']}[/yellow]")
                 
                 elif cmd == "ingest":
                     if len(parts) < 2:

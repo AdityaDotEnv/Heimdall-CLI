@@ -150,6 +150,8 @@ are both complete. Milestone 4 (LLM Reasoning Layer) is in progress.
 
 | Layer | Module | Status |
 |---|---|---|
+| Continuous Wazuh ingestion | `src/ingestion/pipeline.py` | ✅ Background polling, incremental reads, dedup, bounded non-blocking queue; throughput via `status`. See [`docs/ingestion.md`](docs/ingestion.md) |
+| Threat-intel enrichment | `src/orchestration/enrichment.py` | ✅ `enrich` node in the investigation graph; cached and rate-limited; failures degrade to a skip |
 | LSTM sequence anomaly detection | `src/detection` | ✅ Implemented and benchmark-evaluated on the full held-out NSL-KDD `KDDTest+` corpus (22,525 windows). Authoritative evidence: [`docs/lstm_evaluation.md`](docs/lstm_evaluation.md) / [`results/lstm/authoritative_result.json`](results/lstm/authoritative_result.json). Benchmark-only; no temporal or deployment generalization claim |
 | CNN network-flow classification | `src/detection`, `docs/notebooks/` | ✅ Architecture + training notebook |
 | Model serving / inference API | `src/api` | ✅ FastAPI `/classify`, `/healthz`, `/metrics` |

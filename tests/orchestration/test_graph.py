@@ -161,7 +161,7 @@ def make_runner(tmp_path=None, **kwargs) -> tuple[InvestigationRunner, Investiga
 # --------------------------------------------------------------------------- #
 
 
-def test_graph_runs_all_six_nodes_in_the_declared_order(alert):
+def test_graph_runs_all_seven_nodes_in_the_declared_order(alert):
     runner, _ = make_runner(detector=StubDetector(), triager=StubTriager(), disk_client=StubDiskClient())
     state = runner.run(alert, disk_image_path="/evidence/lab.E01")
 
@@ -169,7 +169,7 @@ def test_graph_runs_all_six_nodes_in_the_declared_order(alert):
 
 
 def test_node_sequence_matches_the_acceptance_criteria():
-    assert NODE_SEQUENCE == ("ingest", "detect", "explain", "reason", "forensics", "report")
+    assert NODE_SEQUENCE == ("ingest", "enrich", "detect", "explain", "reason", "forensics", "report")
 
 
 # --------------------------------------------------------------------------- #
@@ -246,7 +246,7 @@ def test_confident_benign_alert_reaches_report_without_running_forensics(alert):
     runner, _ = make_runner(triager=StubTriager(triage(TriageVerdict.BENIGN, 0.97)), disk_client=disk)
     state = runner.run(alert, disk_image_path="/evidence/lab.E01")
 
-    assert [t["node"] for t in state["timings"]] == ["ingest", "detect", "explain", "reason", "report"]
+    assert [t["node"] for t in state["timings"]] == ["ingest", "enrich", "detect", "explain", "reason", "report"]
     assert "forensics" not in state
     assert disk.calls == 0, "forensics ran despite a confident benign verdict"
     assert state["report"]["alert_id"] == "alert-001"
