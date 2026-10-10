@@ -46,6 +46,7 @@ neither datasets nor LFS content.
 | SHAP stability / faithfulness | **Measured (synthetic inputs)** | [`results/xai_eval.json`](../results/xai_eval.json) | Deterministic synthetic flows centred on the training mean. Smoke evidence. |
 | SHAP / LIME on fixtures | **Measured (fixture smoke)** | `modules.xai` in [`results/system_authoritative_report.json`](../results/system_authoritative_report.json) | Repository fixtures, not deployment telemetry. |
 | Triage precision / recall / F1 | **Baseline against synthetic labels** | [`results/triage_eval_baseline.json`](../results/triage_eval_baseline.json) | Labels are synthetic. **Not production accuracy.** The release roll-up reports triage as `not_evaluable` for this reason. |
+| Triage FPR / FNR | **Derived, not yet recorded in the artifact** | derived from the committed confusion matrix | FPR 0.714 (50/70), FNR 0.000 (0/30). `scripts/eval_triage.py` now records these directly; the committed artifact predates that change. See the note below. |
 | End-to-end pipeline latency | **Mock-path only** | `modules.end_to_end` | Fixture packet, real CNN + SHAP, deterministic verdict adapter. Excludes LLM triage, network I/O and forensics. |
 | "~45 second full pipeline" | **Unverified** | — | The mock trace cannot substantiate a wall-clock figure for the real pipeline. |
 | "FPR below 9.5%" | **Not reproduced** | `results/lstm/authoritative_result.json` | Measured FPR is 1.0 at the shipped threshold. |
@@ -53,6 +54,39 @@ neither datasets nor LFS content.
 | CNN detection performance | **Partially recorded** | `models/cnn/test_metrics.csv` | Training-time metrics from the notebook, not an independent evaluation run. |
 
 ---
+
+### Triage baseline: current artifact state
+
+[`results/triage_eval_baseline.json`](../results/triage_eval_baseline.json) is a
+real measurement — 100 alerts, 100 live `phi4-mini` calls, no errors — but it
+was produced **before** `scripts/eval_triage.py` was extended to record
+FPR/FNR, latency percentiles and provenance. The committed artifact therefore
+carries precision, recall, F1, AUC-ROC, mean latency and the full confusion
+matrix, but not the newer fields.
+
+Measured on that run:
+
+| Metric | Value |
+|---|---|
+| Precision | 0.375 |
+| Recall | 1.000 |
+| F1 | 0.545 |
+| AUC-ROC | 0.788 |
+| Confusion matrix | TP 30 · FP 50 · TN 20 · FN 0 |
+| Mean latency | 8.69 s/alert |
+
+FPR (0.714) and FNR (0.000) above are arithmetic on that confusion matrix, not
+separate measurements. Regenerating the artifact with the full schema is one
+command (section 3) and takes roughly 15 minutes when the host answers at the
+~8.7 s/alert rate of the original run; the same run costs hours when the model
+is responding slowly, which is why the artifact was not regenerated in place.
+
+**What the numbers say:** the triager escalates 80 of 100 alerts. Recall is
+perfect because almost nothing is held back, and precision is 0.375 for the
+same reason. AUC-ROC of 0.788 says the confidence scores do carry signal, so
+the behaviour looks like a miscalibrated escalation threshold rather than an
+inability to rank. Against synthetic labels this is a pipeline demonstration,
+not a quality claim.
 
 ## 3. Reproduction commands
 
