@@ -77,6 +77,38 @@ is inferred from artifact statistics, **not** from a recorded training manifest:
 no training run manifest is checked in, so the provenance chain is
 evidence-based rather than certified. See *Limitations*.
 
+### Checkpoint identity and a Git LFS hazard
+
+`models/lstm/lstm_threat_model.keras` is declared Git LFS-tracked in
+`.gitattributes`, but its history shows it has been replaced twice outside that
+mechanism:
+
+| Commit | Effect on the file |
+|---|---|
+| `a52a91f` | Real 521,091-byte model added through Git LFS |
+| `4fd56d4` | Replaced by the 131-byte LFS **pointer**, committed as an ordinary blob |
+| `0461046` | Replaced by a **193,648-byte real Keras binary**, committed directly, bypassing LFS |
+
+The checkpoint on `main` today is therefore the 193,648-byte model,
+SHA-256 `584f49af…`, and `git lfs` reports
+`Encountered 1 file that should have been a pointer, but wasn't` on checkout.
+The authoritative result is generated against that model — the one the
+repository actually ships.
+
+This matters beyond tidiness. A checkout whose LFS state differs from another's
+yields a *different model under the same path*, so two people can run the same
+command and get different metrics. The artifact therefore records
+`checkpoint_sha256`, and `tests/evaluation/test_lstm_evaluation.py` asserts that
+the checkpoint on disk is the one the artifact was generated from, skipping only
+when the file is an unfetched LFS pointer and there is nothing to compare.
+
+Note also that the 193 KB checkpoint arrived in a commit titled "fix the agent
+error", with the preprocessing artifacts (`scaler.pkl`, `label_encoders.pkl`,
+`feature_config.json`) left unchanged. Its input shape `(20, 41)` matches, and
+it is evaluated through those artifacts, but **no record ties this checkpoint to
+a training run**. That is a provenance gap in the repository, not something this
+evaluation can close.
+
 ### Temporal limitations
 
 NSL-KDD rows carry no event timestamp and no stable session chronology. Row
@@ -179,8 +211,8 @@ threshold 0.01 (read from `models/lstm/threshold.json`):
 | F1 | 0.7256 |
 | False positive rate | 1.0000 |
 | False negative rate | 0.0000 |
-| ROC-AUC | 0.4534 |
-| PR-AUC | 0.5468 |
+| ROC-AUC | 0.5418 |
+| PR-AUC | 0.6065 |
 
 | Confusion matrix | |
 |---|---|
@@ -191,10 +223,10 @@ threshold 0.01 (read from `models/lstm/threshold.json`):
 
 | Latency (single-sequence, 200 sampled windows after warm-up) | |
 |---|---|
-| Average | 44.56 ms |
-| P50 | 43.30 ms |
-| P95 | 49.29 ms |
-| Throughput (batched, batch size 256) | 3,924 sequences/s |
+| Average | 44.84 ms |
+| P50 | 43.26 ms |
+| P95 | 52.78 ms |
+| Throughput (batched, batch size 256) | 3,810 sequences/s |
 
 Latency percentiles are measured one window at a time so they describe real
 single-request inference. Throughput is measured over the batched pass. Both are
@@ -207,16 +239,20 @@ than quoting this table.
 
 ### Reading these numbers honestly
 
-**The checkpoint does not discriminate on this corpus.** Three facts say so:
+**The checkpoint barely discriminates on this corpus.** Three facts say so:
 
-1. **ROC-AUC is 0.4534** — below 0.5, i.e. no better than chance, and in fact
-   marginally worse. ROC-AUC is threshold-free, so this is not a thresholding
-   artifact.
-2. **Output scores span 0.443–0.588** with a standard deviation of 0.015. The
-   model emits nearly the same probability for every input.
+1. **ROC-AUC is 0.5418** — only marginally above the 0.5 chance line. ROC-AUC is
+   threshold-free, so this measures the ranking the model produces, independent
+   of where the cut-off sits. There is a weak signal here, not a usable one.
+2. **Output scores span 0.388–0.527** with a standard deviation of 0.019. The
+   model emits nearly the same probability for every input, and its *maximum*
+   score over 22,525 windows is 0.527.
 3. **At the shipped threshold of 0.01, every window is labelled an attack.**
-   Recall 1.0 and FNR 0.0 are therefore vacuous — a constant "attack" classifier
-   scores identically — and the FPR of 1.0 is the same fact stated the other way.
+   Since the lowest score produced is 0.388, a 0.01 threshold cannot separate
+   anything. Recall 1.0 and FNR 0.0 are therefore vacuous — a constant "attack"
+   classifier scores identically — and the FPR of 1.0 is the same fact stated
+   the other way. The threshold in `models/lstm/threshold.json` is badly
+   miscalibrated for this checkpoint.
 
 Accuracy of 0.5693 is simply the attack base rate of the corpus (12,824 /
 22,525). It should not be read as 57% of anything being correctly identified.
@@ -238,10 +274,11 @@ change what ROC-AUC 0.4534 means.
 | Sequences | 11 | 22,525 |
 | Preprocessing | scaler fitted on a 140-row sample; categoricals as pandas `cat.codes` | the deployed encoders + scaler shipped with the checkpoint |
 | Input space matches the checkpoint? | **No** | Yes |
+| Checkpoint | `f3b80b9b…` (superseded, 521 KB) | `584f49af…` (current `main`, 193 KB) |
 | Accuracy / F1 | 0.4545 / 0.6250 | 0.5693 / 0.7256 |
 | FPR | 1.0 | 1.0 |
-| ROC-AUC | not reported | 0.4534 |
-| P50 / P95 latency | 17.80 / 17.80 ms (identical — a batch average) | 43.30 / 49.29 ms (measured per sequence) |
+| ROC-AUC | not reported | 0.5418 |
+| P50 / P95 latency | 17.80 / 17.80 ms (identical — a batch average) | 43.26 / 52.78 ms (measured per sequence) |
 | Claim scope | benchmark-only | benchmark-only |
 
 The two runs are **not** two readings of the same quantity. The earlier one fed

@@ -1,6 +1,6 @@
 # Release validation report
 
-Generated: 2026-10-10T14:33:10.234813+00:00
+Generated: 2026-10-10T14:42:56.967081+00:00
 
 This report is authoritative for this repository snapshot. It separates measured fixture smoke results from verified production claims.
 
@@ -19,7 +19,7 @@ This report is authoritative for this repository snapshot. It separates measured
 | LSTM FPR < 9.5% | 1.0 (22525 windows) | benchmark_only; sample adequacy=True |
 | Triage quality on verified labels | not_evaluable | Only constructed/synthetic triage labels exist; verified independent ground truth required by config. |
 | XAI stability / faithfulness | measured_fixture_smoke | Fixture-only; inspect per-explainer scores in JSON |
-| Complete pipeline ≈45 seconds | p50=0.5064182959999926s, p95=0.9737262896000174s | mock_pipeline_trace; claimed runtime unverified |
+| Complete pipeline ≈45 seconds | p50=0.5159810400000424s, p95=0.8821297500006948s | mock_pipeline_trace; claimed runtime unverified |
 | Analyst workload <3 minutes | 1.0 simulated minutes/alert | assumption_driven_simulation; no observed human measurements |
 
 ## LSTM metric details
