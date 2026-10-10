@@ -30,7 +30,7 @@ from src.orchestration.state import InvestigationState
 
 logger = logging.getLogger(__name__)
 
-NODE_SEQUENCE = ("ingest", "detect", "explain", "reason", "forensics", "report")
+NODE_SEQUENCE = ("ingest", "enrich", "detect", "explain", "reason", "forensics", "report")
 
 # How sure the reasoning layer must be before an alert is cheap-pathed past
 # forensics. Set high on purpose: the cost of skipping a real incident is far
@@ -84,6 +84,7 @@ def build_graph(
     graph = StateGraph(InvestigationState)
 
     graph.add_node("ingest", nodes.ingest)
+    graph.add_node("enrich", nodes.enrich)
     graph.add_node("detect", nodes.detect)
     graph.add_node("explain", nodes.explain)
     graph.add_node("reason", nodes.reason)
@@ -91,7 +92,8 @@ def build_graph(
     graph.add_node("report", nodes.report)
 
     graph.add_edge(START, "ingest")
-    graph.add_edge("ingest", "detect")
+    graph.add_edge("ingest", "enrich")
+    graph.add_edge("enrich", "detect")
     graph.add_edge("detect", "explain")
     graph.add_edge("explain", "reason")
     graph.add_conditional_edges(

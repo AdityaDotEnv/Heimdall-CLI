@@ -26,6 +26,7 @@ from src.orchestration.agents import (
     ForensicsAgent,
     ReportingAgent,
 )
+from src.orchestration.enrichment import EnrichmentAgent
 from src.orchestration.state import InvestigationState, NodeStatus, NodeTiming
 
 logger = logging.getLogger(__name__)
@@ -112,6 +113,7 @@ class InvestigationNodes:
         report_generator: Any = None,
         hallucination_guard: Any = None,
         detection_service: Any = None,
+        ti_client: Any = None,
         volatility_plugins: Sequence[str] = ("pslist", "netscan", "malfind", "modscan"),
     ) -> None:
         self.alert_store = alert_store
@@ -124,11 +126,13 @@ class InvestigationNodes:
         self.report_generator = report_generator
         self.hallucination_guard = hallucination_guard
         self.detection_service = detection_service
+        self.ti_client = ti_client
         self.volatility_plugins = tuple(volatility_plugins)
 
         # The nodes are adapters: LangGraph state plumbing and latency
         # recording live here, the actual responsibilities live on the agents,
         # so the graph and the crew can never drift apart.
+        self.enrichment_agent = EnrichmentAgent(ti_client=ti_client)
         self.detection_agent = DetectionAgent(
             detector=detector,
             explainer=explainer,
@@ -154,6 +158,33 @@ class InvestigationNodes:
             "alert": alert.model_dump(mode="json"),
             "__detail__": f"alert={alert.id} severity={alert.severity.value}",
         }
+
+    # --- enrich ----------------------------------------------------------- #
+
+    @timed_node("enrich")
+    def enrich(self, state: InvestigationState) -> NodeResult:
+        """Attach threat-intelligence context for the alert's indicators.
+
+        Enrichment is advisory. A provider outage, a rate limit or an alert
+        with nothing lookup-worthy all produce a skip, never an error -- the
+        investigation continues on the evidence it already has.
+        """
+        if not self.enrichment_agent.available:
+            return skipped("no threat-intel client configured")
+
+        alert = Alert.model_validate(state["alert"])
+        enrichment, problems = self.enrichment_agent.run(alert)
+
+        if not enrichment:
+            reason = "; ".join(problems) if problems else "no enrichable indicators on this alert"
+            return skipped(reason)
+
+        detail = (
+            f"indicators={enrichment['indicator_count']} "
+            f"flagged={enrichment['malicious_count']} "
+            f"cached={enrichment['cache_hits']}"
+        )
+        return {"enrichment": enrichment, "__detail__": detail}
 
     # --- detect ----------------------------------------------------------- #
 
