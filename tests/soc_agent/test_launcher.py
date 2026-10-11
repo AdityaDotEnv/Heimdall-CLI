@@ -9,11 +9,20 @@ start when something optional is missing.
 from __future__ import annotations
 
 import os
+import platform
 import re
 import subprocess
 from pathlib import Path
 
 import pytest
+
+# Heimdall-CLI.sh is a bash script; tests call bash directly.  On Windows,
+# bash is not a native executable and the WSL relay may not be available.
+# This suite is exclusively meaningful on Linux.
+pytestmark = pytest.mark.skipif(
+    platform.system() != "Linux",
+    reason="Launcher tests require bash; skip on non-Linux",
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 LAUNCHER = ROOT / "Heimdall-CLI.sh"

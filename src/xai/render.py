@@ -26,12 +26,34 @@ from __future__ import annotations
 import io
 from typing import TYPE_CHECKING, Sequence
 
-from rich.console import Console
-from rich.panel import Panel
-from rich.text import Text
-
 if TYPE_CHECKING:
+    from rich.console import Console as _Console
+    from rich.panel import Panel as _Panel
+    from rich.text import Text as _Text
     from src.models import FeatureAttribution, ThreatClassification
+
+
+def _rich():
+    """Return (Console, Panel, Text) — imported on first call and cached.
+
+    rich is a required runtime dependency (requirements.txt), but importing it
+    at module load time prevents test collection in environments where it has
+    not yet been installed.  Lazy import here keeps collection viable while
+    preserving identical behaviour for production code and installed dev
+    environments.
+    """
+    # Avoid the global-lookup overhead on subsequent calls by caching on the
+    # module's namespace directly.
+    if _rich._cache is None:
+        from rich.console import Console  # noqa: PLC0415
+        from rich.panel import Panel  # noqa: PLC0415
+        from rich.text import Text  # noqa: PLC0415
+        _rich._cache = (Console, Panel, Text)
+    return _rich._cache
+
+
+_rich._cache = None  # type: ignore[attr-defined]
+
 
 # -- constants -------------------------------------------------------------- #
 
@@ -76,9 +98,10 @@ def _bar(attribution: float, max_abs: float, width: int) -> str:
 
 def _attribution_lines(
     attributions: Sequence["FeatureAttribution"], bar_width: int
-) -> Text:
+) -> "_Text":
     """Build the indented, colour-coded, directional-arrow lines for each
     feature attribution (DESIGN.md information-hierarchy item 5)."""
+    _Console, _Panel, Text = _rich()
     max_abs = max((abs(fa.attribution) for fa in attributions), default=0.0)
 
     lines = Text()
@@ -141,6 +164,7 @@ def render_attributions(
         The rendered panel, including a trailing newline, ready to
         ``print()`` or write to a file.
     """
+    Console, Panel, Text = _rich()
     body = Text()
     if narrative:
         body.append(narrative, style="bright_white")
@@ -207,6 +231,7 @@ def print_explanation(
     ``--no-color`` (``color=False``) always forces plain text regardless of
     destination.
     """
+    Console, Panel, Text = _rich()
     title = f"Feature attributions \u2014 alert {classification.alert_id}"
     body = Text()
     if classification.explanation:

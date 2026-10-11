@@ -1,0 +1,76 @@
+# ==============================================================================
+# requirements-ci.txt
+#
+# Dependencies for the portable CI test job (ubuntu-latest, Python 3.11).
+# Excludes packages requiring system-level native libraries or optional ML
+# components not needed for the core unit-test suite.
+#
+# Excluded intentionally:
+#   libewf-python / pytsk3  — need apt install libewf-dev libtsk-dev;
+#                             exercised in the separate forensics CI job.
+#   tensorflow-cpu           — heavy; in Dockerfile.inference only.
+#   torch                    — heavy; in Dockerfile.inference only.
+#   shap                     — depends on torch.
+#   gdown / kaggle           — dataset download utilities only.
+#   volatility3              — needs memory image files; integration test only.
+#   regipy / LnkParse3      — Windows forensic registry / LNK parsers;
+#                             pulled transitively with disk forensics only.
+# ==============================================================================
+
+# Core
+pydantic>=2.7,<3
+pydantic-settings>=2.3,<3
+PyYAML>=6.0,<7
+requests>=2.31,<3
+
+# Storage
+SQLAlchemy>=2.0,<3
+psycopg[binary]>=3.1,<4
+
+# Threat intel caching (sqlite is zero-config default; redis is optional)
+redis>=5.0,<6
+
+# Testing
+pytest>=9.1,<10
+pytest-mock>=3.14,<4
+responses>=0.25,<1
+freezegun>=1.5,<2
+pytest-asyncio>=1.4.0,<2
+
+# ML detection layer (numpy + scikit-learn only; no TF/torch in this job)
+numpy>=1.24
+scikit-learn==1.6.1
+joblib>=1.3,<2
+
+# Model serving / inference API
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+httpx>=0.27,<1
+
+# Dataset preprocessing
+pandas>=2.2,<3
+pyarrow>=17.0,<18
+
+# Explainable AI (LIME only; SHAP/torch excluded from this job)
+lime>=0.2,<1
+matplotlib>=3.8,<4
+
+# Terminal interface
+rich>=13.7,<14
+prompt_toolkit>=3.0,<4
+
+# LLM reasoning layer
+# transformers is excluded from the CI install:
+#   - antares_client.py imports it lazily inside a method body with ImportError
+#     caught and re-raised as AntaresConfigError — no test requires it at import time.
+#   - No test file imports transformers directly.
+#   - The package is ~500 MB; including it on every CI run wastes runner time
+#     with zero coverage benefit for the portable unit-test suite.
+# Install manually when testing AntaresClient against the real Antares-350M model.
+
+# Forensic report rendering
+Jinja2>=3.1,<4
+
+# Orchestration state machine
+langgraph>=1.2,<2
+langgraph-checkpoint-sqlite>=3.1,<4

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import os
+import platform
 import stat
 import sys
 from datetime import datetime, timezone
@@ -247,6 +248,14 @@ def memory_image(tmp_path: Path) -> Path:
 
 
 class TestMemoryImageWorkflow:
+    # stub_vol creates an extensionless Unix shebang script and chmod's it
+    # executable — a pattern that only works on Linux/macOS.  Windows cannot
+    # execute extensionless files regardless of shebang or chmod bits.
+    pytestmark = pytest.mark.skipif(
+        platform.system() != "Linux",
+        reason="stub_vol shebang script requires a Unix OS; skip on non-Linux",
+    )
+
     def test_real_client_runs_the_standard_plugins(self, stub_vol: Path, memory_image: Path) -> None:
         from src.forensics.client import ForensicsClient
 

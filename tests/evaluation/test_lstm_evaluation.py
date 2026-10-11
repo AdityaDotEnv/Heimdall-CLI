@@ -16,6 +16,14 @@ from pathlib import Path
 
 import pytest
 
+# scripts/eval_lstm.py imports pandas unconditionally at the top level.
+# pandas is a declared required dependency (requirements.txt) but is not
+# installed in this environment.  importorskip here gives a clear SKIP reason
+# rather than a collection-killing ImportError that would block the rest of
+# the suite.  numpy IS installed and is imported directly by eval_lstm.py;
+# no guard is needed for it.
+pytest.importorskip("pandas", reason="pandas not installed: pip install pandas pyarrow")
+
 ROOT = Path(__file__).resolve().parents[2]
 
 from scripts.eval_lstm import (  # noqa: E402

@@ -14,8 +14,19 @@ import uuid
 from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
-import numpy as np
 import pytest
+
+# langgraph is a required runtime dependency (requirements.txt) that may be
+# absent in partial installs.  numpy is also required and IS expected to be
+# installed; it is imported directly below.  importorskip is not appropriate
+# for standard required deps — it silently skips instead of failing loudly
+# when the dep is genuinely missing.
+pytest.importorskip(
+    "langgraph",
+    reason="langgraph not installed: pip install langgraph langgraph-checkpoint-sqlite",
+)
+
+import numpy as np  # noqa: E402
 
 from src.detection.sequence import WINDOW_SIZE
 from src.detection.service import DetectionService

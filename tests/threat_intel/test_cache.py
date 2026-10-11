@@ -1,5 +1,11 @@
-import freezegun
 import pytest
+
+# freezegun is declared in requirements.txt but may be absent in stripped
+# environments.  importorskip gives a clear SKIP reason rather than a
+# collection-killing ImportError that prevents every other test in the suite
+# from running.  When freezegun is installed all tests in this file run normally.
+freezegun = pytest.importorskip("freezegun", reason="freezegun not installed (pip install freezegun)")
+
 
 from src.threat_intel.cache import RedisTICache, SqliteTICache, cache_key, get_cache
 

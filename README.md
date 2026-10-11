@@ -32,7 +32,7 @@ The agent works in layers, each with a specific responsibility:
 
 **Reasoning** — a locally running large language model reads the detection output, the explanation, and recent related alerts, then reasons through the Kersten four-stage triage process: relevance, history, log correlation, and IOC extraction. It produces a verdict, a confidence level, and recommended next steps.
 
-**Forensics** — when the reasoning layer flags something serious, the agent automatically runs memory and disk forensics using Volatility3 and Autopsy, reconstructs an attack timeline, and generates a report.
+**Forensics** — when the reasoning layer flags something serious, the agent automatically runs memory and disk forensics using Volatility3, pytsk3, and libewf, reconstructs an attack timeline, and generates a report.
 
 **Interface** — everything is accessible through a conversational terminal interface. You can ask questions in plain English: "what triggered this alert?", "show me the last five high-severity events", "run a full investigation on this host".
 
@@ -155,20 +155,42 @@ bash scripts/start_services.sh
 
 This starts the WSL2 Wazuh manager, refreshes the cross-boundary alert-file permissions, starts PostgreSQL and Ollama if needed, validates the environment, ingests any pending alerts, and launches the agent. Run `.\scripts\start_services.ps1 -SkipOllama` if `OLLAMA_HOST` points at a teammate's machine instead of localhost.
 
-### 2. Docker Compose (Optional)
+### 2. Dependency Tiers & Execution
 
-Alternatively, spin up the entire infrastructure via containers. This includes the agent, which starts its own interactive REPL.
+Heimdall-CLI dependencies are structured into distinct sets to handle ML frameworks, optional forensic extensions, and platform constraints:
 
-```bash
-docker compose up -d
-```
+- **Complete Installation (`requirements.txt`)**: Installs core orchestration, local storage, terminal interface, ML detection (TensorFlow/PyTorch/scikit-learn), explainable AI (SHAP/LIME), and dataset tooling.
+- **Lightweight Terminal Agent (`requirements-agent.txt`)**: Installs the orchestration engine, terminal REPL (`prompt_toolkit`, `rich`), HTTP client (`httpx`), and storage drivers, omitting heavy ML runtimes when using a remote inference API.
+- **CI Dependency Manifest (`requirements-ci.txt`)**: Curated dependency list used in automated GitHub Actions testing on Ubuntu runners without requiring native C-extensions or pre-compiled GPU libraries.
+- **Native Forensic Dependencies**: Disk image analysis requires native system packages (`libewf-dev`, `libtsk-dev`) before installing Python bindings (`libewf-python`, `pytsk3`). These libraries are native to Linux and are not supported on Windows.
+- **External Services**:
+  - **Wazuh Manager**: Ingests alerts directly from `alerts.json` (no OpenSearch/Indexer required).
+  - **PostgreSQL**: Optional persistent database for `AlertStore` and `ConflictStore` via `POSTGRES_DSN` (falls back to local SQLite when omitted).
+  - **Ollama**: Local LLM server hosting `phi4-mini` and secondary validator models.
 
-To interact with the agent's terminal interface (`heimdall>`), attach to its container:
+### 3. Investigation State & Checkpoint Persistence
 
-```bash
-docker attach soc-agent
-```
-(Press `Ctrl+P, Ctrl+Q` to detach without stopping the agent, or type `quit`).
+LangGraph workflows maintain resumable state across restarts using an embedded SQLite checkpointer (`src/orchestration/graph.py`):
+- **Default Path**: Stored in a durable user state directory:
+  - Linux: `$XDG_STATE_HOME/heimdall/checkpoints.db` (or `~/.local/state/heimdall/checkpoints.db`)
+  - Windows: `%LOCALAPPDATA%\heimdall\checkpoints.db`
+- **Override**: Configure `CHECKPOINT_DB_PATH` in `.env` or system environment. Volatile `/tmp` paths are avoided by default to guarantee state survival across reboots.
+
+### 4. Verification & Testing
+
+- **Verify Test Collection**:
+  ```bash
+  python -m pytest --collect-only -q
+  ```
+- **Run Portable Test Suite**:
+  ```bash
+  pytest -q --ignore=tests/forensics/test_disk.py --ignore=tests/forensics/test_disk_integration.py --ignore=tests/forensics/test_memlabs_integration.py
+  ```
+- **Verify Checkpoint Persistence**:
+  ```bash
+  pytest tests/orchestration/test_checkpoint_path.py -v
+  ```
+*(Note: Linux CI executes a two-job workflow in `.github/workflows/ci.yml` separating portable unit tests from native forensic C-extension tests; Linux CI verification runs remotely on push).*
 
 ---
 
@@ -183,7 +205,7 @@ docker attach soc-agent
 | Threat intelligence enrichment (AbuseIPDB, URLScan.io, OTX) | `src/threat_intel` | ✅ |
 | Network traffic capture (tshark → CICIDS2017-shaped flows) | `src/network` | ✅ |
 
-Full test suite is clean: `pytest -q` → all green, no known failures.
+Verified test status: `python -m pytest --collect-only -q` passes cleanly with 0 errors across platforms. The portable test suite passes with 0 failures on Windows (with platform-specific Linux shell/container tests cleanly skipped). Native disk forensic tests run in dedicated Linux CI with `libewf-dev` and `libtsk-dev` installed.
 (`tests/test_wazuh_client.py` tested a REST-based `get_alerts()` method
 from before the project switched to file-based alert ingestion — see the
 note above — and was removed rather than resurrecting that approach.)
@@ -217,7 +239,7 @@ are both complete. Milestone 4 (LLM Reasoning Layer) is in progress.
 | `LLMClient` (retry, timeout, token-usage logging) | `src/reasoning/llm_client.py` | ✅ |
 | Antares-350M agent loop (sandboxed terminal execution) | `src/reasoning/antares_client.py`, `src/reasoning/sandbox.py` | ✅ |
 | Model selection config (`primary=phi4-mini`, `validator=cisco-antares-350m`) | `src/config/settings.py` | ✅ |
-| Ollama pulls models automatically on startup | `scripts/ollama-entrypoint.sh` | ✅ |
+| Ollama pulls models automatically on startup | `Heimdall-CLI.sh` / `scripts/check_env.py` | ✅ |
 | Cross-alert campaign correlation | `src/reasoning/campaign_correlator.py` | ✅ |
 | Chain-of-thought triage reasoning over detection + XAI output | `src/reasoning/triage.py`, `src/reasoning/triage_prompts.py` | ✅ |
 | LLM response validation / hallucination guard (dual-model arbitration, audit log) | `src/reasoning/hallucination_guard.py` | ✅ |
@@ -326,11 +348,6 @@ python scripts/run_inference_service.py            # 0.0.0.0:8000
 python scripts/run_inference_service.py --port 8001 --reload   # dev mode
 ```
 
-**Docker (optional):**
-
-```bash
-docker compose up -d inference
-```
 
 **Endpoints:**
 

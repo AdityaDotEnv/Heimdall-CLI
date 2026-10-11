@@ -1,4 +1,16 @@
-from src.reasoning.sandbox import SandboxExecutor
+import platform
+
+import pytest
+
+# SandboxExecutor hardcodes PATH=/usr/bin:/bin and calls Unix utilities that
+# are not present at those locations on Windows.  The sandbox is a
+# Linux-container-only component; these tests are not meaningful on Windows.
+pytestmark = pytest.mark.skipif(
+    platform.system() != "Linux",
+    reason="SandboxExecutor uses Unix-only PATH and commands; skip on non-Linux",
+)
+
+from src.reasoning.sandbox import SandboxExecutor  # noqa: E402
 
 
 def make_repo(tmp_path):

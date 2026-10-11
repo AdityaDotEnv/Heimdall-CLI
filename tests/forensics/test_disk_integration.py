@@ -11,6 +11,12 @@ from pathlib import Path
 
 import pytest
 
+# src.forensics.disk requires pyewf (libewf-python), a C extension that needs
+# the libewf-dev system package.  These tests are classified as integration
+# tests (they also require DISK_FORENSICS_TEST_IMAGE_PATH) and are skipped in
+# any environment where the native library is not present.
+pytest.importorskip("pyewf", reason="pyewf not installed (apt install libewf-dev && pip install libewf-python)")
+
 from src.forensics.disk import DiskForensicsClient
 from src.models import DiskForensicResult
 
