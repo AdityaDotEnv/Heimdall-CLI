@@ -137,8 +137,8 @@ The CI workflow (`.github/workflows/ci.yml`) executes two distinct jobs on Ubunt
 ### Persistent Checkpoint Storage
 - LangGraph investigation graphs use SQLite checkpoint persistence (`sqlite_checkpointer` in `src/orchestration/graph.py`).
 - The default database path is determined by `default_checkpoint_path()`:
-  - **Linux**: `$XDG_STATE_HOME/heimdall/checkpoints.db` (or `~/.local/state/heimdall/checkpoints.db`).
-  - **Windows**: `%LOCALAPPDATA%\heimdall\checkpoints.db`.
+  - **Linux**: `$XDG_STATE_HOME/heimdall/investigations.db` (or `~/.local/state/heimdall/investigations.db`).
+  - **Windows**: `%LOCALAPPDATA%\heimdall\investigations.db`.
   - **Override**: Explicitly set via `CHECKPOINT_DB_PATH`.
 - Checkpoint paths must never default to volatile `/tmp` directories so investigations survive system restarts.
 
