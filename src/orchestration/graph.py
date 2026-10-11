@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import os
+import platform
 import sqlite3
 import uuid
 from collections.abc import Iterator, Sequence
@@ -29,6 +31,47 @@ from src.orchestration.nodes import InvestigationNodes
 from src.orchestration.state import InvestigationState
 
 logger = logging.getLogger(__name__)
+
+
+def default_checkpoint_path() -> Path:
+    """Return a persistent, platform-appropriate path for the SQLite checkpoint DB.
+
+    Priority (highest to lowest):
+    1. ``CHECKPOINT_DB_PATH`` environment variable — lets operators redirect to
+       a dedicated volume, shared NFS mount, or tmpfs for testing.
+    2. XDG_STATE_HOME on Linux / WSL (XDG Base Directory specification).
+    3. ~/Library/Application Support/heimdall on macOS.
+    4. %LOCALAPPDATA%\\heimdall on Windows.
+    5. ~/.local/state/heimdall — universal fallback.
+
+    The chosen directory is created if it does not already exist.  The DB
+    filename is always ``investigations.db``.
+
+    ``/tmp`` is deliberately not the default: tmpfs and Linux tmp-cleanup daemons
+    (systemd-tmpfiles) erase it on reboot, invalidating in-progress checkpoints
+    and making the restart-resume guarantee impossible to honour by default.
+    """
+    env_override = os.environ.get("CHECKPOINT_DB_PATH")
+    if env_override:
+        path = Path(env_override)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return path
+
+    system = platform.system()
+    if system == "Windows":
+        local_app_data = os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local"
+        base = Path(local_app_data) / "heimdall"
+    elif system == "Darwin":
+        base = Path.home() / "Library" / "Application Support" / "heimdall"
+    else:
+        # Linux, WSL, and other POSIX systems — follow XDG Base Directory spec.
+        # XDG_STATE_HOME is the right location for mutable machine state that
+        # should survive a session but is not user-facing data (XDG_DATA_HOME).
+        xdg_state = os.environ.get("XDG_STATE_HOME") or (Path.home() / ".local" / "state")
+        base = Path(xdg_state) / "heimdall"
+
+    base.mkdir(parents=True, exist_ok=True)
+    return base / "investigations.db"
 
 NODE_SEQUENCE = ("ingest", "enrich", "detect", "explain", "reason", "forensics", "report")
 
@@ -111,16 +154,25 @@ def build_graph(
 
 
 @contextlib.contextmanager
-def sqlite_checkpointer(path: str | Path = "investigations.db") -> Iterator[Any]:
+def sqlite_checkpointer(path: str | Path | None = None) -> Iterator[Any]:
     """A durable checkpointer backed by SQLite.
 
-    The connection is opened with ``check_same_thread=False`` because
-    LangGraph may touch it from a worker thread, and closed on exit so the
-    database file is not left locked.
-    """
-    from langgraph.checkpoint.sqlite import SqliteSaver
+    ``path`` defaults to :func:`default_checkpoint_path` — a persistent,
+    platform-appropriate location that survives reboots.  Pass an explicit path
+    to redirect (e.g. ``tmp_path / 'test.db'`` in tests).
 
-    connection = sqlite3.connect(str(path), check_same_thread=False)
+    The connection is opened with ``check_same_thread=False`` because LangGraph
+    may touch it from a worker thread.  It is closed on exit so the database
+    file is not left locked after the context manager exits.
+    """
+    from langgraph.checkpoint.sqlite import SqliteSaver  # noqa: PLC0415
+
+    resolved = Path(path) if path is not None else default_checkpoint_path()
+    # Ensure the parent exists; default_checkpoint_path() already does this,
+    # but an explicit caller-supplied path might not.
+    resolved.parent.mkdir(parents=True, exist_ok=True)
+
+    connection = sqlite3.connect(str(resolved), check_same_thread=False)
     try:
         yield SqliteSaver(connection)
     finally:
