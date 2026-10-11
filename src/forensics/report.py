@@ -22,7 +22,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Protocol
 
-from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from src.models.alert import Alert
 from src.models.forensic_report import (
@@ -215,6 +214,11 @@ class ReportGenerator:
     ) -> None:
         self.llm_client = llm_client
         self.model = model
+        # jinja2 is only required for HTML rendering (to_html).  Importing it
+        # here rather than at module level avoids breaking test collection of
+        # pure-Python forensics tests (report, timeline, IOC extraction) in
+        # environments where jinja2 has not yet been installed.
+        from jinja2 import Environment, FileSystemLoader, select_autoescape  # noqa: PLC0415
         self.environment = Environment(
             loader=FileSystemLoader(str(template_dir)),
             autoescape=select_autoescape(["html", "j2", "html.j2"], default=True),

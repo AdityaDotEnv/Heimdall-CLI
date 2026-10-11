@@ -468,7 +468,7 @@ def main() -> None:
     else:
         log.warning("WAZUH_ALERTS_JSON_PATH not set — alert file reader disabled")
 
-    from src.orchestration.graph import build_graph, sqlite_checkpointer, InvestigationRunner
+    from src.orchestration.graph import build_graph, sqlite_checkpointer, InvestigationRunner, default_checkpoint_path
 
     console.print(
         "[bold green]Agent ready.[/bold green] "
@@ -490,7 +490,11 @@ def main() -> None:
     from rich.prompt import Prompt
     from src.models.alert import Alert
 
-    db_path = os.environ.get("CHECKPOINT_DB_PATH", "/tmp/investigations.db")
+    # default_checkpoint_path() selects a persistent OS-appropriate location
+    # (XDG_STATE_HOME on Linux, %LOCALAPPDATA% on Windows) and respects the
+    # CHECKPOINT_DB_PATH env override.  /tmp is deliberately avoided: on Linux
+    # systemd-tmpfiles erases it on reboot, losing in-progress investigations.
+    db_path = default_checkpoint_path()
     with sqlite_checkpointer(db_path) as checkpointer:
         app = build_graph(nodes, checkpointer=checkpointer)
         runner = InvestigationRunner(app)
