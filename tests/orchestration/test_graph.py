@@ -12,6 +12,13 @@ from datetime import datetime, timezone
 
 import pytest
 
+# All tests in this file run the compiled LangGraph state machine.  langgraph
+# is a required runtime dependency (requirements.txt) but may be absent in
+# stripped environments.  importorskip gives a clean SKIP with a reason instead
+# of a collection-killing ImportError that prevents the rest of the suite from
+# running.
+pytest.importorskip("langgraph", reason="langgraph not installed (pip install langgraph langgraph-checkpoint-sqlite)")
+
 from src.models.alert import Alert, Severity
 from src.models.triage_result import TriageResult, TriageVerdict
 from src.orchestration import (

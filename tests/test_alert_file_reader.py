@@ -218,21 +218,24 @@ class TestMalformedLines:
 
     def test_completed_line_picked_up_next_poll(self, alerts_path, state_path):
         good = json.dumps(_raw_alert("a1"))
-        with open(alerts_path, "w", encoding="utf-8") as fh:
-            fh.write(good + "\n")
-            fh.write('{"id": "a2", "rule": {"level": 5}, incomplete')
+        good_bytes = (good + "\n").encode("utf-8")
+        with open(alerts_path, "wb") as fh:
+            fh.write(good_bytes)
+            fh.write(b'{"id": "a2", "rule": {"level": 5}, incomplete')
 
         reader = AlertFileReader(str(alerts_path), state_path=str(state_path))
         first = reader.read_new_alerts()
         assert [a.id for a in first] == ["a1"]
 
         # "Wazuh" finishes writing the line on the next log flush.
-        with open(alerts_path, "r+", encoding="utf-8") as fh:
-            fh.seek(0, os.SEEK_END)
-            # Overwrite the incomplete tail with a complete line.
-            fh.seek(len(good) + 1)
+        # Use binary mode so the byte-level seek is platform-independent
+        # (text-mode tell()/seek() returns CRLF-adjusted values on Windows
+        # that differ from the raw byte offset the reader expects).
+        complete_line = (json.dumps(_raw_alert("a2", level=5)) + "\n").encode("utf-8")
+        with open(alerts_path, "r+b") as fh:
+            fh.seek(len(good_bytes))  # position right after the completed first line
             fh.truncate()
-            fh.write(json.dumps(_raw_alert("a2", level=5)) + "\n")
+            fh.write(complete_line)
 
         second = reader.read_new_alerts()
 
