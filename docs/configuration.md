@@ -134,6 +134,14 @@ sudo setcap cap_net_raw,cap_net_admin+eip $(readlink -f $(which dumpcap))
 
 ---
 
+## Investigation Checkpoint Persistence
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `CHECKPOINT_DB_PATH` | No | Platform state dir | Path to the SQLite database where LangGraph saves node execution state. Defaults to `%LOCALAPPDATA%\heimdall\checkpoints.db` on Windows or `$XDG_STATE_HOME/heimdall/checkpoints.db` (`~/.local/state/heimdall/checkpoints.db`) on Linux. Set explicitly to override. Volatile `/tmp` paths are avoided by default so investigations survive reboots. |
+
+---
+
 ## Agent service
 
 | Variable | Required | Default | Description |

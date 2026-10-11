@@ -92,7 +92,7 @@
 │    · Running processes · Network connections                           │
 │    · Injected code / unsigned modules                                  │
 │                                                                         │
-│  Disk forensics: Autopsy-CLI / disk_forensics.py                       │
+│  Disk forensics: pytsk3 + libewf / disk_forensics.py                   │
 │    · Filesystem traversal (1 MiB chunks, 500k-record cap)              │
 │    · Deleted file recovery · Timeline reconstruction                   │
 │    · Evidence sidecar (.forensics.jsonl) for overflow                  │
@@ -196,7 +196,7 @@ Synthesises detection + explanation output into a triage decision, replicating t
 Deep investigation triggered automatically when the reasoning layer produces a non-benign verdict above the configured threshold (default: skip forensics only on benign ≥ 0.85 confidence).
 
 - **Memory forensics** via Volatility3: running processes, network connections, injected code, unsigned modules.
-- **Disk forensics** via Autopsy-CLI / `disk_forensics.py`: filesystem traversal, deleted file recovery, timeline reconstruction. Supports E01, raw, DD, IMG formats. Streams recovered content to avoid loading images into RAM.
+- **Disk forensics** via pytsk3 and libewf (`libewf-python` / `pyewf`) / `disk_forensics.py`: filesystem traversal, deleted file recovery, timeline reconstruction. Supports E01, raw, DD, IMG formats. Streams recovered content to avoid loading images into RAM. Configuration setting `autopsy_cli_bin` is retained for optional external integrations.
 - The LLM reasoning layer generates an executive summary from the raw forensic findings.
 
 ### Layer 6 — Orchestration
@@ -208,11 +208,11 @@ Coordinates all layers into a coherent, resumable workflow.
 - **LangGraph** state machine: `ingest → detect → explain → reason → [forensics] → report`. State is typed (`InvestigationState`), checkpointed to SQLite after every node.
 - **Routing:** `route_after_reason` evaluates `TriageVerdict` and confidence. Only an explicit `BENIGN` verdict at ≥ 0.85 confidence skips forensics. A missing verdict, a failed reasoning step, or a low-confidence benign call all route into forensics.
 - **`interrupt_before`**: any node can be configured to halt before execution, allowing an analyst to review before expensive steps.
-- **CrewAI** defines four specialised roles (`DetectionAgent`, `AnalysisAgent`, `ForensicsAgent`, `ReportingAgent`) with distinct optimisation targets (speed/recall, precision/explainability, completeness, presentation).
+- **Specialised agent roles** (`DetectionAgent`, `AnalysisAgent`, `ForensicsAgent`, `ReportingAgent` in `src/orchestration/agents.py`) define distinct optimisation targets (speed/recall, precision/explainability, completeness, presentation).
 
 ### Layer 7 — Natural language interface
 
-**Modules:** `agent/`
+**Modules:** `src/cli/`, `src/soc_agent/`, `agent/`
 
 Terminal REPL built on `prompt_toolkit` (input) and `Rich` (output). Routes recognised intents to the appropriate pipeline component. Passes free-form questions to the LLM reasoning layer with the current alert context.
 
@@ -267,7 +267,7 @@ At every stage, intermediate outputs are persisted. An analyst can inspect not j
 | BENIGN_SKIP_CONFIDENCE = 0.85 | Cost of missing a real incident >> cost of running unnecessary forensics |
 | Separate `AntaresClient` from `LLMClient` | Antares uses a multi-turn chat-template + tool-call loop; the shape does not fit `LLMClient.generate()` |
 | Third model role for hallucination guard | Antares is narrow-purpose (CWE localisation); it cannot produce a triage arbitration verdict |
-| SQLite checkpoint for LangGraph | Zero-config durability; interrupted investigations resume from last node, not from start |
+| SQLite checkpoint for LangGraph | Zero-config durability in persistent user state directory (`~/.local/state/heimdall/` or `%LOCALAPPDATA%\heimdall\`, overridable via `CHECKPOINT_DB_PATH`); interrupted investigations resume across reboots |
 | No active response capability | Automated remediation in a security context requires a validation level beyond this project's scope |
 
 ---
@@ -282,4 +282,4 @@ At every stage, intermediate outputs are persisted. An analyst can inspect not j
 | LLM reasoning | `src/reasoning` | ✅ Complete (M4) |
 | Forensic investigation | `src/forensics`, `disk_forensics.py` | ✅ Complete (M5) |
 | Orchestration | `src/orchestration` | ✅ Complete (M6) |
-| NLI / terminal interface | `agent/` | 🔄 Placeholder — full REPL wiring in progress |
+| NLI / terminal interface | `src/cli`, `src/soc_agent`, `agent/` | ✅ Complete |
