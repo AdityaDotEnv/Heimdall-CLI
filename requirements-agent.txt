@@ -1,13 +1,13 @@
 # ==============================================================================
 # requirements-agent.txt
 #
-# Slim dependency set for the terminal agent image (Dockerfile).
+# Slim dependency set for the terminal agent runtime.
 # Excludes the heavy ML stack (torch, tensorflow-cpu, scikit-learn, shap,
-# lime, pyarrow, libewf, pytsk3) — those only belong in Dockerfile.inference.
+# lime, pyarrow, libewf, pytsk3).
 #
 # The agent communicates with the inference service via HTTP (/classify) and
-# with Ollama via HTTP (LLMClient / AntaresClient), so it never imports
-# torch or tensorflow directly.
+# with Ollama via HTTP (LLMClient / AntaresClient), so it does not import
+# torch, tensorflow, or native forensic bindings directly.
 # ==============================================================================
 
 # Core
@@ -31,6 +31,10 @@ httpx>=0.27,<1
 
 # Terminal interface
 rich>=13.7,<14
+
+# REPL history, tab completion, and syntax highlighting (src/cli/repl.py).
+# The REPL falls back to stdlib input() if absent, but the experience degrades.
+prompt_toolkit>=3.0,<4
 
 # Orchestration state machine
 langgraph>=1.2,<2
