@@ -79,7 +79,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-ci.txt
           # Native forensic packages — only installable after system libs above.
-          pip install libewf-python==20240506 pytsk3==20260715 regipy>=5.2,<6 LnkParse3>=1.4,<2
+          python -m pip install \
+            "libewf-python==20240506" \
+            "pytsk3==20260715" \
+            "regipy>=5.2,<6" \
+            "LnkParse3>=1.4,<2"
 
       - name: Verify collection including forensic modules
         run: pytest --collect-only -q
