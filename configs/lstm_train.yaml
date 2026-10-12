@@ -1,0 +1,52 @@
+# Training & calibration configuration for LSTM Threat Detector (Phase 3).
+schema_version: 1
+
+data:
+  raw_source: "data/raw/nslkdd/KDDTrain+.txt"
+  held_out_test: "data/raw/nslkdd/KDDTest+.txt"
+  dedup_before_split: true
+  val_fraction_of_train: 0.15
+  stratify_by: "attack_category"
+  min_category_samples_in_val: 1
+  seed: 42
+  multi_seeds: [1, 2, 3, 4, 5]
+
+preprocessing:
+  window_size: 20
+  window_stride: 1
+  label_strategy: "last_event"
+  feature_count: 41
+  partition_aware: true
+  categorical_columns:
+    - "protocol_type"
+    - "service"
+    - "flag"
+
+model:
+  architecture: "sequential_lstm"
+  input_shape: [20, 41]
+  grid:
+    units: [32, 64]
+    dropout: [0.2, 0.4]
+    loss: ["binary_crossentropy"]
+    learning_rate: [0.001]
+  training:
+    epochs: 50
+    batch_size: 128
+    early_stopping:
+      monitor: "val_pr_auc"
+      patience: 10
+      restore_best_weights: true
+    class_weight: "balanced"
+
+threshold:
+  primary_rule: "max_recall_at_fpr_budget"
+  fpr_budget: 0.095
+  secondary_rules:
+    - "best_f1"
+    - "youden_j"
+  source_split: "validation"
+
+window_ablation:
+  sizes: [1, 10, 20]
+  diagnostic_only: true

@@ -496,6 +496,7 @@ def compute_metrics(
         "positive_sequence_count": int(truth.sum()),
         "negative_sequence_count": int(len(truth) - truth.sum()),
         "decision_threshold": float(threshold),
+        "degenerate_classifier": bool(int(tn) == 0 or int(tp) == 0),
     }
 
     # ROC-AUC / PR-AUC need both classes present; they are threshold-free and
@@ -774,8 +775,19 @@ def main() -> int:
     threshold_source = "config"
     threshold_path = resolve_path(model_cfg["threshold_file"]) if model_cfg.get("threshold_file") else None
     if threshold_path and threshold_path.is_file():
-        threshold = float(json.loads(threshold_path.read_text(encoding="utf-8")).get("threshold", threshold))
+        t_data = json.loads(threshold_path.read_text(encoding="utf-8"))
+        threshold = float(t_data.get("threshold", threshold))
         threshold_source = relative_to_repo(threshold_path)
+
+        # Provenance verification: if threshold carries checkpoint_sha256, verify match
+        t_ckpt_sha = t_data.get("checkpoint_sha256")
+        if t_ckpt_sha:
+            actual_ckpt_sha = compute_sha256(checkpoint_path)
+            if t_ckpt_sha.lower() != actual_ckpt_sha.lower():
+                raise EvaluationError(
+                    f"Threshold provenance mismatch: {threshold_path} was calibrated for checkpoint "
+                    f"{t_ckpt_sha}, but evaluating against {actual_ckpt_sha}"
+                )
     if not 0.0 <= threshold <= 1.0:
         raise EvaluationError(f"Decision threshold must lie in [0, 1]; got {threshold}")
 
