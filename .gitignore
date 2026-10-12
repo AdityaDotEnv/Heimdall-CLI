@@ -61,6 +61,8 @@ models/*
 !models/cnn/*.json
 !models/cnn/*.csv
 !models/cnn/*.pt
+!models/antares/
+!models/antares/*
 
 # Datasets — never commit raw or processed data
 data/raw/
