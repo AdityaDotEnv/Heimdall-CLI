@@ -1,3 +1,4 @@
 models/lstm/lstm_threat_model.keras filter=lfs diff=lfs merge=lfs -text
 data/processed/**/*.parquet filter=lfs diff=lfs merge=lfs -text
 data/processed/**/*.pkl filter=lfs diff=lfs merge=lfs -text
+models/cnn/*.pt filter=lfs diff=lfs merge=lfs -text

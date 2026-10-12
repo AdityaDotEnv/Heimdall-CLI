@@ -1,0 +1,61 @@
+# Evaluation split configuration -- single source of truth for all
+# evaluation scripts and Colab notebooks.
+#
+# Consumed by: src/evaluation/splits.py, scripts/audit_splits.py,
+#              notebooks/colab/01_split_audit.ipynb
+schema_version: 1
+
+global:
+  random_seed: 42
+  multi_seeds: [1, 2, 3, 4, 5]
+  positive_class: "attack"   # label=1
+  dedup_precision: 6          # round floats to 6 decimals before hashing
+
+splits:
+  nslkdd:
+    strategy: "predefined"
+    # NSL-KDD has a fixed train/test split by dataset construction.
+    # We split KDDTrain+ into train/val; KDDTest+ is the held-out test.
+    train_source: "KDDTrain+"
+    test_source: "KDDTest+"
+    val_fraction_of_train: 0.15
+    stratify_by: "attack_category"
+    dedup_before_split: true
+    window:
+      size: 20
+      stride: 1
+      label_strategy: "last_event"
+      partition_aware: true  # windows must not cross partition boundaries
+
+  cicids2017:
+    strategy: "random_stratified"
+    train_fraction: 0.70
+    val_fraction: 0.15
+    test_fraction: 0.15
+    stratify_by: "label"
+    dedup_before_split: true
+    grouped_split:
+      enabled: true
+      group_key: "source_file"  # if available from per-day CSV files
+      fallback: "random_stratified"
+
+metrics:
+  binary:
+    - confusion_matrix
+    - accuracy
+    - precision
+    - recall
+    - f1
+    - roc_auc
+    - pr_auc
+    - fpr
+    - fnr
+    - support
+  per_class: true
+  per_attack_category: true
+  bootstrap:
+    enabled: true
+    n_iterations: 1000
+    confidence_level: 0.95
+    seed: 42
+

@@ -261,7 +261,7 @@ This is reported rather than tuned away. The purpose of this issue is the
 strongest *defensible* evaluation, not the most impressive number. The
 checkpoint is a demo-grade artifact; raising its quality is model work, out of
 scope here, and no threshold search or metric selection in this document would
-change what ROC-AUC 0.4534 means.
+change what ROC-AUC 0.5418 means.
 
 ---
 
@@ -327,7 +327,7 @@ the next.
   config hash, evaluation-script hash and repository commit.
 - Single-sequence inference latency on this host is **measured**, not estimated.
 - On this benchmark the checkpoint **does not discriminate** between benign and
-  attack sequences (ROC-AUC 0.4534).
+  attack sequences (ROC-AUC 0.5418).
 
 ### What this evaluation DOES NOT demonstrate
 

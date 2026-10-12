@@ -42,6 +42,7 @@ Thumbs.db
 # Jupyter
 .ipynb_checkpoints/
 *.ipynb
+!notebooks/colab/*.ipynb
 
 # ML models and weights — too large for git, use git-lfs or store separately
 models/*

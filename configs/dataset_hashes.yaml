@@ -1,0 +1,29 @@
+# Dataset SHA256 hashes -- populated by Colab notebooks.
+# Do NOT edit manually; use scripts/ingest_colab_bundle.py.
+#
+# The SHA256 for KDDTest+.txt is already known from the committed copy.
+# All other hashes will be filled when the corresponding Colab notebook
+# downloads and processes the dataset.
+schema_version: 1
+
+datasets:
+  nslkdd:
+    KDDTrain+.txt:
+      sha256: "pending Colab run"
+      source: "Kaggle mirror via scripts/download_datasets.sh"
+      rows: null
+    KDDTest+.txt:
+      sha256: "fa46b0935342616aa83b7c2578db355b6a7aaabbc492248172c7a1e8b7ab8f84"
+      source: "Committed at data/raw/nslkdd/KDDTest+.txt"
+      rows: 22544
+  cicids2017:
+    combined:
+      sha256: "pending Colab run"
+      source: "Kaggle mirror"
+      rows: null
+  unswnb15:
+    combined:
+      sha256: "pending Colab run"
+      source: "Kaggle mirror or official UNSW site"
+      rows: null
+
