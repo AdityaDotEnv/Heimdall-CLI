@@ -505,6 +505,13 @@ before you need the model, not the day of.
    ollama cp hf.co/DevQuasar/fdtn-ai.antares-350m-GGUF cisco-antares-350m
    ```
 
+   **Path C — load from repo Git LFS weights (fastest, no HF account required):**
+
+   ```bash
+   git lfs pull --include="models/antares/*"
+   ollama create cisco-antares-350m -f models/antares/Modelfile
+   ```
+
    Path B skips the gating/review wait entirely, since it's a third-party
    repo, not the original gated one — useful for unblocking local dev
    while an access request is pending. If you use it, re-pull from Path A

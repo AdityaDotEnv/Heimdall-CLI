@@ -261,7 +261,37 @@ This is reported rather than tuned away. The purpose of this issue is the
 strongest *defensible* evaluation, not the most impressive number. The
 checkpoint is a demo-grade artifact; raising its quality is model work, out of
 scope here, and no threshold search or metric selection in this document would
-change what ROC-AUC 0.4534 means.
+change what ROC-AUC 0.5418 means.
+
+### 4.2 Retrained LSTM checkpoint evaluation and calibration
+
+Following the diagnostic trigger (`val_roc_auc < 0.60`), a retrained 2-layer LSTM model (`models/lstm/lstm_threat_model_retrained.keras`, SHA256: `d75f0203e3c1ca00...`) was trained on deduplicated `KDDTrain+` with early stopping and calibrated strictly on the validation partition under false-positive rate budget $FPR \le 0.095$.
+
+Threshold calibration details (`models/lstm/threshold.json`):
+- **Calibrated Decision Threshold**: `0.018148` (derived via `max_recall_at_fpr_budget` with budget `0.095` on validation partition)
+- **Validation Metrics at Threshold**: Recall `0.9987`, FPR `0.0787`, ROC-AUC `0.9996`, PR-AUC `0.9996`
+
+Authoritative held-out test evaluation (`results/lstm/retrained_authoritative_result.json`, evaluated once on `KDDTest+`, 22,525 sequences):
+
+| Metric | Shipped Checkpoint | **Retrained Calibrated Model** |
+|---|---|---|
+| **ROC-AUC** | 0.5418 | **0.9503** |
+| **PR-AUC** | 0.6065 | **0.9547** |
+| **Accuracy** | 0.5693 | **0.8570** |
+| **Precision** | 0.5693 | **0.9440** |
+| **Recall** | 1.0000 (degenerate) | **0.7959** |
+| **F1** | 0.7256 | **0.8637** |
+| **FPR** | 1.0000 | **0.0624** (6.24% $\le$ 9.5% budget) |
+| **FNR** | 0.0000 | **0.2041** |
+| **Degenerate Classifier?** | **Yes** (TN=0) | **No** (TP=10,207, TN=9,096) |
+
+Confusion Matrix on `KDDTest+`:
+- **TP**: 10,207
+- **FP**: 605
+- **TN**: 9,096
+- **FN**: 2,617
+
+The retrained checkpoint resolves the degenerate classification failure, achieving an operational false positive rate of **6.24%** (comfortably within the 9.5% SOC alert-fatigue budget) while raising ROC-AUC from near-chance (0.5418) to **0.9503**.
 
 ---
 
@@ -327,7 +357,7 @@ the next.
   config hash, evaluation-script hash and repository commit.
 - Single-sequence inference latency on this host is **measured**, not estimated.
 - On this benchmark the checkpoint **does not discriminate** between benign and
-  attack sequences (ROC-AUC 0.4534).
+  attack sequences (ROC-AUC 0.5418).
 
 ### What this evaluation DOES NOT demonstrate
 

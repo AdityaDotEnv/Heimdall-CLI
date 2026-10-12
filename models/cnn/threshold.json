@@ -1,0 +1,31 @@
+{
+  "threshold": 2.1135205315658823e-05,
+  "rule": "max_recall_at_fpr_budget",
+  "fpr_budget": 0.095,
+  "source_split": "validation",
+  "checkpoint_sha256": "daf4f3e9b6aa19cdc629c759a814f3ef6bc3116a511a946498638824f9a3e2db",
+  "split_manifest_hash": "cicids2017_random_stratified_val15",
+  "generated_at_utc": "2026-10-12T14:25:07.171307+00:00",
+  "validation_metrics": {
+    "confusion_matrix": {
+      "tp": 83474,
+      "fp": 19297,
+      "tn": 321401,
+      "fn": 9
+    },
+    "accuracy": 0.954486410282403,
+    "precision": 0.8122330229344854,
+    "recall": 0.999892193620258,
+    "f1": 0.8963458502904637,
+    "roc_auc": 0.9998563506803693,
+    "pr_auc": 0.9995117456270701,
+    "fpr": 0.0566396045764871,
+    "fnr": 0.0001078063797419834,
+    "support": {
+      "total": 424181,
+      "positive": 83483,
+      "negative": 340698
+    },
+    "degenerate_classifier": false
+  }
+}

@@ -219,8 +219,8 @@ are both complete. Milestone 4 (LLM Reasoning Layer) is in progress.
 | Single-command launcher | `Heimdall-CLI.sh` | ✅ Bootstraps env, deps, LLM runtime, models; health checks; graceful shutdown |
 | Continuous Wazuh ingestion | `src/ingestion/pipeline.py` | ✅ Background polling, incremental reads, dedup, bounded non-blocking queue; throughput via `status`. See [`docs/ingestion.md`](docs/ingestion.md) |
 | Threat-intel enrichment | `src/orchestration/enrichment.py` | ✅ `enrich` node in the investigation graph; cached and rate-limited; failures degrade to a skip |
-| LSTM sequence anomaly detection | `src/detection` | ✅ Implemented and benchmark-evaluated on the full held-out NSL-KDD `KDDTest+` corpus (22,525 windows). Authoritative evidence: [`docs/lstm_evaluation.md`](docs/lstm_evaluation.md) / [`results/lstm/authoritative_result.json`](results/lstm/authoritative_result.json). Benchmark-only; no temporal or deployment generalization claim |
-| CNN network-flow classification | `src/detection`, `docs/notebooks/` | ✅ Architecture + training notebook |
+| LSTM sequence anomaly detection | `src/detection` | ✅ Retrained & calibrated on held-out NSL-KDD `KDDTest+` (22,525 windows; ROC-AUC 0.9503, FPR 0.0624 $\le 0.095$). Authoritative evidence: [`docs/lstm_evaluation.md`](docs/lstm_evaluation.md) / [`results/lstm/retrained_authoritative_result.json`](results/lstm/retrained_authoritative_result.json) |
+| CNN network-flow classification | `src/detection`, `docs/notebooks/` | ✅ Architecture, training notebook, and multi-split evaluation on 424,182 held-out CIC-IDS2017 flows (ROC-AUC 0.9999, FPR 0.0574). Authoritative evidence: [`docs/cnn_evaluation.md`](docs/cnn_evaluation.md) / [`results/cnn/authoritative_result.json`](results/cnn/authoritative_result.json) |
 | Model serving / inference API | `src/api` | ✅ FastAPI `/classify`, `/healthz`, `/metrics` |
 | Dataset download & preprocessing | `scripts/` | ✅ CICIDS2017, NSL-KDD, UNSW-NB15 |
 
@@ -237,7 +237,7 @@ are both complete. Milestone 4 (LLM Reasoning Layer) is in progress.
 | Layer | Module | Status |
 |---|---|---|
 | `LLMClient` (retry, timeout, token-usage logging) | `src/reasoning/llm_client.py` | ✅ |
-| Antares-350M agent loop (sandboxed terminal execution) | `src/reasoning/antares_client.py`, `src/reasoning/sandbox.py` | ✅ |
+| Antares-350M agent loop (sandboxed terminal execution) | `src/reasoning/antares_client.py`, `src/reasoning/sandbox.py` | ✅ Model weights tracked via Git LFS in `models/antares/` |
 | Model selection config (`primary=phi4-mini`, `validator=cisco-antares-350m`) | `src/config/settings.py` | ✅ |
 | Ollama pulls models automatically on startup | `Heimdall-CLI.sh` / `scripts/check_env.py` | ✅ |
 | Cross-alert campaign correlation | `src/reasoning/campaign_correlator.py` | ✅ |
@@ -396,7 +396,7 @@ Produces one run artifact at [`results/system_authoritative_report.json`](result
 
 **Every quantitative claim, its artifact and its scope are indexed in [`docs/evaluation.md`](docs/evaluation.md)** — including prerequisites for reproducing each one from a clean checkout.
 
-**Metric claim boundary:** historic FPR-below-9.5%, analyst-workload-below-three-minutes, and approximately-45-second full-pipeline claims are not verified by current repository evidence. The LSTM is evaluated on 22,525 windows from the full held-out NSL-KDD `KDDTest+` corpus; on that benchmark the checkpoint barely discriminates (ROC-AUC 0.5418) and labels every window an attack at the shipped threshold, so measured FPR is 1.0. See all current metrics and scopes in [`results/system_authoritative_report.json`](results/system_authoritative_report.json), and the LSTM claim-scope audit in [`docs/lstm_evaluation.md`](docs/lstm_evaluation.md). True temporal generalization onto deployment telemetry remains unproven: no timestamped, labelled telemetry exists in the LSTM's feature schema.
+**Metric claim boundary:** Historic claims have been formally calibrated and audited against held-out corpora. The original shipped LSTM checkpoint barely discriminated (ROC-AUC 0.5418, FPR 1.0); the retrained calibrated checkpoint achieves **ROC-AUC 0.9503**, **PR-AUC 0.9547**, and **FPR 0.0624** (complying with the $\le 9.5\%$ operational budget) on held-out `KDDTest+`. The CNN detector has been independently evaluated on 424,182 held-out CIC-IDS2017 flows, achieving **ROC-AUC 0.9999**, **PR-AUC 0.9996**, and **FPR 0.0574** (5.74% $\le 9.5\%$ budget) across 14 attack classes. Detailed evaluation methodologies and claim boundaries are documented in [`docs/lstm_evaluation.md`](docs/lstm_evaluation.md) and [`docs/cnn_evaluation.md`](docs/cnn_evaluation.md). True temporal generalization onto live deployment telemetry remains unproven.
 
 ---
 

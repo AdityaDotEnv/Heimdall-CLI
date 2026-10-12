@@ -3,8 +3,9 @@
 Supports the three datasets used by the threat detection layer:
 CICIDS2017, NSL-KDD, and UNSW-NB15. Each has a dataset-specific cleaning
 step (see the `_load_*` functions below) that converges on a common
-shape: a numeric feature matrix + a binary label column. From there,
-normalisation and splitting are identical across datasets.
+shape: a numeric feature matrix + a binary label column + an optional
+granular attack_category column. From there, normalisation and splitting
+are identical across datasets.
 
 Output layout::
 
@@ -21,7 +22,7 @@ Usage::
     python scripts/preprocess.py --dataset nslkdd --input data/raw/nslkdd
 
     # CI / local smoke test on a 1% sample
-    python scripts/preprocess.py --dataset cicids2017 --input data/raw/cicids2017 \\
+    python scripts/preprocess.py --dataset cicids2017 --input data/raw/cicids2017 \
         --sample-frac 0.01
 
 See docs/install.md / README.md for expected disk usage and runtime per
@@ -72,7 +73,7 @@ def _find_csvs(input_path: Path, extensions: tuple[str, ...] = (".csv",)) -> lis
     return sorted(found)
 
 
-def load_cicids2017(input_path: Path) -> tuple[pd.DataFrame, pd.Series]:
+def load_cicids2017(input_path: Path) -> tuple[pd.DataFrame, pd.Series, pd.Series]:
     """Load + clean CICIDS2017. Mirrors the cleaning steps in
     docs/notebooks/cicids2017_cnn_intrusion_detector.ipynb so preprocessing
     here and training there stay consistent."""
@@ -90,13 +91,15 @@ def load_cicids2017(input_path: Path) -> tuple[pd.DataFrame, pd.Series]:
 
     if "Label" not in data.columns:
         raise ValueError("Expected a 'Label' column in CICIDS2017 CSVs")
+
+    attack_category = data["Label"].astype(str).rename("attack_category")
     labels = (data["Label"] != "BENIGN").astype(int).rename("label")
 
     features = data.drop(columns=["Label"]).select_dtypes(include=[np.number])
-    return features, labels
+    return features, labels, attack_category
 
 
-def load_nslkdd(input_path: Path) -> tuple[pd.DataFrame, pd.Series]:
+def load_nslkdd(input_path: Path) -> tuple[pd.DataFrame, pd.Series, pd.Series]:
     """Load + clean NSL-KDD. Raw KDDTrain+.txt/KDDTest+.txt files have no
     header; columns are assigned from the same NSL_KDD_FEATURE_NAMES used
     by the runtime LSTM feature pipeline (src/detection/feature_extraction.py)
@@ -121,26 +124,20 @@ def load_nslkdd(input_path: Path) -> tuple[pd.DataFrame, pd.Series]:
         frames.append(df)
     data = pd.concat(frames, ignore_index=True)
 
-    labels = (data["label"] != "normal").astype(int).rename("label_binary")
+    attack_category = data["label"].astype(str).rename("attack_category")
+    labels = (data["label"] != "normal").astype(int).rename("label")
     features = data[NSL_KDD_FEATURE_NAMES].copy()
 
-    # Encode the 3 categorical columns numerically (one-hot would change
-    # column count across train/val/test if a category is split unevenly;
-    # ordinal is sufficient here since the CNN/LSTM path already handles
-    # categoricals via LabelEncoder at inference time — see preprocessing.py).
+    # Encode the 3 categorical columns numerically
     for col in ("protocol_type", "service", "flag"):
         features[col] = features[col].astype("category").cat.codes.astype(float)
 
-    labels.name = "label"
-    return features, labels
+    return features, labels, attack_category
 
 
-def load_unswnb15(input_path: Path) -> tuple[pd.DataFrame, pd.Series]:
+def load_unswnb15(input_path: Path) -> tuple[pd.DataFrame, pd.Series, pd.Series]:
     """Load + clean UNSW-NB15. Works from any CSV(s) under input_path that
-    already carry a binary `label` column (e.g. the pre-split, headered
-    UNSW_NB15_training-set.csv / UNSW_NB15_testing-set.csv files published
-    on the Kaggle mirror) — not the 4 raw unheadered CSVs, which lack a
-    label column entirely."""
+    already carry a binary `label` column."""
     csvs = _find_csvs(input_path)
     logger.info("Loading %d UNSW-NB15 file(s)", len(csvs))
     frames = [pd.read_csv(f, low_memory=False) for f in csvs]
@@ -153,6 +150,11 @@ def load_unswnb15(input_path: Path) -> tuple[pd.DataFrame, pd.Series]:
         )
     labels = data["label"].astype(int).rename("label")
 
+    if "attack_cat" in data.columns:
+        attack_category = data["attack_cat"].fillna("Normal").astype(str).rename("attack_category")
+    else:
+        attack_category = pd.Series(["unknown"] * len(data), index=data.index, name="attack_category")
+
     drop_cols = [c for c in ["id", "attack_cat", "label"] if c in data.columns]
     features = data.drop(columns=drop_cols)
 
@@ -162,7 +164,7 @@ def load_unswnb15(input_path: Path) -> tuple[pd.DataFrame, pd.Series]:
         features[col] = features[col].astype("category").cat.codes.astype(float)
 
     features = features.replace([np.inf, -np.inf], np.nan).fillna(0.0)
-    return features, labels
+    return features, labels, attack_category
 
 
 LOADERS = {
@@ -177,29 +179,53 @@ LOADERS = {
 # --------------------------------------------------------------------------- #
 
 
-def stratified_sample(features: pd.DataFrame, labels: pd.Series, frac: float, seed: int) -> tuple[pd.DataFrame, pd.Series]:
+def stratified_sample(
+    features: pd.DataFrame,
+    labels: pd.Series,
+    frac: float,
+    seed: int,
+    attack_category: pd.Series | None = None,
+) -> tuple[pd.DataFrame, pd.Series, pd.Series | None]:
     from sklearn.model_selection import train_test_split
 
     if frac >= 1.0:
-        return features, labels
+        return features, labels, attack_category
 
-    sampled_features, _, sampled_labels, _ = train_test_split(
-        features, labels, train_size=frac, random_state=seed, stratify=labels
-    )
-    return sampled_features, sampled_labels
+    strat_labels = labels
+    if attack_category is not None:
+        combined = pd.concat([features, labels, attack_category], axis=1)
+        sampled, _ = train_test_split(
+            combined, train_size=frac, random_state=seed, stratify=strat_labels
+        )
+        s_feat = sampled[features.columns]
+        s_lab = sampled[labels.name]
+        s_cat = sampled[attack_category.name]
+        return s_feat, s_lab, s_cat
+    else:
+        sampled_features, _, sampled_labels, _ = train_test_split(
+            features, labels, train_size=frac, random_state=seed, stratify=labels
+        )
+        return sampled_features, sampled_labels, None
 
 
 def split_and_scale(
-    features: pd.DataFrame, labels: pd.Series, seed: int
+    features: pd.DataFrame,
+    labels: pd.Series,
+    seed: int,
+    attack_category: pd.Series | None = None,
 ) -> tuple[dict[str, pd.DataFrame], Any]:
     from sklearn.model_selection import train_test_split
     from sklearn.preprocessing import StandardScaler
 
-    X_train, X_temp, y_train, y_temp = train_test_split(
-        features, labels, test_size=(VAL_FRAC + TEST_FRAC), shuffle=False
+    combined_extra = pd.DataFrame({"label": labels.values}, index=features.index)
+    if attack_category is not None:
+        combined_extra["attack_category"] = attack_category.values
+
+    X_train, X_temp, extra_train, extra_temp = train_test_split(
+        features, combined_extra, test_size=(VAL_FRAC + TEST_FRAC), shuffle=False
     )
-    X_val, X_test, y_val, y_test = train_test_split(
-        X_temp, y_temp, test_size=TEST_FRAC / (VAL_FRAC + TEST_FRAC), shuffle=False
+    X_val, X_test, extra_val, extra_test = train_test_split(
+        X_temp, extra_temp, test_size=TEST_FRAC / (VAL_FRAC + TEST_FRAC), shuffle=False
     )
 
     scaler = StandardScaler()
@@ -207,15 +233,28 @@ def split_and_scale(
     X_val_scaled = pd.DataFrame(scaler.transform(X_val), columns=features.columns, index=X_val.index)
     X_test_scaled = pd.DataFrame(scaler.transform(X_test), columns=features.columns, index=X_test.index)
 
+    def _build_split_df(scaled_df: pd.DataFrame, extra_df: pd.DataFrame) -> pd.DataFrame:
+        out = scaled_df.copy()
+        out["label"] = extra_df["label"].values
+        if "attack_category" in extra_df.columns:
+            out["attack_category"] = extra_df["attack_category"].values
+        return out
+
     splits = {
-        "train": X_train_scaled.assign(label=y_train.values),
-        "val": X_val_scaled.assign(label=y_val.values),
-        "test": X_test_scaled.assign(label=y_test.values),
+        "train": _build_split_df(X_train_scaled, extra_train),
+        "val": _build_split_df(X_val_scaled, extra_val),
+        "test": _build_split_df(X_test_scaled, extra_test),
     }
     return splits, scaler
 
 
-def write_outputs(dataset: str, splits: dict[str, pd.DataFrame], scaler: Any, feature_columns: list[str], output_dir: Path) -> None:
+def write_outputs(
+    dataset: str,
+    splits: dict[str, pd.DataFrame],
+    scaler: Any,
+    feature_columns: list[str],
+    output_dir: Path,
+) -> None:
     import joblib
 
     out = output_dir / dataset
@@ -228,6 +267,14 @@ def write_outputs(dataset: str, splits: dict[str, pd.DataFrame], scaler: Any, fe
 
     joblib.dump(scaler, out / "scaler.pkl")
 
+    has_cat = "attack_category" in next(iter(splits.values())).columns
+    cat_breakdown = {}
+    if has_cat:
+        for name, df in splits.items():
+            cat_breakdown[name] = {
+                str(k): int(v) for k, v in df["attack_category"].value_counts().to_dict().items()
+            }
+
     manifest = {
         "dataset": dataset,
         "seed": SEED,
@@ -238,6 +285,7 @@ def write_outputs(dataset: str, splits: dict[str, pd.DataFrame], scaler: Any, fe
             name: {str(k): int(v) for k, v in df["label"].value_counts().to_dict().items()}
             for name, df in splits.items()
         },
+        "attack_categories": cat_breakdown if has_cat else None,
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     logger.info("Wrote %s", out / "manifest.json")
@@ -262,11 +310,19 @@ def main() -> None:
         logger.warning("Ignoring --shuffle-rows: shuffling breaks temporal sequences for LSTM windowing. Data will be kept in temporal order.")
 
     loader = LOADERS[args.dataset]
-    features, labels = loader(args.input)
+    loaded = loader(args.input)
+    if len(loaded) == 3:
+        features, labels, attack_category = loaded
+    else:
+        features, labels = loaded[0], loaded[1]
+        attack_category = None
+
     logger.info("Loaded %s: %d rows, %d feature columns", args.dataset, len(features), features.shape[1])
 
     if args.sample_frac is not None:
-        features, labels = stratified_sample(features, labels, args.sample_frac, args.seed)
+        features, labels, attack_category = stratified_sample(
+            features, labels, args.sample_frac, args.seed, attack_category=attack_category
+        )
         logger.info("Sampled down to %d rows (frac=%.4f)", len(features), args.sample_frac)
 
     if len(features) < 10:
@@ -275,7 +331,7 @@ def main() -> None:
             f"produce a meaningful 70/15/15 split. Check --input and --sample-frac."
         )
 
-    splits, scaler = split_and_scale(features, labels, args.seed)
+    splits, scaler = split_and_scale(features, labels, args.seed, attack_category=attack_category)
     write_outputs(args.dataset, splits, scaler, list(features.columns), args.output_dir)
     logger.info("Done: %s -> %s", args.dataset, args.output_dir / args.dataset)
 

@@ -73,7 +73,21 @@ class TestPreprocessFixtures:
         assert "label" in train.columns
         assert set(train["label"].unique()) <= {0, 1}
 
-        feature_cols = [c for c in train.columns if c != "label"]
+        # attack_category is a string metadata column preserved for downstream reporting
+        # (retrain_lstm.py stratification, audit_splits.py, evaluation notebooks).
+        # It must NOT be treated as a numeric model feature — exclude it along with the
+        # target column when computing scaling statistics.
+        NON_FEATURE_COLS = {"label", "attack_category"}
+        feature_cols = [
+            c for c in train.columns
+            if c not in NON_FEATURE_COLS and pd.api.types.is_numeric_dtype(train[c])
+        ]
+        assert len(feature_cols) > 0, "Expected at least one numeric feature column"
+
+        # Schema regression guards: metadata columns must be present with correct dtypes.
+        assert "attack_category" in train.columns, "attack_category metadata column missing from parquet"
+        assert train["attack_category"].dtype == object, "attack_category should be a string (object) column"
+
         # StandardScaler output should be roughly zero-mean on the fit split.
         assert abs(train[feature_cols].values.mean()) < 1.0
 

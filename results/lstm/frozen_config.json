@@ -1,0 +1,6 @@
+{
+  "checkpoint_sha256": "d75f0203e3c1ca00311d71ad3175cd83e8fd5c9cf595399b0694ef2e0d0166ba",
+  "calibrated_threshold": 0.018147779628634453,
+  "rule": "max_recall_at_fpr_budget",
+  "frozen_at_utc": "2026-10-12T14:00:25.603571+00:00"
+}

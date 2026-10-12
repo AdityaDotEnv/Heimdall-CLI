@@ -1,0 +1,232 @@
+{
+  "test_metrics": {
+    "confusion_matrix": {
+      "tp": 83480,
+      "fp": 19572,
+      "tn": 321126,
+      "fn": 4
+    },
+    "accuracy": 0.9538499983497649,
+    "precision": 0.8100764662500485,
+    "recall": 0.9999520866273777,
+    "f1": 0.8950551100055754,
+    "roc_auc": 0.9998799599308477,
+    "pr_auc": 0.9995765673542867,
+    "fpr": 0.057446771040628355,
+    "fnr": 4.791337262229888e-05,
+    "support": {
+      "total": 424182,
+      "positive": 83484,
+      "negative": 340698
+    },
+    "degenerate_classifier": false
+  },
+  "per_category_metrics": [
+    {
+      "category": "BENIGN",
+      "support": 340698,
+      "correct": 321126,
+      "accuracy": 0.9425532289593717,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "tp": 0,
+      "fp": 19572,
+      "tn": 321126,
+      "fn": 0
+    },
+    {
+      "category": "Bot",
+      "support": 299,
+      "correct": 299,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 299,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0
+    },
+    {
+      "category": "DDoS",
+      "support": 19295,
+      "correct": 19295,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 19295,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0
+    },
+    {
+      "category": "DoS GoldenEye",
+      "support": 1529,
+      "correct": 1529,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 1529,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0
+    },
+    {
+      "category": "DoS Hulk",
+      "support": 34400,
+      "correct": 34400,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 34400,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0
+    },
+    {
+      "category": "DoS Slowhttptest",
+      "support": 828,
+      "correct": 827,
+      "accuracy": 0.998792270531401,
+      "precision": 1.0,
+      "recall": 0.998792270531401,
+      "f1": 0.9993957703927493,
+      "tp": 827,
+      "fp": 0,
+      "tn": 0,
+      "fn": 1
+    },
+    {
+      "category": "DoS slowloris",
+      "support": 865,
+      "correct": 864,
+      "accuracy": 0.9988439306358381,
+      "precision": 1.0,
+      "recall": 0.9988439306358381,
+      "f1": 0.9994216310005783,
+      "tp": 864,
+      "fp": 0,
+      "tn": 0,
+      "fn": 1
+    },
+    {
+      "category": "FTP-Patator",
+      "support": 1210,
+      "correct": 1210,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 1210,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0
+    },
+    {
+      "category": "Heartbleed",
+      "support": 2,
+      "correct": 2,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 2,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0
+    },
+    {
+      "category": "Infiltration",
+      "support": 6,
+      "correct": 5,
+      "accuracy": 0.8333333333333334,
+      "precision": 1.0,
+      "recall": 0.8333333333333334,
+      "f1": 0.9090909090909091,
+      "tp": 5,
+      "fp": 0,
+      "tn": 0,
+      "fn": 1
+    },
+    {
+      "category": "PortScan",
+      "support": 23814,
+      "correct": 23813,
+      "accuracy": 0.9999580078945158,
+      "precision": 1.0,
+      "recall": 0.9999580078945158,
+      "f1": 0.9999790035064144,
+      "tp": 23813,
+      "fp": 0,
+      "tn": 0,
+      "fn": 1
+    },
+    {
+      "category": "SSH-Patator",
+      "support": 918,
+      "correct": 918,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 918,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0
+    },
+    {
+      "category": "Web Attack \ufffd Brute Force",
+      "support": 221,
+      "correct": 221,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 221,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0
+    },
+    {
+      "category": "Web Attack \ufffd Sql Injection",
+      "support": 3,
+      "correct": 3,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 3,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0
+    },
+    {
+      "category": "Web Attack \ufffd XSS",
+      "support": 94,
+      "correct": 94,
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "tp": 94,
+      "fp": 0,
+      "tn": 0,
+      "fn": 0
+    }
+  ],
+  "bootstrap_ci": {
+    "roc_auc": {
+      "mean": 0.9998793697919471,
+      "std": 1.8006902350440418e-05,
+      "ci_lower": 0.9998393976509207,
+      "ci_upper": 0.9999105305825017
+    }
+  },
+  "threshold": 2.1135205315658823e-05,
+  "checkpoint_sha256": "daf4f3e9b6aa19cdc629c759a814f3ef6bc3116a511a946498638824f9a3e2db",
+  "evaluated_at_utc": "2026-10-12T14:29:40.677659+00:00"
+}

@@ -1,0 +1,67 @@
+# configs/cnn_eval.yaml — Authoritative CNN evaluation configuration
+#
+# Single source of truth for evaluating the CNN detector on CIC-IDS2017.
+# Evaluated on multi-split strategies:
+# 1. Random stratified (70/15/15)
+# 2. Cross-day / grouped split (grouped by capture day / file)
+# Includes comparisons with classical ML baselines and per-attack breakdown.
+
+schema_version: 1
+
+dataset:
+  name: CIC-IDS2017
+  version: Canonical CSV Distribution (8 daily capture files)
+  format: cicids2017_csv
+  input_dir: data/raw/cicids2017/cicids2017
+  provenance: >-
+    Canadian Institute for Cybersecurity (University of New Brunswick).
+    Network flow records extracted using CICFlowMeter over 5 capture days.
+  label_column: Label
+  binary_mapping:
+    negative_value: BENIGN
+    negative_label: 0
+    positive_label: 1
+
+models:
+  primary_checkpoint: models/cnn/cnn_cicids_best.pt
+  secondary_checkpoint: models/cnn/cnn_cicids.pt
+  threshold_artifact: models/cnn/threshold.json
+
+splits:
+  strategies:
+    - name: random_stratified
+      train_fraction: 0.70
+      val_fraction: 0.15
+      test_fraction: 0.15
+      seed: 42
+    - name: cross_day_grouped
+      group_column: source_file
+      test_files:
+        - Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv
+        - Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv
+
+baselines:
+  - majority_class
+  - logistic_regression
+  - hist_gradient_boosting
+  - random_forest
+
+metrics:
+  binary:
+    - confusion_matrix
+    - accuracy
+    - precision
+    - recall
+    - f1
+    - roc_auc
+    - pr_auc
+    - fpr
+    - fnr
+    - support
+  per_category: true
+  bootstrap:
+    enabled: true
+    n_iterations: 1000
+    confidence_level: 0.95
+    seed: 42
+
