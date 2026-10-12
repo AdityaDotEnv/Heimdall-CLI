@@ -219,8 +219,8 @@ are both complete. Milestone 4 (LLM Reasoning Layer) is in progress.
 | Single-command launcher | `Heimdall-CLI.sh` | ✅ Bootstraps env, deps, LLM runtime, models; health checks; graceful shutdown |
 | Continuous Wazuh ingestion | `src/ingestion/pipeline.py` | ✅ Background polling, incremental reads, dedup, bounded non-blocking queue; throughput via `status`. See [`docs/ingestion.md`](docs/ingestion.md) |
 | Threat-intel enrichment | `src/orchestration/enrichment.py` | ✅ `enrich` node in the investigation graph; cached and rate-limited; failures degrade to a skip |
-| LSTM sequence anomaly detection | `src/detection` | ✅ Implemented and benchmark-evaluated on the full held-out NSL-KDD `KDDTest+` corpus (22,525 windows). Authoritative evidence: [`docs/lstm_evaluation.md`](docs/lstm_evaluation.md) / [`results/lstm/authoritative_result.json`](results/lstm/authoritative_result.json). Benchmark-only; no temporal or deployment generalization claim |
-| CNN network-flow classification | `src/detection`, `docs/notebooks/` | ✅ Architecture + training notebook |
+| LSTM sequence anomaly detection | `src/detection` | ✅ Retrained & calibrated on held-out NSL-KDD `KDDTest+` (22,525 windows; ROC-AUC 0.9503, FPR 0.0624 $\le 0.095$). Authoritative evidence: [`docs/lstm_evaluation.md`](docs/lstm_evaluation.md) / [`results/lstm/retrained_authoritative_result.json`](results/lstm/retrained_authoritative_result.json) |
+| CNN network-flow classification | `src/detection`, `docs/notebooks/` | ✅ Architecture, training notebook, and multi-split evaluation on 424,182 held-out CIC-IDS2017 flows (ROC-AUC 0.9999, FPR 0.0574). Authoritative evidence: [`docs/cnn_evaluation.md`](docs/cnn_evaluation.md) / [`results/cnn/authoritative_result.json`](results/cnn/authoritative_result.json) |
 | Model serving / inference API | `src/api` | ✅ FastAPI `/classify`, `/healthz`, `/metrics` |
 | Dataset download & preprocessing | `scripts/` | ✅ CICIDS2017, NSL-KDD, UNSW-NB15 |
 
@@ -237,7 +237,7 @@ are both complete. Milestone 4 (LLM Reasoning Layer) is in progress.
 | Layer | Module | Status |
 |---|---|---|
 | `LLMClient` (retry, timeout, token-usage logging) | `src/reasoning/llm_client.py` | ✅ |
-| Antares-350M agent loop (sandboxed terminal execution) | `src/reasoning/antares_client.py`, `src/reasoning/sandbox.py` | ✅ |
+| Antares-350M agent loop (sandboxed terminal execution) | `src/reasoning/antares_client.py`, `src/reasoning/sandbox.py` | ✅ Model weights tracked via Git LFS in `models/antares/` |
 | Model selection config (`primary=phi4-mini`, `validator=cisco-antares-350m`) | `src/config/settings.py` | ✅ |
 | Ollama pulls models automatically on startup | `Heimdall-CLI.sh` / `scripts/check_env.py` | ✅ |
 | Cross-alert campaign correlation | `src/reasoning/campaign_correlator.py` | ✅ |
