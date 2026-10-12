@@ -1,29 +1,45 @@
-# Dataset SHA256 hashes -- populated by Colab notebooks.
-# Do NOT edit manually; use scripts/ingest_colab_bundle.py.
-#
-# The SHA256 for KDDTest+.txt is already known from the committed copy.
-# All other hashes will be filled when the corresponding Colab notebook
-# downloads and processes the dataset.
-schema_version: 1
-
 datasets:
-  nslkdd:
-    KDDTrain+.txt:
-      sha256: "pending Colab run"
-      source: "Kaggle mirror via scripts/download_datasets.sh"
-      rows: null
-    KDDTest+.txt:
-      sha256: "fa46b0935342616aa83b7c2578db355b6a7aaabbc492248172c7a1e8b7ab8f84"
-      source: "Committed at data/raw/nslkdd/KDDTest+.txt"
-      rows: 22544
-  cicids2017:
-    combined:
-      sha256: "pending Colab run"
-      source: "Kaggle mirror"
-      rows: null
-  unswnb15:
-    combined:
-      sha256: "pending Colab run"
-      source: "Kaggle mirror or official UNSW site"
-      rows: null
-
+  processed/cicids2017/manifest.json: 579ef1ecb7ae84764a3f08106c3438f05a550ca918c2d1f7f883297eac3a8e08
+  processed/cicids2017/scaler.pkl: 1c3ef12f81f7f47d84bd97d31271e4228a4e16e59f07b8f864210e214fb093e8
+  processed/cicids2017/test.parquet: 03f6232ca295c6c1abe4c25704b267cdfab050030dd87871e4a535eb01bd89bd
+  processed/cicids2017/train.parquet: 9580234ad8b28d4112dbb4ebc87286512c341ccd9806239582a49f53388f10c1
+  processed/cicids2017/val.parquet: 2425bc05dc143d81e0849b46a386710070c3d4b5d0aac1e2adec01a945108217
+  processed/nslkdd/manifest.json: 94c3b9fff589e5d5a375a1281c84ae98494fdc49fa9498aee6af169fb6886b84
+  processed/nslkdd/scaler.pkl: 9529cefa1f99c509a14f78cc38ac7d245ab97b0a73523497ec42ebab013fba76
+  processed/nslkdd/test.parquet: 4f7f339b14c706b5104db757832e7bc0e1b7d21545823e01ea4159fe660ce154
+  processed/nslkdd/train.parquet: 6bc68bd8c136a27a23dbe04780370a16513a8039fa59af4b4f52a1f3beef7807
+  processed/nslkdd/val.parquet: 44ab6895f2fc6fd8b51ad289d022f26e27cb1153af1fbcac831a0a91b868a529
+  raw/cicids2017/cicids2017.zip: 51c868a526d3ad493ca0cdd6630d9cb608b6818c19a5bb883c017bf3ad48b666
+  raw/cicids2017/cicids2017/Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv: 6ff1580f5f81c0ae28a26f7631721018577f5f7c5e0feac28b795fcfe7b411ee
+  raw/cicids2017/cicids2017/Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv: ca1824c51bfbb7b3c72290a11be04366ba8815878c6a1cc5c44cb1cee269e99b
+  raw/cicids2017/cicids2017/Friday-WorkingHours-Morning.pcap_ISCX.csv: 53a41c24d570ea83b7ac55b2e94df94e7a8216aeb80a2af0246b6bc8bb543000
+  raw/cicids2017/cicids2017/Monday-WorkingHours.pcap_ISCX.csv: 852c4beb34eda186f32561fa79df7a0747e92e1a6535b01270820dd9ffe17f34
+  raw/cicids2017/cicids2017/Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv: 6bcda3857c2504676034e3ea57762d38393cc734cb377a726bd5cb153961b1b5
+  raw/cicids2017/cicids2017/Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv: d67066211fb1689c78406f1506f4c44704ecb92088353d5c96d96d6474eb819d
+  raw/cicids2017/cicids2017/Tuesday-WorkingHours.pcap_ISCX.csv: 52b8692ae8c7d2ed04671fe2b98335693c0a92c7ab157d8c8b534d6523080851
+  raw/cicids2017/cicids2017/Wednesday-workingHours.pcap_ISCX.csv: 893c27dc968bf7a8adef1689f90be55ca4a4dc3088fb63d6ff247ac56856df2a
+  raw/nslkdd/nslkdd.zip: 95db215f1e66ea6e4b3f897a5a6ce64719d25b64fb04e94763cc0d2f35783928
+  raw/nslkdd/nslkdd/KDDTest+.arff: 356577a52ee7e0f5d071048e1cec1bac8b3979ec3bbccb3a9b560d8fa454cd31
+  raw/nslkdd/nslkdd/KDDTest+.txt: fa46b0935342616aa83b7c2578db355b6a7aaabbc492248172c7a1e8b7ab8f84
+  raw/nslkdd/nslkdd/KDDTest-21.arff: 7e468b36283ababc18b5c8dd55ec1f584c7d66a53a64ca2bee910371e2af5bf1
+  raw/nslkdd/nslkdd/KDDTest-21.txt: 746993ac9e25868827cacf09eab450050a2a1056e1ce48a1ad39f5dc801d531d
+  raw/nslkdd/nslkdd/KDDTest1.jpg: e99f4a8ebe3053571ea86f46832ddf3fc168381665f523efa6fde7490d1d3fbe
+  raw/nslkdd/nslkdd/KDDTrain+.arff: b62f83e288c6ac811718cdd94c9ace2f2d6be9294ad8184d1c372754432dbf6a
+  raw/nslkdd/nslkdd/KDDTrain+.txt: 1b86d2f957b33082081bba410fe129b475efebcc13c9014c3f447c8271aadf95
+  raw/nslkdd/nslkdd/KDDTrain+_20Percent.arff: e5e5bf78f93b3d0da92fac27dcc12b423e0f2b3f431e042527f156248eb89370
+  raw/nslkdd/nslkdd/KDDTrain+_20Percent.txt: 7ea86479faab5ca2190b7f18b4982fb058ce5bf2b46e0e1017d0d9ef90f9c16e
+  raw/nslkdd/nslkdd/KDDTrain1.jpg: 15cb3d8c17b8fda4b555e9dc8d7a05ae52a25e0dd0168dc544fd1b073749d6b8
+  raw/nslkdd/nslkdd/index.html: c64423d40f3bb98ca94633f3039078de5be6e912eeac4f1c3857930d068bbf0b
+  raw/nslkdd/nslkdd/nsl-kdd/KDDTest+.arff: 356577a52ee7e0f5d071048e1cec1bac8b3979ec3bbccb3a9b560d8fa454cd31
+  raw/nslkdd/nslkdd/nsl-kdd/KDDTest+.txt: fa46b0935342616aa83b7c2578db355b6a7aaabbc492248172c7a1e8b7ab8f84
+  raw/nslkdd/nslkdd/nsl-kdd/KDDTest-21.arff: 7e468b36283ababc18b5c8dd55ec1f584c7d66a53a64ca2bee910371e2af5bf1
+  raw/nslkdd/nslkdd/nsl-kdd/KDDTest-21.txt: 746993ac9e25868827cacf09eab450050a2a1056e1ce48a1ad39f5dc801d531d
+  raw/nslkdd/nslkdd/nsl-kdd/KDDTest1.jpg: e99f4a8ebe3053571ea86f46832ddf3fc168381665f523efa6fde7490d1d3fbe
+  raw/nslkdd/nslkdd/nsl-kdd/KDDTrain+.arff: b62f83e288c6ac811718cdd94c9ace2f2d6be9294ad8184d1c372754432dbf6a
+  raw/nslkdd/nslkdd/nsl-kdd/KDDTrain+.txt: 1b86d2f957b33082081bba410fe129b475efebcc13c9014c3f447c8271aadf95
+  raw/nslkdd/nslkdd/nsl-kdd/KDDTrain+_20Percent.arff: e5e5bf78f93b3d0da92fac27dcc12b423e0f2b3f431e042527f156248eb89370
+  raw/nslkdd/nslkdd/nsl-kdd/KDDTrain+_20Percent.txt: 7ea86479faab5ca2190b7f18b4982fb058ce5bf2b46e0e1017d0d9ef90f9c16e
+  raw/nslkdd/nslkdd/nsl-kdd/KDDTrain1.jpg: 15cb3d8c17b8fda4b555e9dc8d7a05ae52a25e0dd0168dc544fd1b073749d6b8
+  raw/nslkdd/nslkdd/nsl-kdd/index.html: c64423d40f3bb98ca94633f3039078de5be6e912eeac4f1c3857930d068bbf0b
+generated_at_utc: '2026-10-12T13:23:11.879402+00:00'
+schema_version: 1

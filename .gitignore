@@ -67,6 +67,9 @@ data/external/
 *.pcap
 *.pcapng
 
+# Colab bundles directory (large tar.gz archives downloaded from Colab)
+artifacts_incoming/
+
 # ...except the small synthetic fixtures the preprocess smoke tests run on.
 # These are generated, carry no real capture data, and must be checked in or
 # tests/scripts/test_preprocess.py silently covers only the datasets whose
