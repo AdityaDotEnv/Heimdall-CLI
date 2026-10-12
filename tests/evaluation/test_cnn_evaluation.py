@@ -58,3 +58,4 @@ def test_cnn_detector_class_instantiation(tmp_path: Path):
     detector = CNNDetector(model_dir=tmp_path)
     assert detector._loaded is False
     assert detector._threshold == 0.5
+

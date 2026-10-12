@@ -29,3 +29,4 @@ Evaluate the CNN detector (`models/cnn/cnn_cicids_best.pt` and `models/cnn/cnn_c
    mv ~/Downloads/heimdall_03_cnn_eval_*.tar.gz artifacts_incoming/
    python3 scripts/ingest_colab_bundle.py artifacts_incoming/heimdall_03_cnn_eval_*.tar.gz
    ```
+

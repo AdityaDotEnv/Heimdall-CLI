@@ -57,6 +57,10 @@ models/*
 # LSTM model artifacts are committed via Git LFS (see .gitattributes)
 !models/lstm/
 !models/lstm/*
+!models/cnn/
+!models/cnn/*.json
+!models/cnn/*.csv
+!models/cnn/*.pt
 
 # Datasets — never commit raw or processed data
 data/raw/
