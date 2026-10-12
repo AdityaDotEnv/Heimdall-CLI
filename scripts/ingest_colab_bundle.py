@@ -137,6 +137,38 @@ def ingest_bundle(bundle_path: Path) -> dict[str, Any]:
             shutil.copy2(lib_ver, dest)
             installed_files.append(str(dest.relative_to(ROOT)))
 
+        # 6. Ingest models and threshold configurations
+        models_src = tmp_dir / "models"
+        if models_src.is_dir():
+            for root, _, files in os.walk(models_src):
+                for f in files:
+                    src_f = Path(root) / f
+                    rel_p = src_f.relative_to(tmp_dir)
+                    dest_f = ROOT / rel_p
+                    dest_f.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(src_f, dest_f)
+                    installed_files.append(str(dest_f.relative_to(ROOT)))
+                    logger.info("Installed model artifact: %s", dest_f.relative_to(ROOT))
+
+        # 7. Ingest frozen config if present
+        frozen_cfg = tmp_dir / "frozen_config.json"
+        if frozen_cfg.is_file():
+            dest = ROOT / "results" / "lstm" / "frozen_config.json"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(frozen_cfg, dest)
+            installed_files.append(str(dest.relative_to(ROOT)))
+            logger.info("Installed frozen config: %s", dest.relative_to(ROOT))
+
+        # 8. Ingest figures if present
+        fig_src = tmp_dir / "figures"
+        if fig_src.is_dir():
+            for f in fig_src.glob("*.*"):
+                dest = ROOT / "docs" / "figures" / f.name
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(f, dest)
+                installed_files.append(str(dest.relative_to(ROOT)))
+                logger.info("Installed figure: %s", dest.relative_to(ROOT))
+
     return {
         "bundle": str(bundle_path.name),
         "installed_count": len(installed_files),

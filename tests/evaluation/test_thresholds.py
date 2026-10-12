@@ -74,3 +74,4 @@ def test_write_threshold_artifact(tmp_path: Path):
     assert loaded["threshold"] == 0.42
     assert loaded["checkpoint_sha256"] == "abc123sha"
     assert loaded["split_manifest_hash"] == "split123hash"
+

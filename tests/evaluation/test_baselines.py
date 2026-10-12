@@ -50,3 +50,4 @@ def test_multi_seed_baseline():
     assert "aggregated_metrics" in res
     assert "accuracy" in res["aggregated_metrics"]
     assert "mean" in res["aggregated_metrics"]["accuracy"]
+
