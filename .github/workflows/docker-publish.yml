@@ -16,12 +16,16 @@
 
 name: Docker — Build & Push to GHCR
 
-on:
-  push:
-    branches:
-      - main
-  # Also allow manual trigger from the Actions tab for testing.
-  workflow_dispatch:
+# on:
+#   push:
+#     branches:
+#       - main
+#   # Also allow manual trigger from the Actions tab for testing.
+#   workflow_dispatch:
+
+# Temporarily disabled until Heimdall-CLI is production-ready.
+# Restore the push and workflow_dispatch triggers when Docker publishing is needed.
+on: []
 
 env:
   REGISTRY: ghcr.io
