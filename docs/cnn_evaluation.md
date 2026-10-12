@@ -99,3 +99,4 @@ From [`models/cnn/threshold.json`](../models/cnn/threshold.json):
 1. The CNN model demonstrates discrimination power on CIC-IDS2017 network flow features (ROC-AUC `0.9999`, PR-AUC `0.9996`).
 2. Calibrating the decision threshold strictly on the validation split achieves an operational false positive rate of `5.74%`, meeting the $<9.5\%$ operational budget for Tier-1 SOC alert triage.
 3. High detection capability is confirmed across diverse attack types, including low-volume web attacks (SQL Injection, XSS) and heavy volumetric DoS/DDoS.
+

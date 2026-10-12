@@ -125,6 +125,7 @@ htmlcov/
 # Temporary files
 tmp/
 temp/
+artifacts_incoming/
 *.tmp
 *.bak
 *.orig.wazuh_alert_offset

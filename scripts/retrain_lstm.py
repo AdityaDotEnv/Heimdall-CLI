@@ -2,7 +2,6 @@
 
 NOTE: This script defines the reproducible training and calibration pipeline.
 Heavy training over full datasets runs in Colab notebooks (notebooks/colab/02_lstm_retrain_calibrate.ipynb).
-The legacy 5-epoch demo script is preserved as scripts/retrain_lstm_v1_deprecated.py.
 """
 
 from __future__ import annotations
