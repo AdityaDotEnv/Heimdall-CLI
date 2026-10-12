@@ -51,6 +51,7 @@ logger = logging.getLogger(__name__)
 
 def load_dataset_splits(
     dataset: str,
+    data_dir: Path | None = None,
     fixture_only: bool = False,
 ) -> tuple[dict[str, pd.DataFrame], str | None]:
     """Load splits for the given dataset."""
@@ -102,22 +103,33 @@ def load_dataset_splits(
         return splits, source_info
 
     # Production processed splits path
-    processed_dir = ROOT / "data" / "processed" / dataset
-    train_p = processed_dir / "train.parquet"
-    val_p = processed_dir / "val.parquet"
-    test_p = processed_dir / "test.parquet"
+    candidate_dirs = []
+    if data_dir is not None:
+        candidate_dirs.append(data_dir / dataset)
+        candidate_dirs.append(data_dir)
+    candidate_dirs.append(ROOT / "data" / "processed" / dataset)
 
-    if train_p.exists() and test_p.exists():
-        splits["train"] = pd.read_parquet(train_p)
-        if val_p.exists():
-            splits["val"] = pd.read_parquet(val_p)
-        splits["test"] = pd.read_parquet(test_p)
-        source_info = str(processed_dir)
-        return splits, source_info
+    for p_dir in candidate_dirs:
+        train_p = p_dir / "train.parquet"
+        val_p = p_dir / "val.parquet"
+        test_p = p_dir / "test.parquet"
+        if train_p.exists() and test_p.exists():
+            # Check if they are real parquet files or LFS pointer stubs
+            with open(train_p, "rb") as fh:
+                head = fh.read(100)
+            if head.startswith(b"version https://git-lfs.github.com/spec/v1"):
+                logger.warning("Found Git LFS pointer at %s; skipping stub", train_p)
+                continue
+            splits["train"] = pd.read_parquet(train_p)
+            if val_p.exists():
+                splits["val"] = pd.read_parquet(val_p)
+            splits["test"] = pd.read_parquet(test_p)
+            source_info = str(p_dir)
+            return splits, source_info
 
     raise FileNotFoundError(
-        f"Processed dataset splits not found in {processed_dir}. "
-        f"Run scripts/preprocess.py or pass --fixture-only for smoke verification."
+        f"Processed dataset splits not found in any of {[str(d) for d in candidate_dirs]}. "
+        f"Run scripts/preprocess.py with real data or pass --fixture-only for smoke verification."
     )
 
 
@@ -227,6 +239,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", type=Path, default=ROOT / "configs" / "eval_splits.yaml")
     parser.add_argument("--dataset", required=True, choices=["nslkdd", "cicids2017", "unswnb15"])
+    parser.add_argument("--data-dir", type=Path, default=None, help="Path to processed dataset directory")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "results" / "audit")
     parser.add_argument("--fixture-only", action="store_true", help="Run audit on repository test fixtures")
     args = parser.parse_args()
@@ -234,7 +247,9 @@ def main() -> int:
     with open(args.config, encoding="utf-8") as fh:
         config = yaml.safe_load(fh)
 
-    splits, source_info = load_dataset_splits(args.dataset, fixture_only=args.fixture_only)
+    splits, source_info = load_dataset_splits(
+        args.dataset, data_dir=args.data_dir, fixture_only=args.fixture_only
+    )
     audit = run_split_audit(args.dataset, splits, config, source_info)
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
