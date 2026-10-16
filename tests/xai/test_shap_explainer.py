@@ -301,5 +301,11 @@ class TestCNNDetectorIntegration:
             fwd_packet_count=10,
             bwd_packet_count=8,
         )
-        result = detector.predict_flow(flow, explain=True, top_n=6)
+        from src.detection.mapping import MappingPolicy
+
+        # extra_col_1/2 are not obtainable from a flow (14/16 < 0.9), so the
+        # test opts into a lower coverage minimum explicitly (issue #134).
+        result = detector.predict_flow(flow, explain=True, top_n=6, policy=MappingPolicy(min_coverage=0.8))
         assert len(result.feature_attributions) == 6
+        # SHAP sees the same (imputed, not zero-filled) vector the model scored.
+        assert {"imputed:extra_col_1", "imputed:extra_col_2"} <= set(result.defaulted_features)

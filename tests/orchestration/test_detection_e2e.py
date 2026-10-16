@@ -6,12 +6,17 @@ graph with mocked detectors, demonstrating that:
 3. The graph produces 'detection' and 'classification' state keys
 4. No manual inference shim is needed
 5. Warming-up state is handled gracefully
+6. Plain SIEM alerts (not mappable onto either detector schema) reach the
+   graph as an explicit insufficient_data state and are routed conservatively
+   (issue #134)
 """
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -41,7 +46,22 @@ from src.orchestration.state import InvestigationState
 # Helpers
 # ---------------------------------------------------------------------------
 
-def _make_alert(source_ip: str = "10.0.0.1") -> Alert:
+_GOLDEN = json.loads(
+    (Path(__file__).parents[2] / "fixtures" / "golden" / "feature_mapping_samples.json").read_text()
+)
+
+
+def _make_alert(source_ip: str = "10.0.0.1", replay: bool = True) -> Alert:
+    """Dataset-replay alert embedding complete NSL-KDD + CICIDS2017 records
+    (``replay=True``), or an ordinary Wazuh alert (``replay=False``)."""
+    full_log = None
+    source = "wazuh"
+    if replay:
+        full_log = {
+            "nslkdd_record": dict(_GOLDEN["nslkdd_records"][0]["record"]),
+            "cicids2017_record": dict(_GOLDEN["cicids2017_record"]),
+        }
+        source = "dataset_replay"
     return Alert(
         id=str(uuid.uuid4()),
         ts=datetime.now(timezone.utc),
@@ -49,6 +69,8 @@ def _make_alert(source_ip: str = "10.0.0.1") -> Alert:
         source_ip=source_ip,
         rule_id="5000",
         rule_description="E2E test alert",
+        full_log=full_log,
+        source=source,
     )
 
 
@@ -60,7 +82,7 @@ def _mock_lstm():
     detector._scaler = MagicMock()
     detector._ensure_loaded = MagicMock()
 
-    def predict_sequence(window, alert_id="unknown", explain=False, top_n=5):
+    def predict_sequence(window, alert_id="unknown", explain=False, top_n=5, **_):
         return ThreatClassification(
             id=str(uuid.uuid4()),
             alert_id=alert_id,
@@ -78,7 +100,7 @@ def _mock_lstm():
 def _mock_cnn():
     detector = MagicMock()
 
-    def predict_features(features, flow_id="unknown", explain=False, top_n=10):
+    def predict_mapping(report, flow_id="unknown", explain=False, top_n=10, policy=None):
         return ThreatClassification(
             id=str(uuid.uuid4()),
             alert_id=flow_id,
@@ -89,7 +111,7 @@ def _mock_cnn():
             class_probabilities={"attack": 0.88, "benign": 0.12},
         )
 
-    detector.predict_features = predict_features
+    detector.predict_mapping = predict_mapping
     return detector
 
 
@@ -111,14 +133,12 @@ def _run_graph(nodes: InvestigationNodes, alert: Alert) -> InvestigationState:
 # Tests
 # ---------------------------------------------------------------------------
 
-@patch("src.detection.preprocessing.preprocess_event")
-@patch("src.detection.feature_extraction.alert_to_features")
+@patch("src.detection.preprocessing.preprocess_mapping")
 class TestE2EDetection:
     """Run the full graph with mocked detectors."""
 
-    def test_single_alert_warming_up(self, mock_atf, mock_pe):
+    def test_single_alert_warming_up(self, mock_pe):
         """One alert → LSTM warming up, CNN fires, graph completes."""
-        mock_atf.return_value = {f"f{i}": 0.0 for i in range(41)}
         mock_pe.return_value = np.zeros(41, dtype=np.float32)
 
         svc = DetectionService(
@@ -145,9 +165,8 @@ class TestE2EDetection:
         # No errors
         assert not state.get("errors", [])
 
-    def test_full_buffer_both_fire(self, mock_atf, mock_pe):
+    def test_full_buffer_both_fire(self, mock_pe):
         """Feed 20 alerts through separate graph runs sharing a DetectionService."""
-        mock_atf.return_value = {f"f{i}": 0.0 for i in range(41)}
         mock_pe.return_value = np.zeros(41, dtype=np.float32)
 
         svc = DetectionService(
@@ -175,9 +194,8 @@ class TestE2EDetection:
         assert cls is not None
         assert cls["model_family"] == "lstm_nslkdd"
 
-    def test_cnn_only_no_lstm(self, mock_atf, mock_pe):
+    def test_cnn_only_no_lstm(self, mock_pe):
         """CNN-only service: no LSTM warming up."""
-        mock_atf.return_value = {f"f{i}": 0.0 for i in range(41)}
         mock_pe.return_value = np.zeros(41, dtype=np.float32)
 
         svc = DetectionService(cnn_detector=_mock_cnn())
@@ -189,9 +207,8 @@ class TestE2EDetection:
         assert detection["cnn"] is not None
         assert detection["lstm"] is None
 
-    def test_lstm_only_warming_up(self, mock_atf, mock_pe):
+    def test_lstm_only_warming_up(self, mock_pe):
         """LSTM-only: first alert is warming_up."""
-        mock_atf.return_value = {f"f{i}": 0.0 for i in range(41)}
         mock_pe.return_value = np.zeros(41, dtype=np.float32)
 
         svc = DetectionService(lstm_detector=_mock_lstm())
@@ -203,10 +220,28 @@ class TestE2EDetection:
         assert detection["lstm"] is None
         assert detection["cnn"] is None
 
-    def test_no_detectors_skips(self, mock_atf, mock_pe):
+    def test_no_detectors_skips(self, mock_pe):
         """No detectors configured → detect node is skipped."""
         nodes = InvestigationNodes()
         state = _run_graph(nodes, _make_alert())
 
         skipped = state.get("skipped", [])
         assert any("detect" in s for s in skipped)
+
+    def test_plain_wazuh_alert_is_insufficient_data(self, mock_pe):
+        """A SIEM alert maps onto neither schema: explicit state, no verdict."""
+        svc = DetectionService(lstm_detector=_mock_lstm(), cnn_detector=_mock_cnn())
+        nodes = InvestigationNodes(detection_service=svc)
+        state = _run_graph(nodes, _make_alert(replay=False))
+
+        detection = state["detection"]
+        assert detection["status"] == "insufficient_data"
+        assert detection["lstm"] is None and detection["cnn"] is None
+        assert detection["authoritative"] is False
+        assert detection["lstm_mapping"]["mapping_status"] == "unsupported"
+        assert detection["cnn_mapping"]["mapping_status"] == "unsupported"
+        assert state.get("classification") is None
+        timing = next(t for t in state["timings"] if t["node"] == "detect")
+        assert "insufficient_data" in timing["detail"]
+        mock_pe.assert_not_called()
+        assert not state.get("errors", [])

@@ -166,6 +166,7 @@ Classifies whether an alert or network flow is a genuine threat.
 - **CNN** (`cnn_cicids`) — operates on fixed-length CICIDS2017 network-flow feature vectors; pattern recognition across single flows. Trained on CICIDS2017.
 - **LSTM** (`lstm_nslkdd`) — operates on sequences of 20 log events; captures temporal patterns. Trained on NSL-KDD. Buffers events per `sequence_key` in memory; returns `"buffering"` until the window fills.
 - Both are served behind a single FastAPI endpoint (`POST /classify`) that routes by `kind`. Upstream layers receive a `ThreatClassification` object and do not know which model produced it.
+- **Feature mapping** (`src/detection/feature_registry.py`, `src/detection/mapping.py`) — the single authoritative definition of both input schemas, and the adapters that map each telemetry source onto them. Every adapter returns a `MappingReport` (per-feature provenance, coverage, status `mapped`/`partial`/`unsupported`); only inputs the `MappingPolicy` permits reach a model, and only `mapped` inputs yield an authoritative verdict. Ordinary Wazuh alerts map onto neither schema and produce `detection.status = "insufficient_data"`. See [`input_schemas.md`](input_schemas.md).
 
 ### Layer 3 — Explainable AI
 

@@ -16,15 +16,18 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-# Direct import of feature names without triggering src.detection.__init__ (which loads ML libs)
+# Direct import of the authoritative feature registry without triggering
+# src.detection.__init__ (which loads ML libs). The registry is stdlib-only.
 import importlib.util
 
 spec = importlib.util.spec_from_file_location(
-    "feature_extraction", ROOT / "src" / "detection" / "feature_extraction.py"
+    "feature_registry", ROOT / "src" / "detection" / "feature_registry.py"
 )
 fe_mod = importlib.util.module_from_spec(spec)
+sys.modules["feature_registry"] = fe_mod
 spec.loader.exec_module(fe_mod)
-NSL_KDD_FEATURE_NAMES = fe_mod.NSL_KDD_FEATURE_NAMES
+NSL_KDD_FEATURE_NAMES = fe_mod.NSLKDD_SCHEMA.feature_names
+CICIDS2017_FEATURE_NAMES = fe_mod.CICIDS2017_SCHEMA.feature_names
 
 from src.evaluation.reporting import compute_file_sha256
 

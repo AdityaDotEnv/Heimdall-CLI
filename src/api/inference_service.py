@@ -258,8 +258,25 @@ def _classify_network_flow(request: ClassifyRequest) -> ClassifyResponse:
     except Exception as exc:  # pydantic ValidationError, malformed payload, etc.
         raise HTTPException(status_code=422, detail=f"Invalid NetworkFlow payload: {exc}") from None
 
-    classification = state.cnn.predict_flow(flow)
-    return ClassifyResponse(status="classified", classification=classification, latency_ms=0.0)
+    from src.detection.mapping import InsufficientFeatureMapping
+
+    try:
+        classification = state.cnn.predict_flow(flow)
+    except InsufficientFeatureMapping as exc:
+        return ClassifyResponse(status="insufficient_data", mapping=exc.report.summary(), latency_ms=0.0)
+    return ClassifyResponse(
+        status="classified",
+        classification=classification,
+        mapping={
+            "source": classification.source,
+            "adapter_version": classification.adapter_version,
+            "mapping_status": classification.mapping_status,
+            "coverage": classification.coverage,
+            "defaulted_features": classification.defaulted_features,
+            "reason": classification.reason,
+        },
+        latency_ms=0.0,
+    )
 
 
 def _classify_alert(request: ClassifyRequest) -> ClassifyResponse:
@@ -272,6 +289,17 @@ def _classify_alert(request: ClassifyRequest) -> ClassifyResponse:
         alert = Alert(**request.payload)
     except Exception as exc:
         raise HTTPException(status_code=422, detail=f"Invalid Alert payload: {exc}") from None
+
+    # Map before buffering: an alert that is not an NSL-KDD connection record
+    # must not enter the sequence (it would be a fabricated, zero-filled event).
+    from src.detection.mapping import InsufficientFeatureMapping, map_alert_to_nslkdd
+
+    policy = getattr(state.lstm, "mapping_policy", None)
+    report = map_alert_to_nslkdd(alert, policy=policy)
+    from src.detection.mapping import MappingPolicy
+
+    if not (policy or MappingPolicy()).permits(report):
+        return ClassifyResponse(status="insufficient_data", mapping=report.summary(), latency_ms=0.0)
 
     key = request.sequence_key or alert.agent_id or alert.source_ip or "default"
     buf = state.alert_buffers[key]
@@ -292,6 +320,8 @@ def _classify_alert(request: ClassifyRequest) -> ClassifyResponse:
     # feature_attributions and explanation stay at their defaults ([] / None).
     try:
         classification = state.lstm.predict_from_alerts(list(buf), explain=True)
+    except InsufficientFeatureMapping as exc:
+        return ClassifyResponse(status="insufficient_data", mapping=exc.report.summary(), latency_ms=0.0)
     except Exception as exc:  # noqa: BLE001
         logger.warning(
             "LIME explanation failed for sequence_key=%r — returning classification "

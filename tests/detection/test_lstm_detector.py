@@ -206,20 +206,22 @@ class TestDetectorMissingArtifacts:
 _MODEL_DIR = Path(__file__).parents[2] / "models" / "lstm"
 
 
+_GOLDEN_PATH = Path(__file__).parents[2] / "fixtures" / "golden" / "feature_mapping_samples.json"
+
+
 class _SyntheticAlert:
-    """Duck-typed alert for smoke-testing the inference pipeline."""
+    """Duck-typed dataset-replay alert embedding a real NSL-KDD record.
 
-    _SEVERITIES = [("info", 0), ("low", 1), ("medium", 2), ("high", 3), ("critical", 4)]
+    Ordinary SIEM alerts are not NSL-KDD connection records (issue #134), so
+    the inference smoke test replays golden KDDTrain+ rows instead.
+    ``replay=False`` builds a plain SIEM-style alert for negative tests.
+    """
 
-    def __init__(self, index: int) -> None:
-        name, raw = self._SEVERITIES[index % len(self._SEVERITIES)]
-
-        class _Sev:
-            value = name
-
+    def __init__(self, index: int, replay: bool = True) -> None:
+        golden = json.loads(_GOLDEN_PATH.read_text())["nslkdd_records"]
         self.id = f"synthetic-{index + 1}"
-        self.severity = _Sev()
-        self.severity_raw = raw
+        self.source = "dataset_replay" if replay else "wazuh"
+        self.full_log = {"nslkdd_record": dict(golden[index % len(golden)]["record"])} if replay else None
         self.source_ip = f"192.168.1.{100 + index}"
         self.dest_ip = "10.0.0.1"
         self.decoder = "tcp"
@@ -283,6 +285,26 @@ class TestLiveArtifactInference:
     def test_too_few_alerts_raises(self) -> None:
         with pytest.raises(ValueError, match="Need at least"):
             self._detector().predict_from_alerts(self._alerts(WINDOW_SIZE - 1))
+
+    def test_result_carries_mapping_provenance(self) -> None:
+        result = self._detector().predict_from_alerts(self._alerts())
+        assert result.mapping_status == "mapped"
+        assert result.source == "dataset_replay"
+        assert result.coverage == pytest.approx(1.0)
+        assert result.is_authoritative
+
+    def test_plain_siem_alerts_are_refused(self) -> None:
+        from src.detection.mapping import InsufficientFeatureMapping
+
+        alerts = [_SyntheticAlert(i, replay=False) for i in range(WINDOW_SIZE)]
+        with pytest.raises(InsufficientFeatureMapping) as excinfo:
+            self._detector().predict_from_alerts(alerts)
+        assert excinfo.value.report.status.value == "unsupported"
+
+    def test_shipped_artefacts_match_registry(self) -> None:
+        detector = self._detector()
+        detector._ensure_loaded()
+        assert detector.schema_verified
 
     def test_extra_alerts_uses_last_window(self) -> None:
         """predict_from_alerts accepts more than WINDOW_SIZE alerts."""

@@ -9,12 +9,16 @@ Covers:
 - Buffer keying by source_ip
 - Pre-seeding from AlertStore
 - Graceful error handling
+- Schema-safe mapping gate (issue #134): plain SIEM alerts never reach a
+  model and produce status="insufficient_data"
 """
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import numpy as np
@@ -29,11 +33,31 @@ from src.models.alert import Alert, Severity
 # Fixtures
 # ---------------------------------------------------------------------------
 
+_GOLDEN = json.loads(
+    (Path(__file__).parents[2] / "fixtures" / "golden" / "feature_mapping_samples.json").read_text()
+)
+_NSL_RECORD = _GOLDEN["nslkdd_records"][0]["record"]
+_CIC_RECORD = _GOLDEN["cicids2017_record"]
+
+
 def _make_alert(
     source_ip: str = "10.0.0.1",
     severity: Severity = Severity.HIGH,
     agent_name: str = "host-a",
+    replay: bool = True,
 ) -> Alert:
+    """An alert the detectors can consume.
+
+    ``replay=True`` (default) builds a dataset-replay alert that embeds a
+    complete NSL-KDD connection record and CICIDS2017 flow record -- the only
+    alert shape that maps onto the detector schemas.  ``replay=False`` builds
+    an ordinary Wazuh alert, which maps onto neither.
+    """
+    full_log = None
+    source = "wazuh"
+    if replay:
+        full_log = {"nslkdd_record": dict(_NSL_RECORD), "cicids2017_record": dict(_CIC_RECORD)}
+        source = "dataset_replay"
     return Alert(
         id=str(uuid.uuid4()),
         ts=datetime.now(timezone.utc),
@@ -42,6 +66,8 @@ def _make_alert(
         agent_name=agent_name,
         rule_id="1000",
         rule_description="test",
+        full_log=full_log,
+        source=source,
     )
 
 
@@ -56,7 +82,7 @@ def _mock_lstm_detector(window_size: int = WINDOW_SIZE, n_features: int = 41):
     detector._scaler = MagicMock()
     detector._ensure_loaded = MagicMock()
 
-    def fake_predict_sequence(window, alert_id="unknown", explain=False, top_n=5):
+    def fake_predict_sequence(window, alert_id="unknown", explain=False, top_n=5, **_):
         return ThreatClassification(
             id=str(uuid.uuid4()),
             alert_id=alert_id,
@@ -77,7 +103,7 @@ def _mock_cnn_detector():
 
     detector = MagicMock()
 
-    def fake_predict_features(features, flow_id="unknown", explain=False, top_n=10):
+    def fake_predict_mapping(report, flow_id="unknown", explain=False, top_n=10, policy=None):
         return ThreatClassification(
             id=str(uuid.uuid4()),
             alert_id=flow_id,
@@ -86,9 +112,13 @@ def _mock_cnn_detector():
             predicted_class="attack",
             confidence=0.87,
             class_probabilities={"attack": 0.87, "benign": 0.13},
+            source=report.source.value,
+            adapter_version=report.adapter_version,
+            mapping_status=report.status.value,
+            coverage=report.coverage,
         )
 
-    detector.predict_features = fake_predict_features
+    detector.predict_mapping = fake_predict_mapping
     return detector
 
 
@@ -180,19 +210,20 @@ class TestDetectionServiceCNNOnly:
 
     def test_cnn_error_returns_none(self):
         cnn = MagicMock()
-        cnn.predict_features = MagicMock(side_effect=RuntimeError("boom"))
+        cnn.predict_mapping = MagicMock(side_effect=RuntimeError("boom"))
         svc = DetectionService(cnn_detector=cnn)
         alert = _make_alert()
         result = svc.ingest_alert(alert)
         assert result.cnn is None
+        # The record mapped fine; the model failed. That is not "insufficient
+        # data" (a mapping verdict) -- the CNN mapping is reported as permitted.
+        assert result.cnn_mapping["permitted"] is True
         assert result.status == "warming_up"
 
 
 class TestDetectionServiceLSTMOnly:
-    @patch("src.detection.preprocessing.preprocess_event")
-    @patch("src.detection.feature_extraction.alert_to_features")
-    def test_warming_up_until_buffer_full(self, mock_atf, mock_pe):
-        mock_atf.return_value = {f"f{i}": 0.0 for i in range(41)}
+    @patch("src.detection.preprocessing.preprocess_mapping")
+    def test_warming_up_until_buffer_full(self, mock_pe):
         mock_pe.return_value = np.zeros(41, dtype=np.float32)
 
         lstm = _mock_lstm_detector()
@@ -212,11 +243,9 @@ class TestDetectionServiceLSTMOnly:
         assert result.lstm.predicted_class == "anomaly"
         assert result.buffer_depth == WINDOW_SIZE
 
-    @patch("src.detection.preprocessing.preprocess_event")
-    @patch("src.detection.feature_extraction.alert_to_features")
-    def test_continues_after_full(self, mock_atf, mock_pe):
+    @patch("src.detection.preprocessing.preprocess_mapping")
+    def test_continues_after_full(self, mock_pe):
         """After buffer fills, every subsequent alert also produces LSTM output."""
-        mock_atf.return_value = {f"f{i}": 0.0 for i in range(41)}
         mock_pe.return_value = np.zeros(41, dtype=np.float32)
 
         lstm = _mock_lstm_detector()
@@ -233,10 +262,8 @@ class TestDetectionServiceLSTMOnly:
 
 
 class TestDetectionServiceCombined:
-    @patch("src.detection.preprocessing.preprocess_event")
-    @patch("src.detection.feature_extraction.alert_to_features")
-    def test_both_fire_after_buffer_full(self, mock_atf, mock_pe):
-        mock_atf.return_value = {f"f{i}": 0.0 for i in range(41)}
+    @patch("src.detection.preprocessing.preprocess_mapping")
+    def test_both_fire_after_buffer_full(self, mock_pe):
         mock_pe.return_value = np.zeros(41, dtype=np.float32)
 
         lstm = _mock_lstm_detector()
@@ -257,10 +284,8 @@ class TestDetectionServiceCombined:
 
 
 class TestDetectionServiceBufferKeying:
-    @patch("src.detection.preprocessing.preprocess_event")
-    @patch("src.detection.feature_extraction.alert_to_features")
-    def test_separate_buffers_per_key(self, mock_atf, mock_pe):
-        mock_atf.return_value = {f"f{i}": 0.0 for i in range(41)}
+    @patch("src.detection.preprocessing.preprocess_mapping")
+    def test_separate_buffers_per_key(self, mock_pe):
         mock_pe.return_value = np.zeros(41, dtype=np.float32)
 
         lstm = _mock_lstm_detector()
@@ -282,10 +307,8 @@ class TestDetectionServiceBufferKeying:
 
 
 class TestDetectionServiceReset:
-    @patch("src.detection.preprocessing.preprocess_event")
-    @patch("src.detection.feature_extraction.alert_to_features")
-    def test_reset_clears_buffer(self, mock_atf, mock_pe):
-        mock_atf.return_value = {f"f{i}": 0.0 for i in range(41)}
+    @patch("src.detection.preprocessing.preprocess_mapping")
+    def test_reset_clears_buffer(self, mock_pe):
         mock_pe.return_value = np.zeros(41, dtype=np.float32)
 
         lstm = _mock_lstm_detector()
@@ -299,10 +322,8 @@ class TestDetectionServiceReset:
         svc.reset("10.0.0.1")
         assert svc.buffer_depth("10.0.0.1") == 0
 
-    @patch("src.detection.preprocessing.preprocess_event")
-    @patch("src.detection.feature_extraction.alert_to_features")
-    def test_reset_all(self, mock_atf, mock_pe):
-        mock_atf.return_value = {f"f{i}": 0.0 for i in range(41)}
+    @patch("src.detection.preprocessing.preprocess_mapping")
+    def test_reset_all(self, mock_pe):
         mock_pe.return_value = np.zeros(41, dtype=np.float32)
 
         lstm = _mock_lstm_detector()
@@ -315,3 +336,133 @@ class TestDetectionServiceReset:
         svc.reset()
         assert svc.buffer_depth("10.0.0.1") == 0
         assert svc.buffer_depth("10.0.0.2") == 0
+
+
+# ---------------------------------------------------------------------------
+# Tests: schema-safe mapping gate (issue #134)
+# ---------------------------------------------------------------------------
+
+class TestMappingGate:
+    def test_plain_wazuh_alert_is_insufficient_data_for_cnn(self):
+        svc = DetectionService(cnn_detector=_mock_cnn_detector())
+        result = svc.ingest_alert(_make_alert(replay=False))
+        assert result.cnn is None
+        assert result.status == "insufficient_data"
+        assert result.cnn_mapping["mapping_status"] == "unsupported"
+        assert result.cnn_mapping["source"] == "wazuh_alert"
+        assert "flow statistics" in result.cnn_mapping["reason"]
+        assert not result.authoritative
+
+    @patch("src.detection.preprocessing.preprocess_mapping")
+    def test_plain_wazuh_alerts_never_enter_the_lstm_buffer(self, mock_pe):
+        mock_pe.return_value = np.zeros(41, dtype=np.float32)
+        svc = DetectionService(lstm_detector=_mock_lstm_detector())
+        for _ in range(WINDOW_SIZE + 3):
+            result = svc.ingest_alert(_make_alert(replay=False))
+            assert result.status == "insufficient_data"
+            assert result.lstm is None
+            assert result.buffer_depth == 0
+        assert result.lstm_mapping["mapping_status"] == "unsupported"
+        assert result.lstm_mapping["permitted"] is False
+        mock_pe.assert_not_called()
+
+    @patch("src.detection.preprocessing.preprocess_mapping")
+    def test_unsupported_alerts_do_not_reset_valid_buffer(self, mock_pe):
+        mock_pe.return_value = np.zeros(41, dtype=np.float32)
+        svc = DetectionService(lstm_detector=_mock_lstm_detector())
+        for _ in range(5):
+            svc.ingest_alert(_make_alert())
+        svc.ingest_alert(_make_alert(replay=False))
+        assert svc.buffer_depth("10.0.0.1") == 5
+
+    @patch("src.detection.preprocessing.preprocess_mapping")
+    def test_replay_alert_results_carry_provenance(self, mock_pe):
+        mock_pe.return_value = np.zeros(41, dtype=np.float32)
+        svc = DetectionService(lstm_detector=_mock_lstm_detector(), cnn_detector=_mock_cnn_detector())
+        for _ in range(WINDOW_SIZE):
+            result = svc.ingest_alert(_make_alert())
+        assert result.status == "ready"
+        assert result.authoritative
+        assert result.lstm.mapping_status == "mapped"
+        assert result.lstm.source == "dataset_replay"
+        assert result.lstm.coverage == pytest.approx(1.0)
+        assert result.lstm.adapter_version
+        assert result.cnn.mapping_status == "mapped"
+        payload = result.to_dict()
+        assert payload["authoritative"] is True
+        assert payload["lstm_mapping"]["mapping_status"] == "mapped"
+        assert payload["cnn_mapping"]["source"] == "dataset_replay"
+
+    def test_partial_mapping_runs_only_when_policy_allows(self):
+        from src.detection.mapping import MappingPolicy
+
+        alert = _make_alert(replay=False)
+        alert.full_log = {"cicids2017_record": {k: v for i, (k, v) in enumerate(_CIC_RECORD.items()) if i < 60}}
+        alert.source = "dataset_replay"
+
+        strict = DetectionService(cnn_detector=_mock_cnn_detector())
+        result = strict.ingest_alert(alert)
+        assert result.status == "insufficient_data"
+        assert result.cnn_mapping["mapping_status"] == "partial"
+
+        lenient = DetectionService(
+            cnn_detector=_mock_cnn_detector(),
+            mapping_policy=MappingPolicy(allow_partial_inference=True),
+        )
+        result = lenient.ingest_alert(alert)
+        assert result.status == "ready"
+        assert result.cnn.mapping_status == "partial"
+        assert not result.authoritative  # advisory only
+
+    def test_primary_prefers_authoritative_result(self):
+        from src.models.threat_classification import ModelFamily, ThreatClassification
+
+        def tc(family, status):
+            return ThreatClassification(
+                id="x", alert_id="a", model_family=family, model_version="v1",
+                predicted_class="benign", confidence=0.9, mapping_status=status,
+            )
+
+        result = DetectionResult(
+            lstm=tc(ModelFamily.LSTM_NSLKDD, "partial"),
+            cnn=tc(ModelFamily.CNN_CICIDS2017, "mapped"),
+            status="ready",
+        )
+        assert result.primary().model_family is ModelFamily.CNN_CICIDS2017
+        assert result.authoritative
+
+
+class TestIngestFlow:
+    def _flow(self, **overrides):
+        from src.models.network_flow import NetworkFlow
+
+        payload = dict(_GOLDEN["tshark_flow"])
+        payload.update(overrides)
+        return NetworkFlow.model_validate(payload)
+
+    @patch("src.detection.preprocessing.preprocess_mapping")
+    def test_tshark_flow_is_partial_and_not_classified_by_default(self, mock_pe):
+        mock_pe.return_value = np.zeros(41, dtype=np.float32)
+        svc = DetectionService(lstm_detector=_mock_lstm_detector(), cnn_detector=_mock_cnn_detector())
+        result = svc.ingest_flow(self._flow())
+        assert result.status == "insufficient_data"
+        assert result.cnn_mapping["mapping_status"] == "partial"
+        assert result.cnn_mapping["coverage"] == pytest.approx(56 / 78, abs=1e-4)
+        assert result.lstm_mapping["mapping_status"] == "partial"
+        assert result.lstm_mapping["coverage"] == pytest.approx(28 / 41, abs=1e-4)
+        mock_pe.assert_not_called()
+
+    @patch("src.detection.preprocessing.preprocess_mapping")
+    def test_flow_history_feeds_window_features(self, mock_pe):
+        from src.detection.mapping import MappingPolicy
+
+        mock_pe.return_value = np.zeros(41, dtype=np.float32)
+        svc = DetectionService(
+            cnn_detector=_mock_cnn_detector(),
+            mapping_policy=MappingPolicy(allow_partial_inference=True),
+        )
+        svc.ingest_flow(self._flow(id="f1"))
+        result = svc.ingest_flow(self._flow(id="f2"))
+        assert result.cnn is not None
+        assert result.cnn.mapping_status == "partial"
+        assert len(svc._flow_histories["__flows__"]) == 2

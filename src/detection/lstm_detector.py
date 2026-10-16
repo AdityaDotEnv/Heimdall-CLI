@@ -35,7 +35,6 @@ import numpy as np
 from .feature_extraction import (
     N_FEATURES,
     NSL_KDD_FEATURE_NAMES,
-    alert_to_features,
 )
 from .preprocessing import (
     MODEL_FILENAME,
@@ -127,7 +126,7 @@ class LSTMDetector:
         If the model or any preprocessing artifact is missing.
     """
 
-    def __init__(self, model_dir: str | Path | None = None) -> None:
+    def __init__(self, model_dir: str | Path | None = None, mapping_policy: Any = None) -> None:
         if model_dir is None:
             import os
 
@@ -153,6 +152,8 @@ class LSTMDetector:
         # Lazily constructed on first explain=True call.  None until then so
         # importing this module never requires lime to be installed.
         self._explainer: Any = None
+        self.mapping_policy = mapping_policy
+        self.schema_verified: bool = False
 
     def _ensure_loaded(self) -> None:
         """Lazy-load model and artifacts on first use."""
@@ -178,6 +179,7 @@ class LSTMDetector:
         self._encoders = encoders
         self._feature_config = feature_config
         self._threshold = threshold_config.get("threshold", 0.5)
+        self.schema_verified = self._verify_schema()
         self._loaded = True
 
         logger.info(
@@ -185,6 +187,28 @@ class LSTMDetector:
             self.model_dir,
             self._threshold,
         )
+
+    def _verify_schema(self) -> bool:
+        """Check the artefacts' feature order against the registry.
+
+        Returns True when ``feature_config.json`` (and the scaler's
+        ``feature_names_in_``, when present) match the registered NSL-KDD
+        schema.  A mismatch is logged; mapped inference then refuses to run
+        because registry-ordered vectors would be mis-aligned.
+        """
+        from src.detection.feature_registry import NSLKDD_SCHEMA, check_feature_order
+
+        problems: list[str] = []
+        names = self._feature_config.get("feature_names")
+        if names is not None:
+            problems += check_feature_order(NSLKDD_SCHEMA, [str(n) for n in names])
+        scaler_names = getattr(self._scaler, "feature_names_in_", None)
+        if scaler_names is not None:
+            problems += check_feature_order(NSLKDD_SCHEMA, [str(n) for n in scaler_names])
+        if problems:
+            logger.warning("LSTM artefacts do not match the registered NSL-KDD schema: %s", problems[0])
+            return False
+        return names is not None
 
     # -- low-level API -------------------------------------------------------
 
@@ -194,6 +218,7 @@ class LSTMDetector:
         alert_id: str = "unknown",
         explain: bool = False,
         top_n: int = 5,
+        mapping_reports: Any = None,
     ) -> Any:
         """Classify a pre-processed sequence window.
 
@@ -217,6 +242,10 @@ class LSTMDetector:
             from CNNDetector's current state.
         top_n : int
             Number of top features to include in the explanation (default 5).
+        mapping_reports : list[MappingReport], optional
+            Provenance of the records in the window.  When supplied, the
+            result carries the window's worst mapping status, minimum
+            coverage and the union of defaulted features.
 
         Returns
         -------
@@ -253,6 +282,11 @@ class LSTMDetector:
             class_probabilities={"anomaly": prob, "benign": 1.0 - prob},
             false_positive_likelihood=(1.0 - prob) if is_anomaly else None,
         )
+        if mapping_reports:
+            from src.detection.mapping import aggregate_reports
+
+            for key, value in aggregate_reports(mapping_reports).items():
+                setattr(result, key, value)
 
         if explain:
             result.feature_attributions, result.explanation = (
@@ -287,59 +321,64 @@ class LSTMDetector:
         alerts: list[Any],
         explain: bool = False,
         top_n: int = 5,
+        policy: Any = None,
     ) -> Any:
         """Classify a sequence of Heimdall Alerts.
 
-        Converts each Alert to a feature vector via ``alert_to_features``,
-        applies preprocessing, and runs the LSTM.
-
-        Parameters
-        ----------
-        alerts : list[Alert]
-            Must contain at least ``WINDOW_SIZE`` alerts.  If more are
-            provided, the last ``WINDOW_SIZE`` are used.
-        explain : bool
-            Forwarded to ``predict_sequence``.  When ``True``, populates
-            ``ThreatClassification.feature_attributions`` and
-            ``ThreatClassification.explanation`` via LIME.
-        top_n : int
-            Forwarded to ``predict_sequence``.
-
-        Returns
-        -------
-        ThreatClassification
+        Each alert is mapped with :func:`src.detection.mapping.map_alert_to_nslkdd`.
+        Inference runs only when *every* record in the window is permitted by
+        the mapping policy -- an ordinary Wazuh alert is not an NSL-KDD
+        connection record, so a window of them raises instead of being
+        zero-filled into a meaningless tensor.
 
         Raises
         ------
         ValueError
-            If fewer than ``WINDOW_SIZE`` alerts are provided.
+            If fewer than ``WINDOW_SIZE`` alerts are provided, or the model
+            artefacts do not match the registered NSL-KDD schema.
+        InsufficientFeatureMapping
+            If any alert in the window cannot be mapped under the policy
+            (a ``ValueError`` subclass carrying the offending report).
         """
+        from src.detection.mapping import FlowHistory, map_alert_to_nslkdd, require_inference_permitted
+        from src.detection.preprocessing import preprocess_mapping
+
         self._ensure_loaded()
         ws = self._feature_config.get("window_size", WINDOW_SIZE)
         n_feat = self._feature_config.get("n_features", N_FEATURES)
+        policy = policy or self.mapping_policy
 
         if len(alerts) < ws:
             raise ValueError(
                 f"Need at least {ws} alerts for prediction, got {len(alerts)}."
             )
+        if not self.schema_verified:
+            raise ValueError(
+                "LSTM artefacts do not match the registered NSL-KDD schema "
+                "(src/detection/feature_registry.py); refusing mapped inference."
+            )
 
         # Use the most recent `ws` alerts
         recent = alerts[-ws:]
 
-        buf = SlidingWindowBuffer(
-            window_size=ws,
-            n_features=n_feat,
-        )
-
-
+        buf = SlidingWindowBuffer(window_size=ws, n_features=n_feat)
+        history = FlowHistory()
+        reports = []
         result = None
         for a in recent:
-            feat_dict = alert_to_features(a)
-            vec = preprocess_event(feat_dict, self._encoders, self._scaler)
+            report = map_alert_to_nslkdd(a, history=history, policy=policy)
+            require_inference_permitted(report, policy)
+            vec = preprocess_mapping(report, self._encoders, self._scaler, policy=policy)
+            reports.append(report)
             result = buf.add_event(vec)
+            flow = getattr(a, "network_flow", None)
+            if flow is not None:
+                history.add(flow)
 
         if result is None:
             raise RuntimeError("Buffer did not fill — unexpected state")
 
         last_alert_id = getattr(recent[-1], "id", "unknown")
-        return self.predict_sequence(result, alert_id=str(last_alert_id), explain=explain, top_n=top_n)
+        return self.predict_sequence(
+            result, alert_id=str(last_alert_id), explain=explain, top_n=top_n, mapping_reports=reports
+        )

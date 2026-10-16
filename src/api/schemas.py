@@ -97,15 +97,30 @@ class ClassifyResponse(BaseModel):
     for a given sequence key. Until enough alerts have arrived for that
     key, the service reports ``status="buffering"`` rather than blocking
     the request or fabricating a prediction from a partial window.
-    CNN classification is single-shot and always returns ``"classified"``.
+    CNN classification is single-shot.
+
+    When the payload cannot be mapped onto the model's feature schema (an
+    ordinary SIEM alert for the LSTM, or a flow below the coverage minimum
+    for the CNN), the service returns ``status="insufficient_data"`` with the
+    mapping report instead of a prediction -- see docs/input_schemas.md.
     """
 
-    status: Literal["classified", "buffering"] = Field(
+    status: Literal["classified", "buffering", "insufficient_data"] = Field(
         ...,
         description=(
             "`'classified'` — a `ThreatClassification` is present. "
             "`'buffering'` — more alert events are needed before the LSTM "
-            "window is full; `classification` will be null."
+            "window is full; `classification` will be null. "
+            "`'insufficient_data'` — the payload could not be mapped onto the "
+            "model's feature schema; `mapping` explains why and no prediction was made."
+        ),
+    )
+    mapping: dict | None = Field(
+        default=None,
+        description=(
+            "Feature-mapping summary for the payload: source, adapter_version, "
+            "mapping_status (mapped/partial/unsupported), coverage, missing and "
+            "defaulted features, reason."
         ),
     )
     classification: ThreatClassification | None = Field(

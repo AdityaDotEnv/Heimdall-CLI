@@ -15,6 +15,7 @@ from src.detection.feature_extraction import (
     alert_to_features,
     nslkdd_to_features,
 )
+from src.detection.mapping import InsufficientFeatureMapping
 
 
 # --------------------------------------------------------------------------- #
@@ -176,19 +177,30 @@ class TestNslkddToFeatures:
         assert feats["duration"] == 120.0
         assert feats["src_bytes"] == 500.0
 
-    def test_missing_keys_get_defaults(self) -> None:
-        feats = nslkdd_to_features({})
-        assert feats["protocol_type"] == CATEGORICAL_DEFAULTS["protocol_type"]
-        assert feats["duration"] == 0.0
+    def test_missing_keys_raise_instead_of_zero_filling(self) -> None:
+        """Issue #134: an incomplete row is reported, never zero-filled."""
+        with pytest.raises(InsufficientFeatureMapping) as excinfo:
+            nslkdd_to_features({})
+        assert "duration" in excinfo.value.report.missing_features
 
-    def test_non_numeric_value_defaults_to_zero(self) -> None:
+    def test_non_numeric_value_raises(self) -> None:
         row = _make_nslkdd_row(duration="bad_value")
-        feats = nslkdd_to_features(row)
-        assert feats["duration"] == 0.0
+        with pytest.raises(InsufficientFeatureMapping) as excinfo:
+            nslkdd_to_features(row)
+        assert "duration" in excinfo.value.report.invalid_features
 
-    def test_question_mark_handled(self) -> None:
-        """NSL-KDD uses '?' for missing values."""
+    def test_question_mark_is_invalid_not_zero(self) -> None:
+        """'?' is not a value; it must not silently become 0.0."""
         row = _make_nslkdd_row(num_outbound_cmds="?")
+        with pytest.raises(InsufficientFeatureMapping) as excinfo:
+            nslkdd_to_features(row)
+        assert "num_outbound_cmds" in excinfo.value.report.invalid_features
+
+    def test_absent_training_constant_is_defaulted(self) -> None:
+        """num_outbound_cmds is constant 0 in NSL-KDD training data, so an
+        absent column may take that constant (recorded as defaulted)."""
+        row = _make_nslkdd_row()
+        del row["num_outbound_cmds"]
         feats = nslkdd_to_features(row)
         assert feats["num_outbound_cmds"] == 0.0
 
@@ -198,50 +210,61 @@ class TestNslkddToFeatures:
 # --------------------------------------------------------------------------- #
 
 class TestAlertToFeatures:
+    """``alert_to_features`` no longer fabricates connection features."""
+
     def test_returns_41_keys(self) -> None:
         alert = _FakeAlert(id="a1", severity=_FakeSeverity("high"))
         feats = alert_to_features(alert)
         assert len(feats) == N_FEATURES
         assert set(feats.keys()) == set(NSL_KDD_FEATURE_NAMES)
 
-    def test_severity_raw_mapped_to_hot(self) -> None:
+    def test_severity_is_not_mapped_to_hot(self) -> None:
         alert = _FakeAlert(id="a1", severity_raw=10, severity=_FakeSeverity("high"))
         feats = alert_to_features(alert)
-        assert feats["hot"] == 10.0
+        assert feats["hot"] is None
 
-    def test_severity_enum_mapped_when_no_raw(self) -> None:
-        alert = _FakeAlert(id="a1", severity=_FakeSeverity("critical"))
+    def test_ip_presence_is_not_a_connection_count(self) -> None:
+        alert = _FakeAlert(id="a1", severity=_FakeSeverity("low"), source_ip="10.0.0.1", dest_ip="10.0.0.2")
         feats = alert_to_features(alert)
-        assert feats["hot"] == 4.0  # critical → 4
+        assert feats["count"] is None
+        assert feats["dst_host_count"] is None
 
-    def test_source_ip_sets_count(self) -> None:
-        alert = _FakeAlert(id="a1", severity=_FakeSeverity("low"), source_ip="10.0.0.1")
-        feats = alert_to_features(alert)
-        assert feats["count"] == 1.0
-
-    def test_dest_ip_sets_dst_host_count(self) -> None:
-        alert = _FakeAlert(id="a1", severity=_FakeSeverity("low"), dest_ip="10.0.0.2")
-        feats = alert_to_features(alert)
-        assert feats["dst_host_count"] == 1.0
-
-    def test_decoder_udp_sets_protocol(self) -> None:
+    def test_decoder_name_is_not_a_protocol(self) -> None:
         alert = _FakeAlert(id="a1", severity=_FakeSeverity("info"), decoder="udp-syslog")
         feats = alert_to_features(alert)
-        assert feats["protocol_type"] == "udp"
+        assert feats["protocol_type"] is None
 
-    def test_no_decoder_defaults_tcp(self) -> None:
-        alert = _FakeAlert(id="a1", severity=_FakeSeverity("info"))
+    def test_no_categorical_defaults_are_invented(self) -> None:
+        alert = _FakeAlert(id="a1")
+        feats = alert_to_features(alert)
+        for col in CATEGORICAL_FEATURES:
+            assert feats[col] is None
+
+    def test_no_numeric_zero_fill(self) -> None:
+        alert = _FakeAlert(id="a1", severity=_FakeSeverity("critical"))
+        feats = alert_to_features(alert)
+        filled = {k: v for k, v in feats.items() if v is not None}
+        # Only the registry-approved training constant may be present.
+        assert filled == {"num_outbound_cmds": 0.0}
+
+    def test_firewall_alert_protocol_is_approximated(self) -> None:
+        alert = _FakeAlert(
+            id="a1",
+            full_log={"data": {"protocol": "TCP", "dstport": "22"}},
+        )
         feats = alert_to_features(alert)
         assert feats["protocol_type"] == "tcp"
+        assert feats["service"] == "ssh"
+        assert feats["duration"] is None
 
     def test_minimal_alert_does_not_crash(self) -> None:
-        """An alert with almost no attributes should still produce 41 features."""
         alert = _FakeAlert(id="a1")
         feats = alert_to_features(alert)
         assert len(feats) == N_FEATURES
 
-    def test_categorical_defaults_are_valid(self) -> None:
-        alert = _FakeAlert(id="a1")
-        feats = alert_to_features(alert)
-        for col in CATEGORICAL_FEATURES:
-            assert feats[col] == CATEGORICAL_DEFAULTS[col]
+    def test_preprocess_event_refuses_unmapped_alert(self) -> None:
+        from src.detection.preprocessing import preprocess_event
+
+        feats = alert_to_features(_FakeAlert(id="a1"))
+        with pytest.raises(ValueError, match="refusing to zero-fill"):
+            preprocess_event(feats, encoders={}, scaler=None)

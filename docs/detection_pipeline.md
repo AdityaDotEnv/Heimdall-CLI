@@ -17,17 +17,30 @@ are validated as `Alert` pydantic models, and persisted to the alert store
 
 **Minimum data**: 1 alert.
 
-### Stage 2: Event Buffering (DetectionService)
+### Stage 2: Feature Mapping and Event Buffering (DetectionService)
 
-**What happens**: `DetectionService.ingest_alert()` routes each alert to the
-appropriate model(s).
+**What happens**: `DetectionService.ingest_alert()` (and `ingest_flow()` for
+tshark `NetworkFlow`s) first maps the input onto each detector's feature
+schema with `src/detection/mapping.py`. Each mapping returns a
+`MappingReport` with a status of `mapped`, `partial` or `unsupported`; only
+inputs the `MappingPolicy` permits reach a model. See
+[`docs/input_schemas.md`](input_schemas.md) for the full capability matrix.
 
-- **CNN path** (stateless): Every alert is converted to a CICIDS-2017 feature
-  dict and classified immediately. No buffering required.
-- **LSTM path** (buffered): Each alert is converted to a 41-feature NSL-KDD
-  vector and pushed into a `SlidingWindowBuffer` keyed by `source_ip`
-  (configurable). The LSTM model fires only when the buffer contains
-  **≥ 20 events** for that key.
+- **CNN path** (stateless): an input that maps onto the 78-feature CICIDS2017
+  schema is classified immediately. Ordinary Wazuh alerts are `unsupported`
+  (no packet-level flow statistics) and are not classified.
+- **LSTM path** (buffered): each permitted 41-feature NSL-KDD record is
+  pushed into a `SlidingWindowBuffer` keyed by `source_ip` (configurable). The
+  LSTM fires only when the buffer contains **≥ 20 permitted records** for that
+  key. Records that cannot be mapped are **not** buffered.
+- When no model could run because nothing mapped, `detection.status` is
+  `insufficient_data` -- never a benign prediction.
+
+Which inputs map today: dataset-replay alerts (embedding `nslkdd_record` /
+`cicids2017_record` in `full_log`) map natively; tshark flows are `partial`
+(CICIDS2017 coverage 0.72, NSL-KDD 0.68 with a flow history) and run only
+with `DETECTION_ALLOW_PARTIAL_INFERENCE=true`, as advisory results; Wazuh,
+enterprise-generator, journalctl and osquery events are `unsupported`.
 
 **Buffer keying**: By default, `source_ip` → `agent_name` → `agent_id` →
 `"__global__"`. Each key maintains an independent buffer so different hosts
@@ -42,15 +55,17 @@ from historical alerts (up to 19), reducing warm-up time.
 - LSTM inference (when window full): ~50–200 ms (TensorFlow forward pass, CPU).
 
 **Minimum data**:
-- CNN: 1 alert (fires immediately).
-- LSTM: 20 alerts for the same sequence key.
+- CNN: 1 mappable input (fires immediately).
+- LSTM: 20 mappable records for the same sequence key.
 
 ### Stage 3: Model Inference
 
 **CNN (CICIDS-2017)**:
-- Input: Single flow-level feature dict (78 features).
-- Output: `ThreatClassification` with `model_family=CNN_CICIDS2017`.
-- Runs: Every alert.
+- Input: Single flow-level feature dict (78 features), validated by the mapping layer.
+- Output: `ThreatClassification` with `model_family=CNN_CICIDS2017`, plus
+  `source`, `adapter_version`, `mapping_status`, `coverage`,
+  `defaulted_features` and `reason`.
+- Runs: Every permitted input.
 
 **LSTM (NSL-KDD)**:
 - Input: `(20, 41)` window of preprocessed feature vectors.
@@ -61,12 +76,20 @@ from historical alerts (up to 19), reducing warm-up time.
 If only CNN is available, LSTM results are `null`. If only LSTM is available,
 CNN results are `null`.
 
+A result is **authoritative** only when its input was fully `mapped`
+(`ThreatClassification.is_authoritative`). Results from `partial` mappings
+are advisory: the detect node keeps them under `detection` but does not
+promote them to `classification`, the explain node withholds their
+attributions from the LLM, and the hallucination guard ignores them.
+
 ### Stage 4: Investigation (Reason → Report)
 
 **What happens**: The LangGraph investigation graph continues through:
 - **explain**: Lifts LIME/SHAP attributions from detection into state.
 - **reason**: LLM-based triage verdict using alert + detection + context.
-- **forensics**: Memory/disk image analysis (conditional on verdict).
+- **forensics**: Memory/disk image analysis (conditional on verdict). Never
+  skipped when `detection.status` is `insufficient_data` or the detection
+  result is not authoritative, even for a confident benign LLM verdict.
 - **report**: Final forensic report assembly.
 
 **Latency**: Dominated by LLM inference (1–30 s depending on model).
@@ -80,11 +103,14 @@ The detect node populates two state keys:
   "detection": {
     "lstm": { ... } | null,
     "cnn": { ... } | null,
-    "status": "ready" | "warming_up",
+    "status": "ready" | "warming_up" | "insufficient_data",
     "buffer_depth": 20,
-    "sequence_key": "10.0.0.1"
+    "sequence_key": "10.0.0.1",
+    "authoritative": true,
+    "lstm_mapping": {"mapping_status": "mapped", "coverage": 1.0, "source": "dataset_replay", ...},
+    "cnn_mapping":  {"mapping_status": "unsupported", "reason": "...", ...}
   },
-  "classification": { ... }  // backward-compat: primary result (LSTM preferred)
+  "classification": { ... } | null  // backward-compat: authoritative primary result only
 }
 ```
 
@@ -126,6 +152,8 @@ Key settings in `.env`:
 | `POSTGRES_DSN` | `sqlite:///alerts.db` | Alert store backend |
 | `OLLAMA_HOST` | `http://localhost:11434` | LLM server URL |
 | `LOG_LEVEL` | `INFO` | Logging verbosity |
+| `DETECTION_MIN_FEATURE_COVERAGE` | schema default (0.9) | Minimum schema coverage for an authoritative verdict |
+| `DETECTION_ALLOW_PARTIAL_INFERENCE` | `false` | Run models on partially mapped inputs (advisory results only) |
 
 ## Architecture Diagram
 
@@ -138,6 +166,7 @@ Key settings in `.env`:
                     ┌──────────▼───────────────────────────┐
                     │        DetectionService               │
                     │  ┌───────────┐  ┌──────────────────┐ │
+                    │  feature mapping (MappingReport/policy)│
                     │  │ CNN       │  │ LSTM              │ │
                     │  │ (instant) │  │ (buffered, ≥20)   │ │
                     │  └─────┬─────┘  └────────┬─────────┘ │

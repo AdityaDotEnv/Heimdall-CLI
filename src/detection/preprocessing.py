@@ -23,6 +23,7 @@ from .feature_extraction import (
     CATEGORICAL_FEATURES,
     NSL_KDD_FEATURE_NAMES,
 )
+from .mapping import InsufficientFeatureMapping, MappingPolicy, MappingReport, raw_vector
 
 logger = logging.getLogger(__name__)
 
@@ -98,6 +99,14 @@ def preprocess_event(
     np.ndarray
         Shape ``(41,)`` float32 scaled feature vector.
     """
+    absent = [name for name in NSL_KDD_FEATURE_NAMES if features.get(name) is None]
+    if absent:
+        raise ValueError(
+            f"{len(absent)} NSL-KDD feature(s) have no value ({', '.join(absent[:5])}"
+            f"{' ...' if len(absent) > 5 else ''}); refusing to zero-fill. Map telemetry with "
+            "src.detection.mapping and use preprocess_mapping() instead."
+        )
+
     processed = dict(features)  # shallow copy
 
     # 1. Encode categoricals
@@ -116,6 +125,51 @@ def preprocess_event(
     arr = scaler.transform(arr.reshape(1, -1)).astype(np.float32)[0]
 
     return arr
+
+
+def preprocess_mapping(
+    report: MappingReport,
+    encoders: dict[str, Any],
+    scaler: Any,
+    policy: MappingPolicy | None = None,
+) -> np.ndarray:
+    """Turn a permitted NSL-KDD :class:`MappingReport` into a scaled vector.
+
+    Unlike :func:`preprocess_event` this never substitutes a category: the
+    report has already rejected unknown categories, and an encoder that does
+    not know a registry category is an artefact mismatch, so it raises.
+
+    For a ``partial`` mapping (only when ``policy.allow_partial_inference``),
+    each missing feature is imputed with the scaler's training mean, i.e. it
+    contributes exactly 0 after scaling.  Every imputation is recorded in
+    ``report.imputed_features``.
+
+    Raises
+    ------
+    InsufficientFeatureMapping
+        If the policy does not permit inference on this report.
+    """
+    if report.schema_id != "nslkdd_41":
+        raise ValueError(f"preprocess_mapping expects an nslkdd_41 report, got {report.schema_id}")
+    means = {name: float(m) for name, m in zip(NSL_KDD_FEATURE_NAMES, np.asarray(scaler.mean_))}
+    # A sentinel marks imputed slots so categoricals are not passed to an encoder.
+    sentinel = object()
+    ordered = raw_vector(report, NSL_KDD_FEATURE_NAMES, {n: sentinel for n in NSL_KDD_FEATURE_NAMES}, policy=policy)  # type: ignore[dict-item]
+
+    encoded: list[float] = []
+    for name, value in zip(NSL_KDD_FEATURE_NAMES, ordered):
+        if value is sentinel:
+            encoded.append(means[name])
+        elif name in CATEGORICAL_FEATURES:
+            encoder = encoders[name]
+            if value not in getattr(encoder, "classes_", ()):
+                raise InsufficientFeatureMapping(report)
+            encoded.append(float(encoder.transform([value])[0]))
+        else:
+            encoded.append(float(value))
+
+    arr = np.asarray(encoded, dtype=np.float64).reshape(1, -1)
+    return scaler.transform(arr).astype(np.float32)[0]
 
 
 # --------------------------------------------------------------------------- #

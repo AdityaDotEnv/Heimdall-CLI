@@ -107,6 +107,8 @@ Three distinct model roles. Each can point at a different Ollama-served model.
 | `INFERENCE_SERVER_URL` | No | `http://127.0.0.1:8000` | URL of the FastAPI inference service. Used by the agent to POST `/classify` requests. In Docker Compose this is set to `http://inference:8000`. |
 | `INFERENCE_PORT` | No | `8000` | Port the inference service binds to. Overridden in `docker-compose.yml` via `INFERENCE_PORT`. |
 | `MODELS_DIR` | No | `./models` | Path to the directory containing `models/cnn/` and `models/lstm/` checkpoint files. The inference service reads from this path. In the Docker image, model weights are bind-mounted here at runtime — they are never baked into the image. |
+| `DETECTION_MIN_FEATURE_COVERAGE` | No | schema default (`0.9`) | Minimum fraction of a detector schema's features that must be validly mapped for an authoritative CNN/LSTM verdict. Required-feature failures block inference regardless. See [`input_schemas.md`](input_schemas.md). |
+| `DETECTION_ALLOW_PARTIAL_INFERENCE` | No | `false` | Run models on `partial` mappings (missing non-required features imputed with the training mean). Such results are flagged non-authoritative and never drive a benign routing decision. |
 
 ---
 

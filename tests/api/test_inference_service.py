@@ -29,24 +29,23 @@ from src.detection.feature_extraction import N_FEATURES
 from src.detection.lstm_detector import build_lstm_model
 from src.detection.sequence import WINDOW_SIZE
 
-CNN_FEATURE_COLUMNS = [
-    " Destination Port",
-    " Flow Duration",
-    " Total Fwd Packets",
-    " Total Backward Packets",
-    "Total Length of Fwd Packets",
-    " Total Length of Bwd Packets",
-    " Flow Packets/s",
-    " Flow Bytes/s",
-    " SYN Flag Count",
-    " ACK Flag Count",
-    " FIN Flag Count",
-    " RST Flag Count",
-    " PSH Flag Count",
-    " URG Flag Count",
-    "extra_col_1",
-    "extra_col_2",
-]
+from src.detection.feature_registry import CICIDS2017_SCHEMA, NSLKDD_SCHEMA
+
+# Registry-consistent artefacts (issue #134): an untrained model, but with the
+# exact registered feature schemas so inputs are validated end to end.
+CNN_FEATURE_COLUMNS = CICIDS2017_SCHEMA.feature_names
+_GOLDEN = json.loads(
+    (Path(__file__).parents[2] / "fixtures" / "golden" / "feature_mapping_samples.json").read_text()
+)
+
+
+def _lstm_encoders() -> dict:
+    encoders = {}
+    for col in NSLKDD_SCHEMA.categorical_features:
+        enc = LabelEncoder()
+        enc.fit(list(NSLKDD_SCHEMA.spec(col).categories))
+        encoders[col] = enc
+    return encoders
 
 
 def _build_artifacts(models_dir: Path) -> None:
@@ -72,21 +71,12 @@ def _build_artifacts(models_dir: Path) -> None:
     scaler.fit(np.random.randn(50, N_FEATURES))
     joblib.dump(scaler, lstm_dir / "scaler.pkl")
 
-    encoders = {}
-    for col, classes in [
-        ("protocol_type", ["icmp", "tcp", "udp"]),
-        ("service", ["http", "ftp", "other"]),
-        ("flag", ["OTH", "REJ", "SF"]),
-    ]:
-        enc = LabelEncoder()
-        enc.fit(classes)
-        encoders[col] = enc
-    joblib.dump(encoders, lstm_dir / "label_encoders.pkl")
+    joblib.dump(_lstm_encoders(), lstm_dir / "label_encoders.pkl")
 
     (lstm_dir / "feature_config.json").write_text(
         json.dumps(
             {
-                "feature_names": list(range(N_FEATURES)),
+                "feature_names": NSLKDD_SCHEMA.feature_names,
                 "window_size": WINDOW_SIZE,
                 "n_features": N_FEATURES,
                 "model_version": "test",
@@ -137,8 +127,10 @@ def _flow_payload(flow_id: str = "flow-1") -> dict:
     }
 
 
-def _alert_payload(alert_id: str, agent_id: str = "agent-1") -> dict:
-    return {
+def _alert_payload(alert_id: str, agent_id: str = "agent-1", replay: bool = True) -> dict:
+    """Dataset-replay alert carrying a complete NSL-KDD record (``replay=True``),
+    or a plain SIEM alert that maps onto no detector schema."""
+    payload = {
         "id": alert_id,
         "ts": datetime.now(timezone.utc).isoformat(),
         "severity": "medium",
@@ -146,6 +138,16 @@ def _alert_payload(alert_id: str, agent_id: str = "agent-1") -> dict:
         "agent_id": agent_id,
         "decoder": "tcp",
     }
+    if replay:
+        payload["source"] = "dataset_replay"
+        payload["full_log"] = {"nslkdd_record": _GOLDEN["nslkdd_records"][0]["record"]}
+    return payload
+
+
+def _service_state():
+    import sys
+
+    return sys.modules["src.api.inference_service"].state
 
 
 class TestHealthz:
@@ -159,13 +161,30 @@ class TestHealthz:
 
 
 class TestClassifyNetworkFlow:
-    def test_classifies_immediately(self, client) -> None:
+    def test_flow_below_coverage_is_insufficient_data(self, client) -> None:
+        """A FlowAssembler-shaped flow covers ~72% of CICIDS2017: by default the
+        service reports insufficient_data with the mapping, not a prediction."""
+        r = client.post("/classify", json={"kind": "network_flow", "payload": _flow_payload()})
+        assert r.status_code == 200
+        body = r.json()
+        assert body["status"] == "insufficient_data"
+        assert body["classification"] is None
+        assert body["mapping"]["mapping_status"] == "partial"
+        assert body["mapping"]["source"] == "tshark_flow"
+        assert "Fwd Packet Length Max" in body["mapping"]["missing_features"]
+
+    def test_classifies_immediately_when_partial_inference_enabled(self, client) -> None:
+        from src.detection.mapping import MappingPolicy
+
+        _service_state().cnn.mapping_policy = MappingPolicy(allow_partial_inference=True)
         r = client.post("/classify", json={"kind": "network_flow", "payload": _flow_payload()})
         assert r.status_code == 200
         body = r.json()
         assert body["status"] == "classified"
         assert body["classification"]["model_family"] == "cnn_cicids2017"
         assert body["classification"]["predicted_class"] in ("attack", "benign")
+        assert body["classification"]["mapping_status"] == "partial"
+        assert body["mapping"]["mapping_status"] == "partial"
         assert body["latency_ms"] >= 0
 
     def test_invalid_payload_returns_422(self, client) -> None:
@@ -210,6 +229,20 @@ class TestClassifyAlert:
         r = client.post("/classify", json={"kind": "alert", "payload": {"id": "a1"}})
         assert r.status_code == 422
 
+    def test_plain_siem_alert_is_insufficient_data_and_not_buffered(self, client) -> None:
+        r = client.post(
+            "/classify",
+            json={"kind": "alert", "payload": _alert_payload("w1", agent_id="agent-W", replay=False)},
+        )
+        assert r.status_code == 200
+        body = r.json()
+        assert body["status"] == "insufficient_data"
+        assert body["mapping"]["mapping_status"] == "unsupported"
+        assert body["mapping"]["source"] == "wazuh_alert"
+        # The next valid record starts the buffer at 1: the SIEM alert was not buffered.
+        r = client.post("/classify", json={"kind": "alert", "payload": _alert_payload("x1", agent_id="agent-W")})
+        assert r.json()["buffer_count"] == 1
+
 
 class TestMetrics:
     def test_tracks_inference_count_and_latency(self, client) -> None:
@@ -236,20 +269,11 @@ class TestMissingModel:
         scaler = StandardScaler()
         scaler.fit(np.random.randn(50, N_FEATURES))
         joblib.dump(scaler, lstm_dir / "scaler.pkl")
-        encoders = {}
-        for col, classes in [
-            ("protocol_type", ["icmp", "tcp", "udp"]),
-            ("service", ["http", "ftp", "other"]),
-            ("flag", ["OTH", "REJ", "SF"]),
-        ]:
-            enc = LabelEncoder()
-            enc.fit(classes)
-            encoders[col] = enc
-        joblib.dump(encoders, lstm_dir / "label_encoders.pkl")
+        joblib.dump(_lstm_encoders(), lstm_dir / "label_encoders.pkl")
         (lstm_dir / "feature_config.json").write_text(
             json.dumps(
                 {
-                    "feature_names": list(range(N_FEATURES)),
+                    "feature_names": NSLKDD_SCHEMA.feature_names,
                     "window_size": WINDOW_SIZE,
                     "n_features": N_FEATURES,
                     "model_version": "test",

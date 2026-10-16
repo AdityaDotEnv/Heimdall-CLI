@@ -256,11 +256,13 @@ def run_xai(config: dict[str, Any]) -> dict[str, Any]:
                 selected_indices = np.argsort(-np.abs(values))[:top_n]
                 names = {cnn._feature_columns[int(index)] for index in selected_indices}
                 shap_sets.append(names)
-                base_score = float(cnn.predict_features(perturbed_raw).class_probabilities["attack"])
+                # Perturbed vectors are research inputs, not telemetry: score them
+                # with the evaluation-only path (the live path rejects them).
+                base_score = float(cnn.predict_proba_raw([perturbed_raw[c] for c in cnn._feature_columns])[0])
                 masked = dict(perturbed_raw)
                 for index in selected_indices:
                     masked[cnn._feature_columns[int(index)]] = float(cnn._scaler_mean[int(index)])
-                masked_score = float(cnn.predict_features(masked).class_probabilities["attack"])
+                masked_score = float(cnn.predict_proba_raw([masked[c] for c in cnn._feature_columns])[0])
                 shap_deltas.append(base_score - masked_score)
 
         return {
@@ -327,13 +329,24 @@ def run_e2e(config: dict[str, Any]) -> dict[str, Any]:
             event = dict(packet)
             timings["ingestion"] = (time.perf_counter() - tick) * 1000
             tick = time.perf_counter()
-            prediction = detector.predict_features(event, flow_id=f"mock-{index}")
+            from src.detection.mapping import InsufficientFeatureMapping
+
+            try:
+                prediction = detector.predict_features(event, flow_id=f"mock-{index}")
+            except InsufficientFeatureMapping as exc:
+                # The fixture row is incomplete/invalid for the CICIDS schema:
+                # record that instead of scoring a fabricated vector.
+                prediction = None
+                LOGGER.warning("fixture flow not mappable: %s", exc)
             timings["detection"] = (time.perf_counter() - tick) * 1000
             tick = time.perf_counter()
             explanation = explainer.explain_features(event, top_n=int(config["modules"]["xai"]["top_features"]))
             timings["xai"] = (time.perf_counter() - tick) * 1000
             tick = time.perf_counter()
-            verdict = "escalate" if prediction.predicted_class == "attack" else "monitor"
+            if prediction is None:
+                verdict = "insufficient_data"
+            else:
+                verdict = "escalate" if prediction.predicted_class == "attack" else "monitor"
             timings["triage"] = (time.perf_counter() - tick) * 1000
             traces.append({"stage_latency_ms": timings, "total_seconds": time.perf_counter() - start_all,
                            "mock_verdict": verdict, "attribution_count": len(explanation)})

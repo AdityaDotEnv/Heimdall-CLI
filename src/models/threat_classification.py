@@ -5,8 +5,12 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from enum import Enum
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
+
+
+MappingStatusLiteral = Literal["mapped", "partial", "unsupported"]
 
 
 class ModelFamily(str, Enum):
@@ -55,4 +59,44 @@ class ThreatClassification(BaseModel):
         ),
     )
 
+    # --- Input provenance (issue #134) -------------------------------------
+    # All optional so results produced before the mapping layer existed, and
+    # results built directly in tests, still validate.  A classification is
+    # only authoritative when ``mapping_status == "mapped"``; see
+    # ``is_authoritative``.
+    source: Optional[str] = Field(
+        default=None,
+        description="Telemetry source type the input came from (e.g. 'tshark_flow', 'dataset_replay')",
+    )
+    adapter_version: Optional[str] = Field(
+        default=None, description="Version of the telemetry->feature adapter that built the input"
+    )
+    mapping_status: Optional[MappingStatusLiteral] = Field(
+        default=None,
+        description="'mapped' | 'partial' | 'unsupported' -- schema coverage of the model input",
+    )
+    coverage: Optional[float] = Field(
+        default=None, ge=0.0, le=1.0, description="Fraction of schema features with a valid value"
+    )
+    defaulted_features: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Features not observed in the source: training-set constants, plus training-mean "
+            "imputations when partial inference was explicitly allowed (prefixed 'imputed:')"
+        ),
+    )
+    reason: Optional[str] = Field(
+        default=None, description="Why the mapping is incomplete, when it is"
+    )
+
     classified_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    @property
+    def is_authoritative(self) -> bool:
+        """True when the verdict may be acted on as a detector result.
+
+        Results without provenance (legacy callers, synthetic tests) are
+        treated as authoritative for backwards compatibility; any result whose
+        input was only partially mapped is not.
+        """
+        return self.mapping_status in (None, "mapped")
