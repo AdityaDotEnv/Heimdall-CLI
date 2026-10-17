@@ -64,6 +64,7 @@ from src.models.triage_result import ExtractedIOC, TriageResult, TriageVerdict
 
 from .context_window import CorrelationContext
 from .conflict_store import ConflictStore
+from .ioc_grounding import EvidenceIndex, assess_iocs, collect_input_text, unsupported_iocs
 from .guard_prompts import build_secondary_validation_prompt, get_secondary_validation_prompt_artifact
 from .llm_client import LLMClient, LLMClientError
 from src.security.log_redaction import safe_log_excerpt
@@ -93,43 +94,26 @@ def collect_alert_text(
     context: Optional[CorrelationContext] = None,
     log_entries: Optional[list[str]] = None,
 ) -> str:
-    """Concatenate every field the LLM was actually shown, for IOC
-    grounding. Mirrors ``triage._collect_input_text`` — kept as a separate
-    (public) copy here rather than importing the triage-module private
-    helper, since the guard is meant to be usable standalone."""
-    parts: list[str] = []
+    """Concatenate every field the LLM was actually shown, for IOC grounding.
 
-    for field_val in (
-        alert.source_ip,
-        alert.dest_ip,
-        alert.user,
-        alert.raw_log,
-        alert.agent_id,
-        alert.agent_name,
-        alert.rule_description,
-    ):
-        if field_val:
-            parts.append(str(field_val))
-
-    if alert.full_log:
-        parts.append(json.dumps(alert.full_log, default=str))
-
-    if context is not None and context.summary_text:
-        parts.append(context.summary_text)
-
-    if log_entries:
-        parts.extend(log_entries)
-
-    return " ".join(parts)
+    Delegates to :func:`src.reasoning.ioc_grounding.collect_input_text`, the
+    single definition shared with ``AlertTriager`` (issue #135), so the two
+    can no longer disagree about what "the input" was.
+    """
+    return collect_input_text(alert, context, log_entries)
 
 
-def find_hallucinated_iocs(iocs: list[ExtractedIOC], input_text: str) -> list[HallucinatedIOC]:
-    """Return the subset of `iocs` whose value does not appear anywhere in
-    `input_text` — i.e. IOCs the LLM invented rather than extracted."""
+def find_hallucinated_iocs(iocs: list[ExtractedIOC], input_text: str | EvidenceIndex) -> list[HallucinatedIOC]:
+    """Return the IOCs claimed as observed whose value does not occur in the input.
+
+    Uses the same whole-token matcher as the triager. IOCs the model itself
+    declared ``inferred`` are not hallucinations (they are reported
+    separately and never treated as observed evidence).
+    """
+    index = input_text if isinstance(input_text, EvidenceIndex) else EvidenceIndex.from_text(input_text)
     return [
-        HallucinatedIOC(ioc_type=ioc.ioc_type, value=ioc.value)
-        for ioc in iocs
-        if ioc.value not in input_text
+        HallucinatedIOC(ioc_type=a.ioc_type, value=a.value)
+        for a in unsupported_iocs(assess_iocs(iocs, index))
     ]
 
 
@@ -197,7 +181,10 @@ class HallucinationGuard:
         if input_text is None:
             input_text = collect_alert_text(alert, context, log_entries)
 
-        hallucinated_iocs = find_hallucinated_iocs(triage_result.extracted_iocs, input_text)
+        # Check the *pre-cleanup* IOC list: the triager keeps every IOC the model
+        # returned in ioc_assessments; extracted_iocs only holds supported ones.
+        candidates = triage_result.ioc_assessments or triage_result.extracted_iocs
+        hallucinated_iocs = find_hallucinated_iocs(candidates, input_text)
         status, llm_says_malicious, ml_says_malicious = compare_verdicts(triage_result, ml_classification)
 
         needs_review = status == ConflictStatus.CONFLICT or bool(hallucinated_iocs)
@@ -239,7 +226,20 @@ class HallucinationGuard:
                 antares_validation.verdict.value if antares_validation else "not_run",
             )
             if self.store is not None:
-                self.store.save(record)
+                try:
+                    self.store.save(record)
+                    record.audit_persisted = True
+                except Exception as exc:  # noqa: BLE001 - audit failure must not lose the conflict
+                    # The conflict itself is still returned (and routed as a
+                    # conflict); the failure to persist it is surfaced, not hidden.
+                    record.audit_persisted = False
+                    record.audit_error = f"{type(exc).__name__}: {exc}"
+                    logger.error(
+                        "conflict_store_write_failed alert_id=%s conflict_id=%s error=%s",
+                        alert.id,
+                        record.id,
+                        safe_log_excerpt(record.audit_error),
+                    )
         else:
             logger.info(
                 "triage_agreement alert_id=%s llm_verdict=%s ml_predicted_class=%s",

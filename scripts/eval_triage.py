@@ -5,6 +5,11 @@ IMPORTANT:
     model.  It makes REAL LLM API calls and is NOT part of the unit test
     suite.
 
+    DEPRECATED AS EVIDENCE (issue #135): the v1 fixture maps four rule IDs
+    one-to-one onto the four labels, so a rule-ID lookup scores 100% and
+    this script cannot measure triage quality. Use benchmark v2 instead:
+    ``scripts/eval_triage_v2.py`` (see docs/triage_evaluation.md).
+
     The labels in ``fixtures/datasets/triage_eval_100.json`` are SYNTHETIC
     test labels.  Precision/recall numbers from this script are a
     baseline/demo of the evaluation pipeline, NOT production model

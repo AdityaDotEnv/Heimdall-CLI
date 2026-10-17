@@ -242,6 +242,7 @@ are both complete. Milestone 4 (LLM Reasoning Layer) is in progress.
 | Ollama pulls models automatically on startup | `Heimdall-CLI.sh` / `scripts/check_env.py` | ✅ |
 | Cross-alert campaign correlation | `src/reasoning/campaign_correlator.py` | ✅ |
 | Chain-of-thought triage reasoning over detection + XAI output | `src/reasoning/triage.py`, `src/reasoning/triage_prompts.py` | ✅ |
+| Triage evaluation & evidence validation (benchmark v2, baselines, IOC grounding, fail-safe conflicts) | `src/evaluation/triage/`, `src/reasoning/ioc_grounding.py`, `src/reasoning/decision_policy.py` | ✅ Framework and offline baselines; LLM v2 results not yet run — see [`docs/triage_evaluation.md`](docs/triage_evaluation.md) |
 | LLM response validation / hallucination guard (dual-model arbitration, audit log) | `src/reasoning/hallucination_guard.py` | ✅ |
 
 **Milestone 5 — Forensic Investigation Layer: complete.**

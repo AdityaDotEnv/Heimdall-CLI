@@ -70,12 +70,20 @@ def timed_node(name: str) -> Callable[[Callable[..., NodeResult]], Callable[...,
                     "errors": [f"{name}: {detail}"],
                 }
 
+            error_detail = result.pop("__error__", None)
             status: NodeStatus = "skipped" if result.pop("__skipped__", False) else "ok"
             detail = result.pop("__detail__", "")
+            if error_detail:
+                # The node failed but still contributes state (e.g. a fail-safe
+                # triage decision); record it as an error, not as success.
+                status = "error"
+                detail = error_detail
             timings = [_record(name, status, started, started_at, detail)]
             merged: NodeResult = {"timings": timings}
             if status == "skipped":
                 merged["skipped"] = [f"{name}: {detail}" if detail else name]
+            if status == "error":
+                merged["errors"] = [f"{name}: {detail}"]
             merged.update(result)
             return merged
 
@@ -291,8 +299,30 @@ class InvestigationNodes:
         if not self.analysis_agent.available:
             return skipped("no triager configured")
 
+        from src.models.threat_classification import ThreatClassification
+        from src.reasoning.decision_policy import resolve_triage
+
         alert = Alert.model_validate(state["alert"])
         explanation = state.get("explanation")
+
+        # Read primary classification from new detection shape or legacy key.
+        # Only an authoritative ML result counts as an ML opinion (issue #134):
+        # a partially mapped or unsupported input is not "ML says benign".
+        cls_dict = state.get("classification")
+        if not cls_dict:
+            detection = state.get("detection") or {}
+            cls_dict = detection.get("lstm") or detection.get("cnn")
+        if cls_dict and not _authoritative(cls_dict):
+            cls_dict = None
+        ml_class: Any = None
+        if cls_dict:
+            try:
+                ml_class = ThreatClassification.model_validate(cls_dict)
+            except Exception:  # noqa: BLE001 - a non-conforming detector payload
+                # still counts as an ML opinion for the decision policy, but the
+                # guard (which needs a ThreatClassification) cannot use it.
+                ml_class = cls_dict
+
         try:
             result = self.analysis_agent.run(alert, explanation=explanation)
         except AgentError as exc:
@@ -301,13 +331,21 @@ class InvestigationNodes:
             # XAI and reporting still stand, so the run continues without a
             # verdict rather than aborting with a traceback. Anything else --
             # a malformed response, a schema violation, a bug -- is a real
-            # failure and still surfaces as an error.
+            # failure and still surfaces as an error. Either way the
+            # fail-safe decision is insufficient_data, never benign.
             from src.reasoning.llm_client import LLMClientError
 
+            decision = resolve_triage(None, ml_class, failure=exc).model_dump(mode="json")
             if isinstance(exc.__cause__, LLMClientError):
                 logger.warning("triage unavailable, continuing without a verdict: %s", exc.__cause__)
-                return skipped(f"triage unavailable: {exc.__cause__}")
-            raise
+                return {
+                    **skipped(f"triage unavailable: {exc.__cause__}"),
+                    "triage_decision": decision,
+                }
+            return {
+                "triage_decision": decision,
+                "__error__": f"{type(exc).__name__}: {exc}",
+            }
         payload = _as_dict(result)
         verdict = payload.get("verdict")
         confidence = payload.get("confidence")
@@ -317,17 +355,10 @@ class InvestigationNodes:
             "__detail__": f"verdict={verdict} confidence={confidence}",
         }
 
-        if self.hallucination_guard is not None and result is not None:
-            # Read primary classification from new detection shape or legacy key
-            # Only an authoritative ML result may be compared with the LLM:
-            # 'classification' is set by the detect node only in that case.
-            # A partially mapped or unsupported input is not "ML says benign".
-            cls_dict = state.get("classification")
-            if cls_dict and not _authoritative(cls_dict):
-                cls_dict = None
-            if cls_dict:
-                from src.models.threat_classification import ThreatClassification
-                ml_class = ThreatClassification.model_validate(cls_dict)
+        conflict = None
+        guard_error: str | None = None
+        if self.hallucination_guard is not None and result is not None and isinstance(ml_class, ThreatClassification):
+            try:
                 conflict = self.hallucination_guard.check(
                     alert=alert,
                     triage_result=result,
@@ -336,8 +367,22 @@ class InvestigationNodes:
                     triage_response=result.raw_response or "",
                     input_text=result.input_text
                 )
-                if conflict is not None:
-                    node_result["conflict"] = _as_dict(conflict)
+            except Exception as exc:  # noqa: BLE001 - a guard failure must not discard the verdict
+                guard_error = f"hallucination guard failed: {type(exc).__name__}: {exc}"
+                logger.warning(guard_error)
+            if conflict is not None:
+                node_result["conflict"] = _as_dict(conflict)
+
+        decision = resolve_triage(result, ml_class, conflict if hasattr(conflict, "status") else None)
+        if guard_error:
+            decision.needs_review = True
+            decision.reasons.append(guard_error)
+            node_result["errors"] = [f"reason: {guard_error}"]
+        node_result["triage_decision"] = decision.model_dump(mode="json")
+        if decision.final_verdict.value != verdict or decision.needs_review:
+            node_result["__detail__"] += (
+                f" final={decision.final_verdict.value}" + (" needs_review" if decision.needs_review else "")
+            )
 
         return node_result
 

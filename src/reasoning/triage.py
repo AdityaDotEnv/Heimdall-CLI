@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from typing import Optional
+from typing import Any, Optional
 
 from pydantic import ValidationError
 
@@ -25,6 +25,7 @@ from src.models import Alert
 from src.models.triage_result import TriageResult
 
 from .context_window import CorrelationContext
+from .ioc_grounding import EvidenceIndex, build_evidence_index, collect_input_text, ground_result, unsupported_iocs
 from .llm_client import LLMClient
 from .triage_prompts import build_retry_prompt, build_triage_prompt, get_retry_prompt_artifact, get_triage_prompt_artifact
 from src.security.log_redaction import safe_log_excerpt
@@ -50,58 +51,48 @@ def _collect_input_text(
     log_entries: Optional[list[str]],
     explanation: Optional[dict] = None,
 ) -> str:
-    """Concatenate all input data the LLM was given, for IOC grounding."""
-    parts: list[str] = []
+    """Concatenate all input data the LLM was given, for IOC grounding.
 
-    # Alert fields that might contain IOC values.
-    for field_val in (
-        alert.source_ip,
-        alert.dest_ip,
-        alert.user,
-        alert.raw_log,
-        alert.agent_id,
-        alert.agent_name,
-        alert.rule_description,
-    ):
-        if field_val:
-            parts.append(str(field_val))
-
-    if alert.full_log:
-        parts.append(json.dumps(alert.full_log, default=str))
-
-    # Related alert summaries.
-    if context.summary_text:
-        parts.append(context.summary_text)
-
-    # Additional log entries.
-    if log_entries:
-        parts.extend(log_entries)
-
-    if explanation:
-        parts.append(json.dumps(explanation, default=str))
-
-    return " ".join(parts)
-
-
-def _ground_iocs(result: TriageResult, input_text: str) -> TriageResult:
-    """Remove extracted IOCs whose values don't appear in the input data.
-
-    Lightweight post-validation grounding check — doesn't introduce major
-    new architecture, just verifies that extracted IOC values are actually
-    present in the text the LLM was given.
+    Thin wrapper over :func:`src.reasoning.ioc_grounding.collect_input_text`
+    -- the single definition shared with the hallucination guard.
     """
-    if not result.extracted_iocs:
-        return result
+    return collect_input_text(alert, context, log_entries, explanation)
 
-    grounded = [ioc for ioc in result.extracted_iocs if ioc.value in input_text]
-    dropped = len(result.extracted_iocs) - len(grounded)
+
+def _ground_iocs(result: TriageResult, input_text: str | EvidenceIndex) -> TriageResult:
+    """Classify extracted IOCs against the input data (see ``ioc_grounding``).
+
+    Unsupported IOCs are removed from ``extracted_iocs`` but kept, classified,
+    in ``ioc_assessments`` so the hallucination guard and the audit trail
+    still see them (previously they were silently dropped here, before the
+    guard could flag them).
+    """
+    index = input_text if isinstance(input_text, EvidenceIndex) else EvidenceIndex.from_text(input_text)
+    grounded = ground_result(result, index)
+    dropped = len(unsupported_iocs(grounded.ioc_assessments))
     if dropped:
         logger.warning(
-            "triage_ioc_grounding dropped=%d (values not found in input data)",
+            "triage_ioc_grounding unsupported=%d (values not found in input data)",
             dropped,
         )
+    return grounded
 
-    return result.model_copy(update={"extracted_iocs": grounded})
+
+# Top-level keys the model may return. Anything else (including the
+# application-only fields such as raw_prompt) means the output does not
+# follow the contract and is rejected so the format retry can correct it.
+_ALLOWED_OUTPUT_KEYS = {
+    "verdict",
+    "confidence",
+    "reasoning_steps",
+    "recommended_actions",
+    "extracted_iocs",
+    "findings",
+    "assumptions",
+    "hypotheses",
+}
+# Per-IOC keys the model may set; support/evidence_refs are assigned by grounding.
+_ALLOWED_IOC_KEYS = {"ioc_type", "value", "context", "basis"}
 
 
 def _parse_and_validate(raw_text: str) -> TriageResult:
@@ -122,6 +113,23 @@ def _parse_and_validate(raw_text: str) -> TriageResult:
         raise TriageError(
             f"LLM response was JSON but not a JSON object: {type(data).__name__}"
         )
+
+    unexpected = sorted(set(data) - _ALLOWED_OUTPUT_KEYS)
+    if unexpected:
+        raise TriageError(f"LLM response has unexpected field(s): {', '.join(unexpected)}")
+
+    iocs = data.get("extracted_iocs")
+    if isinstance(iocs, list):
+        cleaned_iocs = []
+        for ioc in iocs:
+            if isinstance(ioc, dict):
+                # Grounding fields are the application's job; never trust them from the model.
+                extra = sorted(set(ioc) - _ALLOWED_IOC_KEYS - {"support", "evidence_refs"})
+                if extra:
+                    raise TriageError(f"extracted_iocs entry has unexpected field(s): {', '.join(extra)}")
+                ioc = {k: v for k, v in ioc.items() if k in _ALLOWED_IOC_KEYS}
+            cleaned_iocs.append(ioc)
+        data = {**data, "extracted_iocs": cleaned_iocs}
 
     try:
         return TriageResult.model_validate(data)
@@ -150,10 +158,16 @@ class AlertTriager:
         llm_client: LLMClient,
         model: str,
         max_format_retries: int = _MAX_FORMAT_RETRIES,
+        generation_options: Optional[dict] = None,
     ) -> None:
         self.llm_client = llm_client
         self.model = model
         self.max_format_retries = max_format_retries
+        # Backend sampling options (e.g. {"temperature": 0, "seed": 42}) for
+        # reproducible evaluation runs; None = backend defaults.
+        self.generation_options = generation_options
+        # Number of LLM calls made by the most recent triage() (1 = no retry).
+        self.last_attempts: int = 0
 
     def triage(
         self,
@@ -168,18 +182,20 @@ class AlertTriager:
         the LLM cannot produce a valid response within the retry budget.
         """
         prompt = build_triage_prompt(alert, context, log_entries, explanation)
-        input_text = _collect_input_text(alert, context, log_entries, explanation)
+        evidence = build_evidence_index(alert, context, log_entries, explanation)
+        input_text = evidence.text()
         triage_hash = get_triage_prompt_artifact().hash
 
         # Initial attempt.
-        gen = self.llm_client.generate(prompt, model=self.model, json_format=True, prompt_hash=triage_hash)
+        self.last_attempts = 1
+        gen = self._generate(prompt, triage_hash)
         raw_text = gen.text
 
         last_error: str = ""
         for attempt in range(1 + self.max_format_retries):
             try:
                 result = _parse_and_validate(raw_text)
-                result = _ground_iocs(result, input_text)
+                result = _ground_iocs(result, evidence)
                 
                 # Attach raw strings for hallucination guard.
                 result.raw_prompt = prompt
@@ -217,12 +233,17 @@ class AlertTriager:
                 if attempt < self.max_format_retries:
                     retry_prompt = build_retry_prompt(raw_text, last_error)
                     retry_hash = get_retry_prompt_artifact().hash
-                    gen = self.llm_client.generate(
-                        retry_prompt, model=self.model, json_format=True, prompt_hash=retry_hash
-                    )
+                    self.last_attempts += 1
+                    gen = self._generate(retry_prompt, retry_hash)
                     raw_text = gen.text
 
         raise TriageError(
             f"Triage failed after {1 + self.max_format_retries} LLM call(s): "
             f"{last_error}"
         )
+
+    def _generate(self, prompt: str, prompt_hash: str) -> Any:
+        kwargs: dict[str, Any] = {"model": self.model, "json_format": True, "prompt_hash": prompt_hash}
+        if self.generation_options:
+            kwargs["options"] = self.generation_options
+        return self.llm_client.generate(prompt, **kwargs)

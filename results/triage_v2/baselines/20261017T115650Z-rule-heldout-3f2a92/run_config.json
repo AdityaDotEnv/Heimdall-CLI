@@ -1,0 +1,38 @@
+{
+  "run_id": "20261017T115650Z-rule-heldout-3f2a92",
+  "system": "rule",
+  "split": "heldout",
+  "benchmark_version": "2.0.0",
+  "benchmark_files": {
+    "dev.json": {
+      "cases": 62,
+      "sha256": "bc3e02c61e445b7bc3d8fae7b986dc436b52d2df295501b5c70991ff674418be"
+    },
+    "heldout.json": {
+      "cases": 48,
+      "sha256": "434f0e97f9c89b6da60104f6db8a7b900dedc8965059ed6562dbd4aba0ad3819"
+    }
+  },
+  "manifest_sha256": "f0ece207b6c4cd37543465adc95691699043e559b9dd138c80c13806f8090cc4",
+  "seed": 0,
+  "started_at_utc": "2026-10-17T11:56:50.175315+00:00",
+  "python": "3.11.17",
+  "platform": "Linux-6.18.44-fc-v139-x86_64-with-glibc2.39",
+  "git": {
+    "commit": "2db24328bd4637a5398ba87508ba6bfa715512c4",
+    "branch": "fix/issue-135-llm-triage-evaluation",
+    "describe": "2db2432-dirty",
+    "worktree_dirty": true
+  },
+  "libraries": {
+    "numpy": "2.4.6",
+    "pandas": "2.3.3",
+    "scikit-learn": "1.6.1",
+    "tensorflow": "not installed",
+    "torch": "2.14.1",
+    "keras": "3.15.1",
+    "pyarrow": "17.0.0"
+  },
+  "runtime_seconds": 0.00016895900012059428,
+  "cases_evaluated": 48
+}

@@ -105,15 +105,18 @@ def route_after_reason(
     """Choose whether to run forensics, given the triage verdict.
 
     Forensics is skipped only on an explicit, high-confidence benign verdict
-    *that is not contradicted by missing detector evidence*.  Routed into
-    forensics:
+    *that is not contradicted by missing detector evidence* and whose fail-safe
+    triage decision does not need review.  Routed into forensics:
 
     * a missing verdict, a failed reasoning step or a low-confidence benign
-      call -- the absence of a verdict is not a benign one;
+      call -- the absence of a verdict is not a benign one, and treating it as
+      one would silently drop investigations whenever the LLM was unreachable;
     * any verdict when the detection layer reported ``insufficient_data`` or
       only a non-authoritative (partially mapped) result -- an unsupported
       input must never be cheap-pathed as benign (docs/input_schemas.md,
-      "Conservative routing policy").
+      "Conservative routing policy");
+    * a triage decision that needs review, or whose final fail-safe verdict
+      is not benign.
     """
     triage = state.get("triage")
     if not triage:
@@ -122,6 +125,17 @@ def route_after_reason(
     if detection_is_insufficient(state):
         logger.info("not skipping forensics: detector input was unsupported or only partially mapped")
         return "forensics"
+
+    # A decision that needs review (an LLM/ML conflict, unsupported IOCs, a
+    # failed audit write ...) is never cheap-pathed as benign, and the final
+    # fail-safe verdict -- not the raw LLM verdict -- is what counts.
+    decision = state.get("triage_decision")
+    if decision:
+        if decision.get("needs_review"):
+            logger.info("not skipping forensics: triage decision needs review (%s)", decision.get("reasons"))
+            return "forensics"
+        if decision.get("final_verdict") != TriageVerdict.BENIGN.value:
+            return "forensics"
 
     verdict = triage.get("verdict")
     confidence = triage.get("confidence")

@@ -34,6 +34,10 @@ class LLMClientError(RuntimeError):
     returns a response that can't be used."""
 
 
+class LLMTimeoutError(LLMClientError):
+    """The model did not answer within the timeout (after retries)."""
+
+
 @dataclass
 class GenerationResult:
     """The result of one `LLMClient.generate()` call, including the token
@@ -78,6 +82,7 @@ class LLMClient:
         json_format: bool = True,
         raw: bool = False,
         prompt_hash: Optional[str] = None,
+        options: Optional[dict] = None,
     ) -> GenerationResult:
         """Call `model` with `prompt` and return its response plus token
         accounting.
@@ -93,6 +98,9 @@ class LLMClient:
         `timeout` / `max_retries` override the client's defaults for this
         call only — useful when one model (e.g. a 350M validator) should
         respond faster than another.
+
+        `options` is passed through as Ollama's ``options`` object, e.g.
+        ``{"temperature": 0, "seed": 42}`` for reproducible evaluation runs.
         """
         effective_timeout = timeout if timeout is not None else self.timeout
         effective_max_retries = max_retries if max_retries is not None else self.max_retries
@@ -102,6 +110,8 @@ class LLMClient:
             payload["format"] = "json"
         if raw:
             payload["raw"] = True
+        if options:
+            payload["options"] = dict(options)
 
         start = time.monotonic()
         last_error: str = "unknown error"
@@ -114,7 +124,8 @@ class LLMClient:
                 if attempt < effective_max_retries:
                     self._sleep_before_retry(attempt, model)
                     continue
-                raise LLMClientError(
+                error_cls = LLMTimeoutError if isinstance(exc, requests.Timeout) else LLMClientError
+                raise error_cls(
                     f"LLM request to '{model}' failed after {attempt + 1} attempt(s): {exc}"
                 ) from None
 

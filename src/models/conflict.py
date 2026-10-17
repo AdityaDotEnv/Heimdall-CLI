@@ -99,6 +99,12 @@ class ConflictRecord(BaseModel):
         description="Antares-350M secondary validation result (runs in parallel with llama3.2 when available)",
     )
 
+    audit_persisted: Optional[bool] = Field(
+        default=None,
+        description="True once written to ConflictStore; False if the write failed; None if not attempted",
+    )
+    audit_error: Optional[str] = Field(default=None, description="Why the audit write failed, if it did")
+
     triage_prompt: str = Field(..., description="Full prompt sent to the primary LLM, for audit")
     triage_response: str = Field(..., description="Full raw response from the primary LLM, for audit")
 
