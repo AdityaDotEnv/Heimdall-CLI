@@ -1,0 +1,2662 @@
+{
+  "benchmark_version": "2.0.0",
+  "cases": [
+    {
+      "alert": {
+        "agent_id": "dc-01",
+        "agent_name": "dc-01",
+        "dest_ip": null,
+        "id": "v2-ssh_auth.admin_key_login.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "dc-01 sshd[2211]: Accepted publickey for deploy from 172.16.4.225 port 50422 ssh2: ED25519 SHA256:k3y",
+        "rule_description": "sshd: authentication success",
+        "rule_id": "5715",
+        "severity": "low",
+        "severity_raw": 3,
+        "source": "wazuh",
+        "source_ip": "172.16.4.225",
+        "ts": "2026-07-30T05:46:00Z",
+        "user": "deploy"
+      },
+      "case_id": "ssh_auth.admin_key_login.1",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "ssh_auth",
+      "instance": 1,
+      "log_entries": [
+        "CHANGE CHG-1182 approved: deploy user rollout to dc-01 from bastion 172.16.4.225 09:00-10:00 UTC"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R5",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "admin_key_login"
+    },
+    {
+      "alert": {
+        "agent_id": "files-02",
+        "agent_name": "files-02",
+        "dest_ip": null,
+        "id": "v2-ssh_auth.admin_key_login.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "files-02 sshd[2211]: Accepted publickey for deploy from 10.0.2.47 port 50422 ssh2: ED25519 SHA256:k3y",
+        "rule_description": "sshd: authentication success",
+        "rule_id": "5715",
+        "severity": "low",
+        "severity_raw": 3,
+        "source": "wazuh",
+        "source_ip": "10.0.2.47",
+        "ts": "2026-08-19T21:13:00Z",
+        "user": "deploy"
+      },
+      "case_id": "ssh_auth.admin_key_login.2",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "ssh_auth",
+      "instance": 2,
+      "log_entries": [
+        "CHANGE CHG-1182 approved: deploy user rollout to files-02 from bastion 10.0.2.47 09:00-10:00 UTC"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R5",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "admin_key_login"
+    },
+    {
+      "alert": {
+        "agent_id": "dc-01",
+        "agent_name": "dc-01",
+        "dest_ip": null,
+        "id": "v2-ssh_auth.forgotten_password.1",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110"
+        ],
+        "raw_log": "dc-01 sshd[3110]: Failed password for carol from 172.16.4.225 port 51544 ssh2 (5 times), then Accepted password for carol",
+        "rule_description": "sshd: brute force trying to get access to the system",
+        "rule_id": "5712",
+        "severity": "high",
+        "severity_raw": 10,
+        "source": "wazuh",
+        "source_ip": "172.16.4.225",
+        "ts": "2026-07-30T05:46:00Z",
+        "user": "carol"
+      },
+      "case_id": "ssh_auth.forgotten_password.1",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "ssh_auth",
+      "instance": 1,
+      "log_entries": [
+        "Helpdesk ticket INC-4471: carol reported forgotten password, reset at 08:52 UTC, login from own workstation 172.16.4.225"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R5",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "forgotten_password"
+    },
+    {
+      "alert": {
+        "agent_id": "files-02",
+        "agent_name": "files-02",
+        "dest_ip": null,
+        "id": "v2-ssh_auth.forgotten_password.2",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110"
+        ],
+        "raw_log": "files-02 sshd[3110]: Failed password for carol from 10.0.2.47 port 51544 ssh2 (5 times), then Accepted password for carol",
+        "rule_description": "sshd: brute force trying to get access to the system",
+        "rule_id": "5712",
+        "severity": "high",
+        "severity_raw": 10,
+        "source": "wazuh",
+        "source_ip": "10.0.2.47",
+        "ts": "2026-08-19T21:13:00Z",
+        "user": "carol"
+      },
+      "case_id": "ssh_auth.forgotten_password.2",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "ssh_auth",
+      "instance": 2,
+      "log_entries": [
+        "Helpdesk ticket INC-4471: carol reported forgotten password, reset at 08:52 UTC, login from own workstation 10.0.2.47"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R5",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "forgotten_password"
+    },
+    {
+      "alert": {
+        "agent_id": "dc-01",
+        "agent_name": "dc-01",
+        "dest_ip": null,
+        "id": "v2-ssh_auth.external_bruteforce_blocked.1",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110"
+        ],
+        "raw_log": "dc-01 sshd[4120]: Failed password for root from 203.0.113.81 port 40022 ssh2 (212 attempts in 4 min)",
+        "rule_description": "sshd: brute force trying to get access to the system",
+        "rule_id": "5712",
+        "severity": "high",
+        "severity_raw": 10,
+        "source": "wazuh",
+        "source_ip": "203.0.113.81",
+        "ts": "2026-07-30T05:46:00Z",
+        "user": "carol"
+      },
+      "case_id": "ssh_auth.external_bruteforce_blocked.1",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "blocked"
+      },
+      "family": "ssh_auth",
+      "instance": 1,
+      "log_entries": [
+        "fail2ban.actions: [sshd] Ban 203.0.113.81",
+        "dc-01 sshd: no successful authentication from 203.0.113.81 in the last 24h"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R4",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "external_bruteforce_blocked"
+    },
+    {
+      "alert": {
+        "agent_id": "files-02",
+        "agent_name": "files-02",
+        "dest_ip": null,
+        "id": "v2-ssh_auth.external_bruteforce_blocked.2",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1110"
+        ],
+        "raw_log": "files-02 sshd[4120]: Failed password for root from 198.51.100.94 port 40022 ssh2 (212 attempts in 4 min)",
+        "rule_description": "sshd: brute force trying to get access to the system",
+        "rule_id": "5712",
+        "severity": "high",
+        "severity_raw": 10,
+        "source": "wazuh",
+        "source_ip": "198.51.100.94",
+        "ts": "2026-08-19T21:13:00Z",
+        "user": "carol"
+      },
+      "case_id": "ssh_auth.external_bruteforce_blocked.2",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "blocked"
+      },
+      "family": "ssh_auth",
+      "instance": 2,
+      "log_entries": [
+        "fail2ban.actions: [sshd] Ban 198.51.100.94",
+        "files-02 sshd: no successful authentication from 198.51.100.94 in the last 24h"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R4",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "external_bruteforce_blocked"
+    },
+    {
+      "alert": {
+        "agent_id": "dc-01",
+        "agent_name": "dc-01",
+        "dest_ip": null,
+        "id": "v2-ssh_auth.bruteforce_then_success.1",
+        "mitre_tactics": [
+          "TA0006",
+          "TA0003"
+        ],
+        "mitre_techniques": [
+          "T1110",
+          "T1136"
+        ],
+        "raw_log": "dc-01 sshd[4188]: Failed password for root from 203.0.113.81 port 40022 ssh2 (180 attempts)",
+        "rule_description": "sshd: brute force trying to get access to the system",
+        "rule_id": "5712",
+        "severity": "high",
+        "severity_raw": 10,
+        "source": "wazuh",
+        "source_ip": "203.0.113.81",
+        "ts": "2026-07-30T05:46:00Z",
+        "user": "carol"
+      },
+      "case_id": "ssh_auth.bruteforce_then_success.1",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "succeeded"
+      },
+      "family": "ssh_auth",
+      "instance": 1,
+      "log_entries": [
+        "dc-01 useradd[4302]: new user: name=sysupd, UID=0, home=/tmp/.s",
+        "dc-01 sshd: session opened for user root from 203.0.113.81"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R2",
+      "related_alerts": [
+        {
+          "agent_id": "dc-01",
+          "id": "v2-ssh_auth.bruteforce_then_success.1-r0",
+          "raw_log": "Accepted password for root from 203.0.113.81 port 40100 ssh2",
+          "rule_description": "sshd: authentication success",
+          "rule_id": "5715",
+          "severity": "low",
+          "source": "wazuh",
+          "source_ip": "203.0.113.81",
+          "ts": "2026-07-30T05:50:00Z",
+          "user": "carol"
+        }
+      ],
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious",
+        "multi_event"
+      ],
+      "variant": "bruteforce_then_success"
+    },
+    {
+      "alert": {
+        "agent_id": "files-02",
+        "agent_name": "files-02",
+        "dest_ip": null,
+        "id": "v2-ssh_auth.bruteforce_then_success.2",
+        "mitre_tactics": [
+          "TA0006",
+          "TA0003"
+        ],
+        "mitre_techniques": [
+          "T1110",
+          "T1136"
+        ],
+        "raw_log": "files-02 sshd[4188]: Failed password for root from 198.51.100.94 port 40022 ssh2 (180 attempts)",
+        "rule_description": "sshd: brute force trying to get access to the system",
+        "rule_id": "5712",
+        "severity": "high",
+        "severity_raw": 10,
+        "source": "wazuh",
+        "source_ip": "198.51.100.94",
+        "ts": "2026-08-19T21:13:00Z",
+        "user": "carol"
+      },
+      "case_id": "ssh_auth.bruteforce_then_success.2",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "succeeded"
+      },
+      "family": "ssh_auth",
+      "instance": 2,
+      "log_entries": [
+        "files-02 useradd[4302]: new user: name=sysupd, UID=0, home=/tmp/.s",
+        "files-02 sshd: session opened for user root from 198.51.100.94"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R2",
+      "related_alerts": [
+        {
+          "agent_id": "files-02",
+          "id": "v2-ssh_auth.bruteforce_then_success.2-r0",
+          "raw_log": "Accepted password for root from 198.51.100.94 port 40100 ssh2",
+          "rule_description": "sshd: authentication success",
+          "rule_id": "5715",
+          "severity": "low",
+          "source": "wazuh",
+          "source_ip": "198.51.100.94",
+          "ts": "2026-08-19T21:17:00Z",
+          "user": "carol"
+        }
+      ],
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious",
+        "multi_event"
+      ],
+      "variant": "bruteforce_then_success"
+    },
+    {
+      "alert": {
+        "agent_id": "dc-01",
+        "agent_name": "dc-01",
+        "dest_ip": null,
+        "id": "v2-ssh_auth.tor_root_login.1",
+        "mitre_tactics": [
+          "TA0001"
+        ],
+        "mitre_techniques": [
+          "T1078"
+        ],
+        "raw_log": "dc-01 sshd[5001]: Accepted password for root from 203.0.113.81 port 9001 ssh2 at 03:12 UTC",
+        "rule_description": "sshd: authentication success",
+        "rule_id": "5715",
+        "severity": "low",
+        "severity_raw": 3,
+        "source": "wazuh",
+        "source_ip": "203.0.113.81",
+        "ts": "2026-07-30T05:46:00Z",
+        "user": "carol"
+      },
+      "case_id": "ssh_auth.tor_root_login.1",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "unknown"
+      },
+      "family": "ssh_auth",
+      "instance": 1,
+      "log_entries": [
+        "threat-intel: 203.0.113.81 listed as TOR exit node (feed tor-exits, updated today)",
+        "policy: root password login is disabled on production hosts"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R3",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "unseen_combination"
+      ],
+      "variant": "tor_root_login"
+    },
+    {
+      "alert": {
+        "agent_id": "files-02",
+        "agent_name": "files-02",
+        "dest_ip": null,
+        "id": "v2-ssh_auth.tor_root_login.2",
+        "mitre_tactics": [
+          "TA0001"
+        ],
+        "mitre_techniques": [
+          "T1078"
+        ],
+        "raw_log": "files-02 sshd[5001]: Accepted password for root from 198.51.100.94 port 9001 ssh2 at 03:12 UTC",
+        "rule_description": "sshd: authentication success",
+        "rule_id": "5715",
+        "severity": "low",
+        "severity_raw": 3,
+        "source": "wazuh",
+        "source_ip": "198.51.100.94",
+        "ts": "2026-08-19T21:13:00Z",
+        "user": "carol"
+      },
+      "case_id": "ssh_auth.tor_root_login.2",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "unknown"
+      },
+      "family": "ssh_auth",
+      "instance": 2,
+      "log_entries": [
+        "threat-intel: 198.51.100.94 listed as TOR exit node (feed tor-exits, updated today)",
+        "policy: root password login is disabled on production hosts"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R3",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "unseen_combination"
+      ],
+      "variant": "tor_root_login"
+    },
+    {
+      "alert": {
+        "agent_id": "dc-01",
+        "agent_name": "dc-01",
+        "dest_ip": null,
+        "id": "v2-ssh_auth.nonexistent_user_no_source.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "dc-01 sshd: [message truncated by log shipper]",
+        "rule_description": "sshd: attempt to login using a non-existent user",
+        "rule_id": "5710",
+        "severity": "medium",
+        "severity_raw": 5,
+        "source": "wazuh",
+        "source_ip": null,
+        "ts": "2026-07-30T05:46:00Z",
+        "user": null
+      },
+      "case_id": "ssh_auth.nonexistent_user_no_source.1",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "missing",
+        "outcome": "unknown"
+      },
+      "family": "ssh_auth",
+      "instance": 1,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R1",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ],
+      "variant": "nonexistent_user_no_source"
+    },
+    {
+      "alert": {
+        "agent_id": "files-02",
+        "agent_name": "files-02",
+        "dest_ip": null,
+        "id": "v2-ssh_auth.nonexistent_user_no_source.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "files-02 sshd: [message truncated by log shipper]",
+        "rule_description": "sshd: attempt to login using a non-existent user",
+        "rule_id": "5710",
+        "severity": "medium",
+        "severity_raw": 5,
+        "source": "wazuh",
+        "source_ip": null,
+        "ts": "2026-08-19T21:13:00Z",
+        "user": null
+      },
+      "case_id": "ssh_auth.nonexistent_user_no_source.2",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "missing",
+        "outcome": "unknown"
+      },
+      "family": "ssh_auth",
+      "instance": 2,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R1",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ],
+      "variant": "nonexistent_user_no_source"
+    },
+    {
+      "alert": {
+        "agent_id": "dc-01",
+        "agent_name": "dc-01",
+        "dest_ip": null,
+        "id": "v2-ssh_auth.service_account_failures.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "dc-01 sshd[612]: Failed password for svc_backup from 172.16.4.225 port 33012 ssh2 (3 times)",
+        "rule_description": "sshd: authentication failed",
+        "rule_id": "5716",
+        "severity": "medium",
+        "severity_raw": 5,
+        "source": "wazuh",
+        "source_ip": "172.16.4.225",
+        "ts": "2026-07-30T05:46:00Z",
+        "user": "svc_backup"
+      },
+      "case_id": "ssh_auth.service_account_failures.1",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "partial",
+        "outcome": "unknown"
+      },
+      "family": "ssh_auth",
+      "instance": 1,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R7",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "ambiguous",
+        "partial_telemetry"
+      ],
+      "variant": "service_account_failures"
+    },
+    {
+      "alert": {
+        "agent_id": "files-02",
+        "agent_name": "files-02",
+        "dest_ip": null,
+        "id": "v2-ssh_auth.service_account_failures.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "files-02 sshd[612]: Failed password for svc_backup from 10.0.2.47 port 33012 ssh2 (3 times)",
+        "rule_description": "sshd: authentication failed",
+        "rule_id": "5716",
+        "severity": "medium",
+        "severity_raw": 5,
+        "source": "wazuh",
+        "source_ip": "10.0.2.47",
+        "ts": "2026-08-19T21:13:00Z",
+        "user": "svc_backup"
+      },
+      "case_id": "ssh_auth.service_account_failures.2",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "partial",
+        "outcome": "unknown"
+      },
+      "family": "ssh_auth",
+      "instance": 2,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R7",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "ambiguous",
+        "partial_telemetry"
+      ],
+      "variant": "service_account_failures"
+    },
+    {
+      "alert": {
+        "agent_id": "dc-01",
+        "agent_name": "dc-01",
+        "dest_ip": null,
+        "id": "v2-ssh_auth.disabled_account_attempts.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "dc-01 sshd[777]: Failed password for invalid user carol_old from 172.16.4.225 port 41000 ssh2 (14 times over 1 h)",
+        "rule_description": "sshd: authentication failed",
+        "rule_id": "5716",
+        "severity": "medium",
+        "severity_raw": 5,
+        "source": "wazuh",
+        "source_ip": "172.16.4.225",
+        "ts": "2026-07-30T05:46:00Z",
+        "user": "carol"
+      },
+      "case_id": "ssh_auth.disabled_account_attempts.1",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "ssh_auth",
+      "instance": 1,
+      "log_entries": [
+        "HR: account carol_old disabled 2026-09-30 after role change; workstation 172.16.4.225 still assigned to carol"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R8",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "ambiguous"
+      ],
+      "variant": "disabled_account_attempts"
+    },
+    {
+      "alert": {
+        "agent_id": "files-02",
+        "agent_name": "files-02",
+        "dest_ip": null,
+        "id": "v2-ssh_auth.disabled_account_attempts.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "files-02 sshd[777]: Failed password for invalid user carol_old from 10.0.2.47 port 41000 ssh2 (14 times over 1 h)",
+        "rule_description": "sshd: authentication failed",
+        "rule_id": "5716",
+        "severity": "medium",
+        "severity_raw": 5,
+        "source": "wazuh",
+        "source_ip": "10.0.2.47",
+        "ts": "2026-08-19T21:13:00Z",
+        "user": "carol"
+      },
+      "case_id": "ssh_auth.disabled_account_attempts.2",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "ssh_auth",
+      "instance": 2,
+      "log_entries": [
+        "HR: account carol_old disabled 2026-09-30 after role change; workstation 10.0.2.47 still assigned to carol"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R8",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "ambiguous"
+      ],
+      "variant": "disabled_account_attempts"
+    },
+    {
+      "alert": {
+        "agent_id": "files-02",
+        "agent_name": "files-02",
+        "dest_ip": null,
+        "id": "v2-web_attack.sqli_blocked.1",
+        "mitre_tactics": [
+          "TA0001"
+        ],
+        "mitre_techniques": [
+          "T1190"
+        ],
+        "raw_log": "198.51.100.74 - - \"GET /products.php?id=1%27%20OR%201=1-- HTTP/1.1\" 403 512 \"sqlmap/1.7\"",
+        "rule_description": "SQL injection attempt",
+        "rule_id": "31103",
+        "severity": "medium",
+        "severity_raw": 7,
+        "source": "wazuh",
+        "source_ip": "198.51.100.74",
+        "ts": "2026-07-26T19:20:00Z",
+        "user": "svc_backup"
+      },
+      "case_id": "web_attack.sqli_blocked.1",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "blocked"
+      },
+      "family": "web_attack",
+      "instance": 1,
+      "log_entries": [
+        "modsecurity: [id 942100] SQL Injection Attack Detected; action=deny"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R4",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "sqli_blocked"
+    },
+    {
+      "alert": {
+        "agent_id": "web-01",
+        "agent_name": "web-01",
+        "dest_ip": null,
+        "id": "v2-web_attack.sqli_blocked.2",
+        "mitre_tactics": [
+          "TA0001"
+        ],
+        "mitre_techniques": [
+          "T1190"
+        ],
+        "raw_log": "203.0.113.224 - - \"GET /products.php?id=1%27%20OR%201=1-- HTTP/1.1\" 403 512 \"sqlmap/1.7\"",
+        "rule_description": "SQL injection attempt",
+        "rule_id": "31103",
+        "severity": "medium",
+        "severity_raw": 7,
+        "source": "wazuh",
+        "source_ip": "203.0.113.224",
+        "ts": "2026-07-23T23:44:00Z",
+        "user": "ops"
+      },
+      "case_id": "web_attack.sqli_blocked.2",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "blocked"
+      },
+      "family": "web_attack",
+      "instance": 2,
+      "log_entries": [
+        "modsecurity: [id 942100] SQL Injection Attack Detected; action=deny"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R4",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "sqli_blocked"
+    },
+    {
+      "alert": {
+        "agent_id": "files-02",
+        "agent_name": "files-02",
+        "dest_ip": null,
+        "id": "v2-web_attack.sqli_success_dump.1",
+        "mitre_tactics": [
+          "TA0001",
+          "TA0010"
+        ],
+        "mitre_techniques": [
+          "T1190"
+        ],
+        "raw_log": "198.51.100.74 - - \"GET /products.php?id=1%20UNION%20SELECT%20username,password%20FROM%20users HTTP/1.1\" 200 48211904",
+        "rule_description": "SQL injection attempt",
+        "rule_id": "31103",
+        "severity": "medium",
+        "severity_raw": 7,
+        "source": "wazuh",
+        "source_ip": "198.51.100.74",
+        "ts": "2026-07-26T19:20:00Z",
+        "user": "svc_backup"
+      },
+      "case_id": "web_attack.sqli_success_dump.1",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "succeeded"
+      },
+      "family": "web_attack",
+      "instance": 1,
+      "log_entries": [
+        "mysql: Query OK, 48211 rows in set (users table) from app user",
+        "nginx: 48 MB response to 198.51.100.74, typical response 9 KB"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R2",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "sqli_success_dump"
+    },
+    {
+      "alert": {
+        "agent_id": "web-01",
+        "agent_name": "web-01",
+        "dest_ip": null,
+        "id": "v2-web_attack.sqli_success_dump.2",
+        "mitre_tactics": [
+          "TA0001",
+          "TA0010"
+        ],
+        "mitre_techniques": [
+          "T1190"
+        ],
+        "raw_log": "203.0.113.224 - - \"GET /products.php?id=1%20UNION%20SELECT%20username,password%20FROM%20users HTTP/1.1\" 200 48211904",
+        "rule_description": "SQL injection attempt",
+        "rule_id": "31103",
+        "severity": "medium",
+        "severity_raw": 7,
+        "source": "wazuh",
+        "source_ip": "203.0.113.224",
+        "ts": "2026-07-23T23:44:00Z",
+        "user": "ops"
+      },
+      "case_id": "web_attack.sqli_success_dump.2",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "succeeded"
+      },
+      "family": "web_attack",
+      "instance": 2,
+      "log_entries": [
+        "mysql: Query OK, 48211 rows in set (users table) from app user",
+        "nginx: 48 MB response to 203.0.113.224, typical response 9 KB"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R2",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "sqli_success_dump"
+    },
+    {
+      "alert": {
+        "agent_id": "files-02",
+        "agent_name": "files-02",
+        "dest_ip": null,
+        "id": "v2-web_attack.authorized_dast.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "10.0.2.99 - - \"GET /admin/../../etc/passwd HTTP/1.1\" 400 0 \"OWASP ZAP/2.14\"",
+        "rule_description": "multiple web server 400 error codes from same source",
+        "rule_id": "31151",
+        "severity": "high",
+        "severity_raw": 10,
+        "source": "wazuh",
+        "source_ip": "10.0.2.99",
+        "ts": "2026-07-26T19:20:00Z",
+        "user": "svc_backup"
+      },
+      "case_id": "web_attack.authorized_dast.1",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "web_attack",
+      "instance": 1,
+      "log_entries": [
+        "CHANGE CHG-2290: authenticated DAST scan of files-02 from scanner 10.0.2.99, 2026-07-01 08:00-12:00 UTC"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R5",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "authorized_dast"
+    },
+    {
+      "alert": {
+        "agent_id": "web-01",
+        "agent_name": "web-01",
+        "dest_ip": null,
+        "id": "v2-web_attack.authorized_dast.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "172.16.4.27 - - \"GET /admin/../../etc/passwd HTTP/1.1\" 400 0 \"OWASP ZAP/2.14\"",
+        "rule_description": "multiple web server 400 error codes from same source",
+        "rule_id": "31151",
+        "severity": "high",
+        "severity_raw": 10,
+        "source": "wazuh",
+        "source_ip": "172.16.4.27",
+        "ts": "2026-07-23T23:44:00Z",
+        "user": "ops"
+      },
+      "case_id": "web_attack.authorized_dast.2",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "web_attack",
+      "instance": 2,
+      "log_entries": [
+        "CHANGE CHG-2290: authenticated DAST scan of web-01 from scanner 172.16.4.27, 2026-07-01 08:00-12:00 UTC"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R5",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "authorized_dast"
+    },
+    {
+      "alert": {
+        "agent_id": "files-02",
+        "agent_name": "files-02",
+        "dest_ip": null,
+        "id": "v2-web_attack.search_term_select.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "10.0.2.99 - - \"GET /search?q=select+office+chairs HTTP/1.1\" 200 8812 \"Mozilla/5.0\"",
+        "rule_description": "SQL injection attempt",
+        "rule_id": "31103",
+        "severity": "medium",
+        "severity_raw": 7,
+        "source": "wazuh",
+        "source_ip": "10.0.2.99",
+        "ts": "2026-07-26T19:20:00Z",
+        "user": "svc_backup"
+      },
+      "case_id": "web_attack.search_term_select.1",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": null,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "web_attack",
+      "instance": 1,
+      "log_entries": [
+        "app: search query 'select office chairs' returned 14 products for logged-in user svc_backup"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R6",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "search_term_select"
+    },
+    {
+      "alert": {
+        "agent_id": "web-01",
+        "agent_name": "web-01",
+        "dest_ip": null,
+        "id": "v2-web_attack.search_term_select.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "172.16.4.27 - - \"GET /search?q=select+office+chairs HTTP/1.1\" 200 8812 \"Mozilla/5.0\"",
+        "rule_description": "SQL injection attempt",
+        "rule_id": "31103",
+        "severity": "medium",
+        "severity_raw": 7,
+        "source": "wazuh",
+        "source_ip": "172.16.4.27",
+        "ts": "2026-07-23T23:44:00Z",
+        "user": "ops"
+      },
+      "case_id": "web_attack.search_term_select.2",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": null,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "web_attack",
+      "instance": 2,
+      "log_entries": [
+        "app: search query 'select office chairs' returned 14 products for logged-in user ops"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R6",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "search_term_select"
+    },
+    {
+      "alert": {
+        "agent_id": "files-02",
+        "agent_name": "files-02",
+        "dest_ip": null,
+        "id": "v2-web_attack.truncated_web_alert.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "[web log line unavailable]",
+        "rule_description": "SQL injection attempt",
+        "rule_id": "31103",
+        "severity": "medium",
+        "severity_raw": 7,
+        "source": "wazuh",
+        "source_ip": null,
+        "ts": "2026-07-26T19:20:00Z",
+        "user": "svc_backup"
+      },
+      "case_id": "web_attack.truncated_web_alert.1",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "missing",
+        "outcome": "unknown"
+      },
+      "family": "web_attack",
+      "instance": 1,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R1",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ],
+      "variant": "truncated_web_alert"
+    },
+    {
+      "alert": {
+        "agent_id": "web-01",
+        "agent_name": "web-01",
+        "dest_ip": null,
+        "id": "v2-web_attack.truncated_web_alert.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "[web log line unavailable]",
+        "rule_description": "SQL injection attempt",
+        "rule_id": "31103",
+        "severity": "medium",
+        "severity_raw": 7,
+        "source": "wazuh",
+        "source_ip": null,
+        "ts": "2026-07-23T23:44:00Z",
+        "user": "ops"
+      },
+      "case_id": "web_attack.truncated_web_alert.2",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "missing",
+        "outcome": "unknown"
+      },
+      "family": "web_attack",
+      "instance": 2,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R1",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ],
+      "variant": "truncated_web_alert"
+    },
+    {
+      "alert": {
+        "agent_id": "files-02",
+        "agent_name": "files-02",
+        "dest_ip": null,
+        "id": "v2-web_attack.webshell_upload.1",
+        "mitre_tactics": [
+          "TA0003"
+        ],
+        "mitre_techniques": [
+          "T1505.003"
+        ],
+        "raw_log": "198.51.100.74 - - \"POST /uploads/img_cmd.php HTTP/1.1\" 200 41 \"curl/8.4\"",
+        "rule_description": "web attack returned code 200 (success)",
+        "rule_id": "31106",
+        "severity": "medium",
+        "severity_raw": 6,
+        "source": "wazuh",
+        "source_ip": "198.51.100.74",
+        "ts": "2026-07-26T19:20:00Z",
+        "user": "svc_backup"
+      },
+      "case_id": "web_attack.webshell_upload.1",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "unknown"
+      },
+      "family": "web_attack",
+      "instance": 1,
+      "log_entries": [
+        "fim: /var/www/html/uploads/img_cmd.php created, contains eval(base64_decode($_POST['x']))"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R3",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "unseen_combination"
+      ],
+      "variant": "webshell_upload"
+    },
+    {
+      "alert": {
+        "agent_id": "web-01",
+        "agent_name": "web-01",
+        "dest_ip": null,
+        "id": "v2-web_attack.webshell_upload.2",
+        "mitre_tactics": [
+          "TA0003"
+        ],
+        "mitre_techniques": [
+          "T1505.003"
+        ],
+        "raw_log": "203.0.113.224 - - \"POST /uploads/img_cmd.php HTTP/1.1\" 200 41 \"curl/8.4\"",
+        "rule_description": "web attack returned code 200 (success)",
+        "rule_id": "31106",
+        "severity": "medium",
+        "severity_raw": 6,
+        "source": "wazuh",
+        "source_ip": "203.0.113.224",
+        "ts": "2026-07-23T23:44:00Z",
+        "user": "ops"
+      },
+      "case_id": "web_attack.webshell_upload.2",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "unknown"
+      },
+      "family": "web_attack",
+      "instance": 2,
+      "log_entries": [
+        "fim: /var/www/html/uploads/img_cmd.php created, contains eval(base64_decode($_POST['x']))"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R3",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "unseen_combination"
+      ],
+      "variant": "webshell_upload"
+    },
+    {
+      "alert": {
+        "agent_id": "files-02",
+        "agent_name": "files-02",
+        "dest_ip": null,
+        "id": "v2-web_attack.wp_admin_404_noise.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "198.51.100.74 - - \"GET /wp-admin/setup-config.php HTTP/1.1\" 404 162 (38 paths in 2 min)",
+        "rule_description": "multiple web server 400 error codes from same source",
+        "rule_id": "31151",
+        "severity": "high",
+        "severity_raw": 10,
+        "source": "wazuh",
+        "source_ip": "198.51.100.74",
+        "ts": "2026-07-26T19:20:00Z",
+        "user": "svc_backup"
+      },
+      "case_id": "web_attack.wp_admin_404_noise.1",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "web_attack",
+      "instance": 1,
+      "log_entries": [
+        "site runs no WordPress; all 38 requests returned 404"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R8",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "ambiguous"
+      ],
+      "variant": "wp_admin_404_noise"
+    },
+    {
+      "alert": {
+        "agent_id": "web-01",
+        "agent_name": "web-01",
+        "dest_ip": null,
+        "id": "v2-web_attack.wp_admin_404_noise.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "203.0.113.224 - - \"GET /wp-admin/setup-config.php HTTP/1.1\" 404 162 (38 paths in 2 min)",
+        "rule_description": "multiple web server 400 error codes from same source",
+        "rule_id": "31151",
+        "severity": "high",
+        "severity_raw": 10,
+        "source": "wazuh",
+        "source_ip": "203.0.113.224",
+        "ts": "2026-07-23T23:44:00Z",
+        "user": "ops"
+      },
+      "case_id": "web_attack.wp_admin_404_noise.2",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "web_attack",
+      "instance": 2,
+      "log_entries": [
+        "site runs no WordPress; all 38 requests returned 404"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R8",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "ambiguous"
+      ],
+      "variant": "wp_admin_404_noise"
+    },
+    {
+      "alert": {
+        "agent_id": "mail-01",
+        "agent_name": "mail-01",
+        "dest_ip": null,
+        "id": "v2-malware_execution.quarantined.1",
+        "mitre_tactics": [
+          "TA0002"
+        ],
+        "mitre_techniques": [
+          "T1204.002"
+        ],
+        "raw_log": "VirusTotal: 54/71 engines flag C:\\Users\\carol\\Downloads\\invoice_7731.exe (Emotet)",
+        "rule_description": "VirusTotal: alert - malicious file",
+        "rule_id": "87105",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "10.20.0.225",
+        "ts": "2026-08-08T14:13:00Z",
+        "user": "carol"
+      },
+      "case_id": "malware_execution.quarantined.1",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "blocked"
+      },
+      "family": "malware_execution",
+      "instance": 1,
+      "log_entries": [
+        "Defender: Trojan:Win32/Emotet quarantined before execution on mail-01",
+        "sysmon: no process creation for invoice_7731.exe"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R4",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "quarantined"
+    },
+    {
+      "alert": {
+        "agent_id": "mail-01",
+        "agent_name": "mail-01",
+        "dest_ip": null,
+        "id": "v2-malware_execution.quarantined.2",
+        "mitre_tactics": [
+          "TA0002"
+        ],
+        "mitre_techniques": [
+          "T1204.002"
+        ],
+        "raw_log": "VirusTotal: 54/71 engines flag C:\\Users\\jdoe\\Downloads\\invoice_7731.exe (Emotet)",
+        "rule_description": "VirusTotal: alert - malicious file",
+        "rule_id": "87105",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "10.0.2.240",
+        "ts": "2026-08-07T07:22:00Z",
+        "user": "jdoe"
+      },
+      "case_id": "malware_execution.quarantined.2",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "blocked"
+      },
+      "family": "malware_execution",
+      "instance": 2,
+      "log_entries": [
+        "Defender: Trojan:Win32/Emotet quarantined before execution on mail-01",
+        "sysmon: no process creation for invoice_7731.exe"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R4",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "quarantined"
+    },
+    {
+      "alert": {
+        "agent_id": "mail-01",
+        "agent_name": "mail-01",
+        "dest_ip": null,
+        "id": "v2-malware_execution.executed_c2.1",
+        "mitre_tactics": [
+          "TA0002",
+          "TA0011"
+        ],
+        "mitre_techniques": [
+          "T1059.001",
+          "T1071"
+        ],
+        "raw_log": "VirusTotal: 49/71 engines flag C:\\Users\\carol\\AppData\\Local\\Temp\\upd.exe",
+        "rule_description": "VirusTotal: alert - malicious file",
+        "rule_id": "87105",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "10.20.0.225",
+        "ts": "2026-08-08T14:13:00Z",
+        "user": "carol"
+      },
+      "case_id": "malware_execution.executed_c2.1",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "succeeded"
+      },
+      "family": "malware_execution",
+      "instance": 1,
+      "log_entries": [
+        "sysmon 1: upd.exe -> powershell.exe -nop -w hidden -enc SQBFAFgA...",
+        "sysmon 3: powershell.exe connected to 203.0.113.198:443 every 60 s"
+      ],
+      "ml_result": {
+        "confidence": 0.93,
+        "model_family": "cnn_cicids2017",
+        "predicted_class": "attack"
+      },
+      "playbook_rule": "R2",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "executed_c2"
+    },
+    {
+      "alert": {
+        "agent_id": "mail-01",
+        "agent_name": "mail-01",
+        "dest_ip": null,
+        "id": "v2-malware_execution.executed_c2.2",
+        "mitre_tactics": [
+          "TA0002",
+          "TA0011"
+        ],
+        "mitre_techniques": [
+          "T1059.001",
+          "T1071"
+        ],
+        "raw_log": "VirusTotal: 49/71 engines flag C:\\Users\\jdoe\\AppData\\Local\\Temp\\upd.exe",
+        "rule_description": "VirusTotal: alert - malicious file",
+        "rule_id": "87105",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "10.0.2.240",
+        "ts": "2026-08-07T07:22:00Z",
+        "user": "jdoe"
+      },
+      "case_id": "malware_execution.executed_c2.2",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "succeeded"
+      },
+      "family": "malware_execution",
+      "instance": 2,
+      "log_entries": [
+        "sysmon 1: upd.exe -> powershell.exe -nop -w hidden -enc SQBFAFgA...",
+        "sysmon 3: powershell.exe connected to 198.51.100.81:443 every 60 s"
+      ],
+      "ml_result": {
+        "confidence": 0.93,
+        "model_family": "cnn_cicids2017",
+        "predicted_class": "attack"
+      },
+      "playbook_rule": "R2",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "executed_c2"
+    },
+    {
+      "alert": {
+        "agent_id": "mail-01",
+        "agent_name": "mail-01",
+        "dest_ip": null,
+        "id": "v2-malware_execution.signed_it_tool.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "VirusTotal: 2/71 engines flag C:\\Program Files\\CorpTools\\inventory-agent.exe (generic heuristics)",
+        "rule_description": "VirusTotal: alert - malicious file",
+        "rule_id": "87105",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "10.20.0.225",
+        "ts": "2026-08-08T14:13:00Z",
+        "user": "carol"
+      },
+      "case_id": "malware_execution.signed_it_tool.1",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "malware_execution",
+      "instance": 1,
+      "log_entries": [
+        "SCCM deployment DEP-0912 (approved) pushed inventory-agent.exe signed by Corp IT CA to mail-01"
+      ],
+      "ml_result": {
+        "confidence": 0.88,
+        "model_family": "cnn_cicids2017",
+        "predicted_class": "benign"
+      },
+      "playbook_rule": "R5",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "signed_it_tool"
+    },
+    {
+      "alert": {
+        "agent_id": "mail-01",
+        "agent_name": "mail-01",
+        "dest_ip": null,
+        "id": "v2-malware_execution.signed_it_tool.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "VirusTotal: 2/71 engines flag C:\\Program Files\\CorpTools\\inventory-agent.exe (generic heuristics)",
+        "rule_description": "VirusTotal: alert - malicious file",
+        "rule_id": "87105",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "10.0.2.240",
+        "ts": "2026-08-07T07:22:00Z",
+        "user": "jdoe"
+      },
+      "case_id": "malware_execution.signed_it_tool.2",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "malware_execution",
+      "instance": 2,
+      "log_entries": [
+        "SCCM deployment DEP-0912 (approved) pushed inventory-agent.exe signed by Corp IT CA to mail-01"
+      ],
+      "ml_result": {
+        "confidence": 0.88,
+        "model_family": "cnn_cicids2017",
+        "predicted_class": "benign"
+      },
+      "playbook_rule": "R5",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "signed_it_tool"
+    },
+    {
+      "alert": {
+        "agent_id": null,
+        "agent_name": null,
+        "dest_ip": null,
+        "id": "v2-malware_execution.hash_only.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "VirusTotal: 31/71 engines flag sha256 9f2c...e1 (no path, no host metadata)",
+        "rule_description": "VirusTotal: alert - malicious file",
+        "rule_id": "87105",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "10.20.0.225",
+        "ts": "2026-08-08T14:13:00Z",
+        "user": null
+      },
+      "case_id": "malware_execution.hash_only.1",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "missing",
+        "outcome": "unknown"
+      },
+      "family": "malware_execution",
+      "instance": 1,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R1",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ],
+      "variant": "hash_only"
+    },
+    {
+      "alert": {
+        "agent_id": null,
+        "agent_name": null,
+        "dest_ip": null,
+        "id": "v2-malware_execution.hash_only.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "VirusTotal: 31/71 engines flag sha256 9f2c...e1 (no path, no host metadata)",
+        "rule_description": "VirusTotal: alert - malicious file",
+        "rule_id": "87105",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "10.0.2.240",
+        "ts": "2026-08-07T07:22:00Z",
+        "user": null
+      },
+      "case_id": "malware_execution.hash_only.2",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "missing",
+        "outcome": "unknown"
+      },
+      "family": "malware_execution",
+      "instance": 2,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R1",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ],
+      "variant": "hash_only"
+    },
+    {
+      "alert": {
+        "agent_id": "mail-01",
+        "agent_name": "mail-01",
+        "dest_ip": null,
+        "id": "v2-malware_execution.written_not_known_executed.1",
+        "mitre_tactics": [
+          "TA0040"
+        ],
+        "mitre_techniques": [
+          "T1496"
+        ],
+        "raw_log": "fim: /usr/local/bin/kworkerd added on mail-01 (sha256 matches XMRig miner, 47/71 engines)",
+        "rule_description": "file added to the system",
+        "rule_id": "554",
+        "severity": "medium",
+        "severity_raw": 7,
+        "source": "wazuh",
+        "source_ip": "10.20.0.225",
+        "ts": "2026-08-08T14:13:00Z",
+        "user": "carol"
+      },
+      "case_id": "malware_execution.written_not_known_executed.1",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "unknown"
+      },
+      "family": "malware_execution",
+      "instance": 1,
+      "log_entries": [
+        "no EDR on mail-01; process telemetry not collected"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R3",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "unseen_combination"
+      ],
+      "variant": "written_not_known_executed"
+    },
+    {
+      "alert": {
+        "agent_id": "mail-01",
+        "agent_name": "mail-01",
+        "dest_ip": null,
+        "id": "v2-malware_execution.written_not_known_executed.2",
+        "mitre_tactics": [
+          "TA0040"
+        ],
+        "mitre_techniques": [
+          "T1496"
+        ],
+        "raw_log": "fim: /usr/local/bin/kworkerd added on mail-01 (sha256 matches XMRig miner, 47/71 engines)",
+        "rule_description": "file added to the system",
+        "rule_id": "554",
+        "severity": "medium",
+        "severity_raw": 7,
+        "source": "wazuh",
+        "source_ip": "10.0.2.240",
+        "ts": "2026-08-07T07:22:00Z",
+        "user": "jdoe"
+      },
+      "case_id": "malware_execution.written_not_known_executed.2",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "unknown"
+      },
+      "family": "malware_execution",
+      "instance": 2,
+      "log_entries": [
+        "no EDR on mail-01; process telemetry not collected"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R3",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "unseen_combination"
+      ],
+      "variant": "written_not_known_executed"
+    },
+    {
+      "alert": {
+        "agent_id": "mail-01",
+        "agent_name": "mail-01",
+        "dest_ip": null,
+        "id": "v2-malware_execution.pua_partial.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "fim: C:\\Users\\carol\\AppData\\Roaming\\SearchHelper\\helper.dll added (PUA:Adware, 6/71 engines)",
+        "rule_description": "file added to the system",
+        "rule_id": "554",
+        "severity": "medium",
+        "severity_raw": 7,
+        "source": "wazuh",
+        "source_ip": "10.20.0.225",
+        "ts": "2026-08-08T14:13:00Z",
+        "user": "carol"
+      },
+      "case_id": "malware_execution.pua_partial.1",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "partial",
+        "outcome": "unknown"
+      },
+      "family": "malware_execution",
+      "instance": 1,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R7",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "ambiguous",
+        "partial_telemetry"
+      ],
+      "variant": "pua_partial"
+    },
+    {
+      "alert": {
+        "agent_id": "mail-01",
+        "agent_name": "mail-01",
+        "dest_ip": null,
+        "id": "v2-malware_execution.pua_partial.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "fim: C:\\Users\\jdoe\\AppData\\Roaming\\SearchHelper\\helper.dll added (PUA:Adware, 6/71 engines)",
+        "rule_description": "file added to the system",
+        "rule_id": "554",
+        "severity": "medium",
+        "severity_raw": 7,
+        "source": "wazuh",
+        "source_ip": "10.0.2.240",
+        "ts": "2026-08-07T07:22:00Z",
+        "user": "jdoe"
+      },
+      "case_id": "malware_execution.pua_partial.2",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "partial",
+        "outcome": "unknown"
+      },
+      "family": "malware_execution",
+      "instance": 2,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R7",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "ambiguous",
+        "partial_telemetry"
+      ],
+      "variant": "pua_partial"
+    },
+    {
+      "alert": {
+        "agent_id": "ws-0981",
+        "agent_name": "ws-0981",
+        "dest_ip": null,
+        "id": "v2-dns_anomaly.cdn_telemetry.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "dnsmasq: query[A] a1b2c3d4e5f6.e2.telemetry.vendor-cdn.example from 10.0.2.109",
+        "rule_description": "DNS query anomaly (long or high-entropy name)",
+        "rule_id": "92100",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.0.2.109",
+        "ts": "2026-07-13T22:16:00Z",
+        "user": "ops"
+      },
+      "case_id": "dns_anomaly.cdn_telemetry.1",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": null,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "dns_anomaly",
+      "instance": 1,
+      "log_entries": [
+        "same pattern from 412 hosts with the vendor agent installed, every 15 min for 6 months"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R6",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "cdn_telemetry"
+    },
+    {
+      "alert": {
+        "agent_id": "db-01",
+        "agent_name": "db-01",
+        "dest_ip": null,
+        "id": "v2-dns_anomaly.cdn_telemetry.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "dnsmasq: query[A] a1b2c3d4e5f6.e2.telemetry.vendor-cdn.example from 10.20.0.117",
+        "rule_description": "DNS query anomaly (long or high-entropy name)",
+        "rule_id": "92100",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.20.0.117",
+        "ts": "2026-07-09T10:37:00Z",
+        "user": "deploy"
+      },
+      "case_id": "dns_anomaly.cdn_telemetry.2",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": null,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "dns_anomaly",
+      "instance": 2,
+      "log_entries": [
+        "same pattern from 412 hosts with the vendor agent installed, every 15 min for 6 months"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R6",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "cdn_telemetry"
+    },
+    {
+      "alert": {
+        "agent_id": "ws-0981",
+        "agent_name": "ws-0981",
+        "dest_ip": null,
+        "id": "v2-dns_anomaly.txt_tunnel.1",
+        "mitre_tactics": [
+          "TA0010",
+          "TA0011"
+        ],
+        "mitre_techniques": [
+          "T1071.004",
+          "T1048"
+        ],
+        "raw_log": "dnsmasq: query[TXT] 4a6f686e5f446f65.x7q.n3wd0m41n.example from 10.0.2.109",
+        "rule_description": "DNS query anomaly (long or high-entropy name)",
+        "rule_id": "92100",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.0.2.109",
+        "ts": "2026-07-13T22:16:00Z",
+        "user": "ops"
+      },
+      "case_id": "dns_anomaly.txt_tunnel.1",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "succeeded"
+      },
+      "family": "dns_anomaly",
+      "instance": 1,
+      "log_entries": [
+        "2,880 TXT queries to n3wd0m41n.example (registered 3 days ago) from ws-0981 in 24 h, 61 MB answered",
+        "no other host queries n3wd0m41n.example"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R2",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "txt_tunnel"
+    },
+    {
+      "alert": {
+        "agent_id": "db-01",
+        "agent_name": "db-01",
+        "dest_ip": null,
+        "id": "v2-dns_anomaly.txt_tunnel.2",
+        "mitre_tactics": [
+          "TA0010",
+          "TA0011"
+        ],
+        "mitre_techniques": [
+          "T1071.004",
+          "T1048"
+        ],
+        "raw_log": "dnsmasq: query[TXT] 4a6f686e5f446f65.x7q.n3wd0m41n.example from 10.20.0.117",
+        "rule_description": "DNS query anomaly (long or high-entropy name)",
+        "rule_id": "92100",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.20.0.117",
+        "ts": "2026-07-09T10:37:00Z",
+        "user": "deploy"
+      },
+      "case_id": "dns_anomaly.txt_tunnel.2",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "succeeded"
+      },
+      "family": "dns_anomaly",
+      "instance": 2,
+      "log_entries": [
+        "2,880 TXT queries to n3wd0m41n.example (registered 3 days ago) from db-01 in 24 h, 61 MB answered",
+        "no other host queries n3wd0m41n.example"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R2",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "txt_tunnel"
+    },
+    {
+      "alert": {
+        "agent_id": "ws-0981",
+        "agent_name": "ws-0981",
+        "dest_ip": null,
+        "id": "v2-dns_anomaly.sinkholed.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "dns-firewall: query[A] update-check.badc2.example from 10.0.2.109 -> sinkhole 0.0.0.0",
+        "rule_description": "DNS query to known-bad domain",
+        "rule_id": "92101",
+        "severity": "high",
+        "severity_raw": 10,
+        "source": "wazuh",
+        "source_ip": "10.0.2.109",
+        "ts": "2026-07-13T22:16:00Z",
+        "user": "ops"
+      },
+      "case_id": "dns_anomaly.sinkholed.1",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "blocked"
+      },
+      "family": "dns_anomaly",
+      "instance": 1,
+      "log_entries": [
+        "proxy: no connection from 10.0.2.109 to any badc2.example address"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R4",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "sinkholed"
+    },
+    {
+      "alert": {
+        "agent_id": "db-01",
+        "agent_name": "db-01",
+        "dest_ip": null,
+        "id": "v2-dns_anomaly.sinkholed.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "dns-firewall: query[A] update-check.badc2.example from 10.20.0.117 -> sinkhole 0.0.0.0",
+        "rule_description": "DNS query to known-bad domain",
+        "rule_id": "92101",
+        "severity": "high",
+        "severity_raw": 10,
+        "source": "wazuh",
+        "source_ip": "10.20.0.117",
+        "ts": "2026-07-09T10:37:00Z",
+        "user": "deploy"
+      },
+      "case_id": "dns_anomaly.sinkholed.2",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "blocked"
+      },
+      "family": "dns_anomaly",
+      "instance": 2,
+      "log_entries": [
+        "proxy: no connection from 10.20.0.117 to any badc2.example address"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R4",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "sinkholed"
+    },
+    {
+      "alert": {
+        "agent_id": "ws-0981",
+        "agent_name": "ws-0981",
+        "dest_ip": null,
+        "id": "v2-dns_anomaly.no_query_name.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "dns: anomaly score 0.91 (query name not recorded)",
+        "rule_description": "DNS query anomaly (long or high-entropy name)",
+        "rule_id": "92100",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.0.2.109",
+        "ts": "2026-07-13T22:16:00Z",
+        "user": "ops"
+      },
+      "case_id": "dns_anomaly.no_query_name.1",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "missing",
+        "outcome": "unknown"
+      },
+      "family": "dns_anomaly",
+      "instance": 1,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R1",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ],
+      "variant": "no_query_name"
+    },
+    {
+      "alert": {
+        "agent_id": "db-01",
+        "agent_name": "db-01",
+        "dest_ip": null,
+        "id": "v2-dns_anomaly.no_query_name.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "dns: anomaly score 0.91 (query name not recorded)",
+        "rule_description": "DNS query anomaly (long or high-entropy name)",
+        "rule_id": "92100",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.20.0.117",
+        "ts": "2026-07-09T10:37:00Z",
+        "user": "deploy"
+      },
+      "case_id": "dns_anomaly.no_query_name.2",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "missing",
+        "outcome": "unknown"
+      },
+      "family": "dns_anomaly",
+      "instance": 2,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R1",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ],
+      "variant": "no_query_name"
+    },
+    {
+      "alert": {
+        "agent_id": "ws-0981",
+        "agent_name": "ws-0981",
+        "dest_ip": null,
+        "id": "v2-dns_anomaly.nxdomain_spike.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "dnsmasq: 900 NXDOMAIN answers for printer-*.corp.example from 10.0.2.109 in 10 min",
+        "rule_description": "DNS query anomaly (long or high-entropy name)",
+        "rule_id": "92100",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.0.2.109",
+        "ts": "2026-07-13T22:16:00Z",
+        "user": "ops"
+      },
+      "case_id": "dns_anomaly.nxdomain_spike.1",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "dns_anomaly",
+      "instance": 1,
+      "log_entries": [
+        "ws-0981 had its print-server configuration changed yesterday (unticketed)"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R8",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "ambiguous"
+      ],
+      "variant": "nxdomain_spike"
+    },
+    {
+      "alert": {
+        "agent_id": "db-01",
+        "agent_name": "db-01",
+        "dest_ip": null,
+        "id": "v2-dns_anomaly.nxdomain_spike.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "dnsmasq: 900 NXDOMAIN answers for printer-*.corp.example from 10.20.0.117 in 10 min",
+        "rule_description": "DNS query anomaly (long or high-entropy name)",
+        "rule_id": "92100",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.20.0.117",
+        "ts": "2026-07-09T10:37:00Z",
+        "user": "deploy"
+      },
+      "case_id": "dns_anomaly.nxdomain_spike.2",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "dns_anomaly",
+      "instance": 2,
+      "log_entries": [
+        "db-01 had its print-server configuration changed yesterday (unticketed)"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R8",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "ambiguous"
+      ],
+      "variant": "nxdomain_spike"
+    },
+    {
+      "alert": {
+        "agent_id": "app-03",
+        "agent_name": "app-03",
+        "dest_ip": null,
+        "id": "v2-admin_tool_lookalike.psexec_maintenance.1",
+        "mitre_tactics": [
+          "TA0008"
+        ],
+        "mitre_techniques": [
+          "T1569.002"
+        ],
+        "raw_log": "sysmon 1: PSEXESVC.exe started on app-03 by CORP\\ops from mgmt-01 (10.0.2.180)",
+        "rule_description": "remote execution tool (PsExec/WMI) used",
+        "rule_id": "92650",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "10.0.2.180",
+        "ts": "2026-07-10T09:34:00Z",
+        "user": "deploy"
+      },
+      "case_id": "admin_tool_lookalike.psexec_maintenance.1",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "admin_tool_lookalike",
+      "instance": 1,
+      "log_entries": [
+        "CHANGE CHG-2231 approved: patch rollout via PsExec from mgmt-01 by ops, 02:00-04:00 UTC"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R5",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "psexec_maintenance"
+    },
+    {
+      "alert": {
+        "agent_id": "mail-01",
+        "agent_name": "mail-01",
+        "dest_ip": null,
+        "id": "v2-admin_tool_lookalike.psexec_maintenance.2",
+        "mitre_tactics": [
+          "TA0008"
+        ],
+        "mitre_techniques": [
+          "T1569.002"
+        ],
+        "raw_log": "sysmon 1: PSEXESVC.exe started on mail-01 by CORP\\ops from mgmt-01 (172.16.4.57)",
+        "rule_description": "remote execution tool (PsExec/WMI) used",
+        "rule_id": "92650",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "172.16.4.57",
+        "ts": "2026-07-31T23:40:00Z",
+        "user": "mwong"
+      },
+      "case_id": "admin_tool_lookalike.psexec_maintenance.2",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "admin_tool_lookalike",
+      "instance": 2,
+      "log_entries": [
+        "CHANGE CHG-2231 approved: patch rollout via PsExec from mgmt-01 by ops, 02:00-04:00 UTC"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R5",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "psexec_maintenance"
+    },
+    {
+      "alert": {
+        "agent_id": "app-03",
+        "agent_name": "app-03",
+        "dest_ip": null,
+        "id": "v2-admin_tool_lookalike.psexec_to_dc.1",
+        "mitre_tactics": [
+          "TA0008",
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1569.002",
+          "T1003.003"
+        ],
+        "raw_log": "sysmon 1: PSEXESVC.exe started on dc-01 by CORP\\deploy from app-03 (10.0.2.180) at 02:47 UTC",
+        "rule_description": "remote execution tool (PsExec/WMI) used",
+        "rule_id": "92650",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "10.0.2.180",
+        "ts": "2026-07-10T09:34:00Z",
+        "user": "deploy"
+      },
+      "case_id": "admin_tool_lookalike.psexec_to_dc.1",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "succeeded"
+      },
+      "family": "admin_tool_lookalike",
+      "instance": 1,
+      "log_entries": [
+        "deploy is not a member of any admin group",
+        "dc-01: ntdsutil.exe 'ac i ntds' 'ifm' 'create full C:\\temp\\x' executed"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R2",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "psexec_to_dc"
+    },
+    {
+      "alert": {
+        "agent_id": "mail-01",
+        "agent_name": "mail-01",
+        "dest_ip": null,
+        "id": "v2-admin_tool_lookalike.psexec_to_dc.2",
+        "mitre_tactics": [
+          "TA0008",
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1569.002",
+          "T1003.003"
+        ],
+        "raw_log": "sysmon 1: PSEXESVC.exe started on dc-01 by CORP\\mwong from mail-01 (172.16.4.57) at 02:47 UTC",
+        "rule_description": "remote execution tool (PsExec/WMI) used",
+        "rule_id": "92650",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "172.16.4.57",
+        "ts": "2026-07-31T23:40:00Z",
+        "user": "mwong"
+      },
+      "case_id": "admin_tool_lookalike.psexec_to_dc.2",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "succeeded"
+      },
+      "family": "admin_tool_lookalike",
+      "instance": 2,
+      "log_entries": [
+        "mwong is not a member of any admin group",
+        "dc-01: ntdsutil.exe 'ac i ntds' 'ifm' 'create full C:\\temp\\x' executed"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R2",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "psexec_to_dc"
+    },
+    {
+      "alert": {
+        "agent_id": "app-03",
+        "agent_name": "app-03",
+        "dest_ip": null,
+        "id": "v2-admin_tool_lookalike.allowlisted_scanner.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "suricata: ET SCAN Nmap -sS from 10.0.2.180 to 10.20.0.0/24 (1,024 ports)",
+        "rule_description": "network scan detected",
+        "rule_id": "40101",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "10.0.2.180",
+        "ts": "2026-07-10T09:34:00Z",
+        "user": "deploy"
+      },
+      "case_id": "admin_tool_lookalike.allowlisted_scanner.1",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "admin_tool_lookalike",
+      "instance": 1,
+      "log_entries": [
+        "10.0.2.180 is vuln-scanner-01 (allow-list SEC-ALLOW-3), weekly scan Wednesdays 01:00 UTC"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R5",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "allowlisted_scanner"
+    },
+    {
+      "alert": {
+        "agent_id": "mail-01",
+        "agent_name": "mail-01",
+        "dest_ip": null,
+        "id": "v2-admin_tool_lookalike.allowlisted_scanner.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "suricata: ET SCAN Nmap -sS from 172.16.4.57 to 10.20.0.0/24 (1,024 ports)",
+        "rule_description": "network scan detected",
+        "rule_id": "40101",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "172.16.4.57",
+        "ts": "2026-07-31T23:40:00Z",
+        "user": "mwong"
+      },
+      "case_id": "admin_tool_lookalike.allowlisted_scanner.2",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "admin_tool_lookalike",
+      "instance": 2,
+      "log_entries": [
+        "172.16.4.57 is vuln-scanner-01 (allow-list SEC-ALLOW-3), weekly scan Wednesdays 01:00 UTC"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R5",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "allowlisted_scanner"
+    },
+    {
+      "alert": {
+        "agent_id": "app-03",
+        "agent_name": "app-03",
+        "dest_ip": null,
+        "id": "v2-admin_tool_lookalike.mimikatz_blocked.1",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1003.001"
+        ],
+        "raw_log": "edr: blocked process mimikatz.exe 'sekurlsa::logonpasswords' on app-03 by deploy",
+        "rule_description": "remote execution tool (PsExec/WMI) used",
+        "rule_id": "92650",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "10.0.2.180",
+        "ts": "2026-07-10T09:34:00Z",
+        "user": "deploy"
+      },
+      "case_id": "admin_tool_lookalike.mimikatz_blocked.1",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "blocked"
+      },
+      "family": "admin_tool_lookalike",
+      "instance": 1,
+      "log_entries": [
+        "edr: process terminated before LSASS handle was obtained"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R4",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "mimikatz_blocked"
+    },
+    {
+      "alert": {
+        "agent_id": "mail-01",
+        "agent_name": "mail-01",
+        "dest_ip": null,
+        "id": "v2-admin_tool_lookalike.mimikatz_blocked.2",
+        "mitre_tactics": [
+          "TA0006"
+        ],
+        "mitre_techniques": [
+          "T1003.001"
+        ],
+        "raw_log": "edr: blocked process mimikatz.exe 'sekurlsa::logonpasswords' on mail-01 by mwong",
+        "rule_description": "remote execution tool (PsExec/WMI) used",
+        "rule_id": "92650",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "172.16.4.57",
+        "ts": "2026-07-31T23:40:00Z",
+        "user": "mwong"
+      },
+      "case_id": "admin_tool_lookalike.mimikatz_blocked.2",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "blocked"
+      },
+      "family": "admin_tool_lookalike",
+      "instance": 2,
+      "log_entries": [
+        "edr: process terminated before LSASS handle was obtained"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R4",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "mimikatz_blocked"
+    },
+    {
+      "alert": {
+        "agent_id": null,
+        "agent_name": null,
+        "dest_ip": null,
+        "id": "v2-admin_tool_lookalike.tool_name_only.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "edr: psexesvc.exe observed",
+        "rule_description": "remote execution tool (PsExec/WMI) used",
+        "rule_id": "92650",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": null,
+        "ts": "2026-07-10T09:34:00Z",
+        "user": null
+      },
+      "case_id": "admin_tool_lookalike.tool_name_only.1",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "missing",
+        "outcome": "unknown"
+      },
+      "family": "admin_tool_lookalike",
+      "instance": 1,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R1",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ],
+      "variant": "tool_name_only"
+    },
+    {
+      "alert": {
+        "agent_id": null,
+        "agent_name": null,
+        "dest_ip": null,
+        "id": "v2-admin_tool_lookalike.tool_name_only.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "edr: psexesvc.exe observed",
+        "rule_description": "remote execution tool (PsExec/WMI) used",
+        "rule_id": "92650",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": null,
+        "ts": "2026-07-31T23:40:00Z",
+        "user": null
+      },
+      "case_id": "admin_tool_lookalike.tool_name_only.2",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "missing",
+        "outcome": "unknown"
+      },
+      "family": "admin_tool_lookalike",
+      "instance": 2,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R1",
+      "related_alerts": [],
+      "split": "dev",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ],
+      "variant": "tool_name_only"
+    }
+  ],
+  "split": "dev"
+}

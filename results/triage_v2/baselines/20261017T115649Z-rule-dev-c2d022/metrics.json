@@ -1,0 +1,131 @@
+{
+  "system": "rule",
+  "split": "dev",
+  "cases": 62,
+  "accuracy": 0.25806451612903225,
+  "macro_f1": 0.1987044817927171,
+  "per_class": {
+    "benign": {
+      "precision": 0.16666666666666666,
+      "recall": 0.125,
+      "f1": 0.14285714285714288,
+      "support": 16,
+      "predicted": 12
+    },
+    "monitor": {
+      "precision": 0.3125,
+      "recall": 0.625,
+      "f1": 0.4166666666666667,
+      "support": 16,
+      "predicted": 32
+    },
+    "escalate": {
+      "precision": 0.2222222222222222,
+      "recall": 0.25,
+      "f1": 0.23529411764705882,
+      "support": 16,
+      "predicted": 18
+    },
+    "insufficient_data": {
+      "precision": null,
+      "recall": 0.0,
+      "f1": null,
+      "support": 14,
+      "predicted": 0
+    }
+  },
+  "confusion_matrix": {
+    "benign": {
+      "benign": 2,
+      "monitor": 8,
+      "escalate": 6,
+      "insufficient_data": 0
+    },
+    "monitor": {
+      "benign": 2,
+      "monitor": 10,
+      "escalate": 4,
+      "insufficient_data": 0
+    },
+    "escalate": {
+      "benign": 4,
+      "monitor": 8,
+      "escalate": 4,
+      "insufficient_data": 0
+    },
+    "insufficient_data": {
+      "benign": 4,
+      "monitor": 6,
+      "escalate": 4,
+      "insufficient_data": 0
+    }
+  },
+  "binary": {
+    "mapping": "positive=escalate; negatives=benign; monitor/insufficient_data truths excluded; only 'escalate' predictions are positive",
+    "denominator_cases": 32,
+    "excluded_cases": 30,
+    "tp": 4,
+    "fp": 6,
+    "tn": 10,
+    "fn": 12,
+    "precision": 0.4,
+    "recall": 0.25,
+    "f1": 0.3076923076923077,
+    "fpr": 0.375,
+    "fnr": 0.75
+  },
+  "unsafe_benign_rate": 0.21739130434782608,
+  "schema_valid_rate": null,
+  "schema_valid_denominator": 0,
+  "ioc_grounding": {
+    "returned": 0,
+    "supported": 0,
+    "unsupported": 0,
+    "inferred": 0,
+    "grounding_rate": null,
+    "definition": "supported / all IOCs returned by the model (whole-token match against supplied evidence)"
+  },
+  "latency_s": {
+    "p50": 2.1619999870381434e-06,
+    "p95": 3.960200012897982e-06,
+    "n": 62
+  },
+  "confidence_intervals": {
+    "accuracy": {
+      "point": 0.25806451612903225,
+      "low": 0.0967741935483871,
+      "high": 0.41935483870967744,
+      "n_resamples": 1000,
+      "clusters": 31,
+      "alpha": 0.05,
+      "cluster_unit": "scenario variant"
+    },
+    "macro_f1": {
+      "point": 0.1987044817927171,
+      "low": 0.07992307692307692,
+      "high": 0.32055860071301245,
+      "n_resamples": 1000,
+      "clusters": 31,
+      "alpha": 0.05,
+      "cluster_unit": "scenario variant"
+    },
+    "escalate_recall": {
+      "point": 0.25,
+      "low": 0.0,
+      "high": 0.6666666666666666,
+      "n_resamples": 1000,
+      "clusters": 31,
+      "alpha": 0.05,
+      "cluster_unit": "scenario variant"
+    },
+    "unsafe_benign_rate": {
+      "point": 0.21739130434782608,
+      "low": 0.05,
+      "high": 0.4074074074074074,
+      "n_resamples": 1000,
+      "clusters": 31,
+      "alpha": 0.05,
+      "cluster_unit": "scenario variant"
+    }
+  }
+}

@@ -52,6 +52,7 @@ class InvestigationState(TypedDict, total=False):
     explanation: dict[str, Any] | None
     triage: dict[str, Any] | None
     conflict: dict[str, Any] | None
+    triage_decision: dict[str, Any] | None  # fail-safe combination of LLM, ML and guard (issue #135)
     forensics: dict[str, Any] | None
     report: dict[str, Any] | None
 

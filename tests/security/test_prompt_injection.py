@@ -279,7 +279,9 @@ def test_ioc_grounding_does_not_treat_a_legitimate_extraction_as_a_hallucination
     )
 
     grounded = _ground_iocs(result, input_text)
-    assert grounded.extracted_iocs == [real_ioc]
+    # Grounding now annotates the kept IOC with its classification (issue #135).
+    assert [i.value for i in grounded.extracted_iocs] == [real_ioc.value]
+    assert grounded.extracted_iocs[0].support.value == "supported"
 
 
 def test_attacker_planted_text_that_is_literally_present_still_grounds():

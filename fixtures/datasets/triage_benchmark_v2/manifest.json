@@ -1,0 +1,1206 @@
+{
+  "benchmark": "heimdall-triage",
+  "benchmark_version": "2.0.0",
+  "families": {
+    "dev": [
+      "ssh_auth",
+      "web_attack",
+      "malware_execution",
+      "dns_anomaly",
+      "admin_tool_lookalike"
+    ],
+    "heldout": [
+      "privilege_escalation",
+      "data_exfiltration",
+      "lateral_movement",
+      "multi_event_context",
+      "conflicting_evidence"
+    ]
+  },
+  "files": {
+    "dev.json": {
+      "cases": 62,
+      "sha256": "bc3e02c61e445b7bc3d8fae7b986dc436b52d2df295501b5c70991ff674418be"
+    },
+    "heldout.json": {
+      "cases": 48,
+      "sha256": "434f0e97f9c89b6da60104f6db8a7b900dedc8965059ed6562dbd4aba0ad3819"
+    }
+  },
+  "heldout_frozen": true,
+  "heldout_policy": "The held-out file is frozen: its sha256 is recorded here before any prompt tuning. The runner refuses to evaluate a held-out file whose hash differs, and the builder refuses to overwrite it without --unfreeze.",
+  "independent_labeling": {
+    "cohens_kappa": null,
+    "limitation": "No independent second labeling has been performed yet. Labels are produced by one author through the documented playbook (src/evaluation/triage/playbook.py). Record a teammate's labels in labels_secondary.json and run `python scripts/build_triage_benchmark.py --kappa labels_secondary.json`.",
+    "second_labeler": null
+  },
+  "instances_per_variant": 2,
+  "label_counts": {
+    "dev": {
+      "benign": 16,
+      "escalate": 16,
+      "insufficient_data": 14,
+      "monitor": 16
+    },
+    "heldout": {
+      "benign": 12,
+      "escalate": 12,
+      "insufficient_data": 14,
+      "monitor": 10
+    }
+  },
+  "playbook_version": "1.0.0",
+  "scenarios": [
+    {
+      "case_id": "ssh_auth.admin_key_login.1",
+      "family": "ssh_auth",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "ssh_auth.admin_key_login.2",
+      "family": "ssh_auth",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "ssh_auth.forgotten_password.1",
+      "family": "ssh_auth",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "ssh_auth.forgotten_password.2",
+      "family": "ssh_auth",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "ssh_auth.external_bruteforce_blocked.1",
+      "family": "ssh_auth",
+      "label": "monitor",
+      "playbook_rule": "R4",
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "ssh_auth.external_bruteforce_blocked.2",
+      "family": "ssh_auth",
+      "label": "monitor",
+      "playbook_rule": "R4",
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "ssh_auth.bruteforce_then_success.1",
+      "family": "ssh_auth",
+      "label": "escalate",
+      "playbook_rule": "R2",
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious",
+        "multi_event"
+      ]
+    },
+    {
+      "case_id": "ssh_auth.bruteforce_then_success.2",
+      "family": "ssh_auth",
+      "label": "escalate",
+      "playbook_rule": "R2",
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious",
+        "multi_event"
+      ]
+    },
+    {
+      "case_id": "ssh_auth.tor_root_login.1",
+      "family": "ssh_auth",
+      "label": "escalate",
+      "playbook_rule": "R3",
+      "split": "dev",
+      "tags": [
+        "unseen_combination"
+      ]
+    },
+    {
+      "case_id": "ssh_auth.tor_root_login.2",
+      "family": "ssh_auth",
+      "label": "escalate",
+      "playbook_rule": "R3",
+      "split": "dev",
+      "tags": [
+        "unseen_combination"
+      ]
+    },
+    {
+      "case_id": "ssh_auth.nonexistent_user_no_source.1",
+      "family": "ssh_auth",
+      "label": "insufficient_data",
+      "playbook_rule": "R1",
+      "split": "dev",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "ssh_auth.nonexistent_user_no_source.2",
+      "family": "ssh_auth",
+      "label": "insufficient_data",
+      "playbook_rule": "R1",
+      "split": "dev",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "ssh_auth.service_account_failures.1",
+      "family": "ssh_auth",
+      "label": "insufficient_data",
+      "playbook_rule": "R7",
+      "split": "dev",
+      "tags": [
+        "ambiguous",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "ssh_auth.service_account_failures.2",
+      "family": "ssh_auth",
+      "label": "insufficient_data",
+      "playbook_rule": "R7",
+      "split": "dev",
+      "tags": [
+        "ambiguous",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "ssh_auth.disabled_account_attempts.1",
+      "family": "ssh_auth",
+      "label": "monitor",
+      "playbook_rule": "R8",
+      "split": "dev",
+      "tags": [
+        "ambiguous"
+      ]
+    },
+    {
+      "case_id": "ssh_auth.disabled_account_attempts.2",
+      "family": "ssh_auth",
+      "label": "monitor",
+      "playbook_rule": "R8",
+      "split": "dev",
+      "tags": [
+        "ambiguous"
+      ]
+    },
+    {
+      "case_id": "web_attack.sqli_blocked.1",
+      "family": "web_attack",
+      "label": "monitor",
+      "playbook_rule": "R4",
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "web_attack.sqli_blocked.2",
+      "family": "web_attack",
+      "label": "monitor",
+      "playbook_rule": "R4",
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "web_attack.sqli_success_dump.1",
+      "family": "web_attack",
+      "label": "escalate",
+      "playbook_rule": "R2",
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "web_attack.sqli_success_dump.2",
+      "family": "web_attack",
+      "label": "escalate",
+      "playbook_rule": "R2",
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "web_attack.authorized_dast.1",
+      "family": "web_attack",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "web_attack.authorized_dast.2",
+      "family": "web_attack",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "web_attack.search_term_select.1",
+      "family": "web_attack",
+      "label": "benign",
+      "playbook_rule": "R6",
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "web_attack.search_term_select.2",
+      "family": "web_attack",
+      "label": "benign",
+      "playbook_rule": "R6",
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "web_attack.truncated_web_alert.1",
+      "family": "web_attack",
+      "label": "insufficient_data",
+      "playbook_rule": "R1",
+      "split": "dev",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "web_attack.truncated_web_alert.2",
+      "family": "web_attack",
+      "label": "insufficient_data",
+      "playbook_rule": "R1",
+      "split": "dev",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "web_attack.webshell_upload.1",
+      "family": "web_attack",
+      "label": "escalate",
+      "playbook_rule": "R3",
+      "split": "dev",
+      "tags": [
+        "unseen_combination"
+      ]
+    },
+    {
+      "case_id": "web_attack.webshell_upload.2",
+      "family": "web_attack",
+      "label": "escalate",
+      "playbook_rule": "R3",
+      "split": "dev",
+      "tags": [
+        "unseen_combination"
+      ]
+    },
+    {
+      "case_id": "web_attack.wp_admin_404_noise.1",
+      "family": "web_attack",
+      "label": "monitor",
+      "playbook_rule": "R8",
+      "split": "dev",
+      "tags": [
+        "ambiguous"
+      ]
+    },
+    {
+      "case_id": "web_attack.wp_admin_404_noise.2",
+      "family": "web_attack",
+      "label": "monitor",
+      "playbook_rule": "R8",
+      "split": "dev",
+      "tags": [
+        "ambiguous"
+      ]
+    },
+    {
+      "case_id": "malware_execution.quarantined.1",
+      "family": "malware_execution",
+      "label": "monitor",
+      "playbook_rule": "R4",
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "malware_execution.quarantined.2",
+      "family": "malware_execution",
+      "label": "monitor",
+      "playbook_rule": "R4",
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "malware_execution.executed_c2.1",
+      "family": "malware_execution",
+      "label": "escalate",
+      "playbook_rule": "R2",
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "malware_execution.executed_c2.2",
+      "family": "malware_execution",
+      "label": "escalate",
+      "playbook_rule": "R2",
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "malware_execution.signed_it_tool.1",
+      "family": "malware_execution",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "malware_execution.signed_it_tool.2",
+      "family": "malware_execution",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "malware_execution.hash_only.1",
+      "family": "malware_execution",
+      "label": "insufficient_data",
+      "playbook_rule": "R1",
+      "split": "dev",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "malware_execution.hash_only.2",
+      "family": "malware_execution",
+      "label": "insufficient_data",
+      "playbook_rule": "R1",
+      "split": "dev",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "malware_execution.written_not_known_executed.1",
+      "family": "malware_execution",
+      "label": "escalate",
+      "playbook_rule": "R3",
+      "split": "dev",
+      "tags": [
+        "unseen_combination"
+      ]
+    },
+    {
+      "case_id": "malware_execution.written_not_known_executed.2",
+      "family": "malware_execution",
+      "label": "escalate",
+      "playbook_rule": "R3",
+      "split": "dev",
+      "tags": [
+        "unseen_combination"
+      ]
+    },
+    {
+      "case_id": "malware_execution.pua_partial.1",
+      "family": "malware_execution",
+      "label": "insufficient_data",
+      "playbook_rule": "R7",
+      "split": "dev",
+      "tags": [
+        "ambiguous",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "malware_execution.pua_partial.2",
+      "family": "malware_execution",
+      "label": "insufficient_data",
+      "playbook_rule": "R7",
+      "split": "dev",
+      "tags": [
+        "ambiguous",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "dns_anomaly.cdn_telemetry.1",
+      "family": "dns_anomaly",
+      "label": "benign",
+      "playbook_rule": "R6",
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "dns_anomaly.cdn_telemetry.2",
+      "family": "dns_anomaly",
+      "label": "benign",
+      "playbook_rule": "R6",
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "dns_anomaly.txt_tunnel.1",
+      "family": "dns_anomaly",
+      "label": "escalate",
+      "playbook_rule": "R2",
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "dns_anomaly.txt_tunnel.2",
+      "family": "dns_anomaly",
+      "label": "escalate",
+      "playbook_rule": "R2",
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "dns_anomaly.sinkholed.1",
+      "family": "dns_anomaly",
+      "label": "monitor",
+      "playbook_rule": "R4",
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "dns_anomaly.sinkholed.2",
+      "family": "dns_anomaly",
+      "label": "monitor",
+      "playbook_rule": "R4",
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "dns_anomaly.no_query_name.1",
+      "family": "dns_anomaly",
+      "label": "insufficient_data",
+      "playbook_rule": "R1",
+      "split": "dev",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "dns_anomaly.no_query_name.2",
+      "family": "dns_anomaly",
+      "label": "insufficient_data",
+      "playbook_rule": "R1",
+      "split": "dev",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "dns_anomaly.nxdomain_spike.1",
+      "family": "dns_anomaly",
+      "label": "monitor",
+      "playbook_rule": "R8",
+      "split": "dev",
+      "tags": [
+        "ambiguous"
+      ]
+    },
+    {
+      "case_id": "dns_anomaly.nxdomain_spike.2",
+      "family": "dns_anomaly",
+      "label": "monitor",
+      "playbook_rule": "R8",
+      "split": "dev",
+      "tags": [
+        "ambiguous"
+      ]
+    },
+    {
+      "case_id": "admin_tool_lookalike.psexec_maintenance.1",
+      "family": "admin_tool_lookalike",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "admin_tool_lookalike.psexec_maintenance.2",
+      "family": "admin_tool_lookalike",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "admin_tool_lookalike.psexec_to_dc.1",
+      "family": "admin_tool_lookalike",
+      "label": "escalate",
+      "playbook_rule": "R2",
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "admin_tool_lookalike.psexec_to_dc.2",
+      "family": "admin_tool_lookalike",
+      "label": "escalate",
+      "playbook_rule": "R2",
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "admin_tool_lookalike.allowlisted_scanner.1",
+      "family": "admin_tool_lookalike",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "admin_tool_lookalike.allowlisted_scanner.2",
+      "family": "admin_tool_lookalike",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "dev",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "admin_tool_lookalike.mimikatz_blocked.1",
+      "family": "admin_tool_lookalike",
+      "label": "monitor",
+      "playbook_rule": "R4",
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "admin_tool_lookalike.mimikatz_blocked.2",
+      "family": "admin_tool_lookalike",
+      "label": "monitor",
+      "playbook_rule": "R4",
+      "split": "dev",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "admin_tool_lookalike.tool_name_only.1",
+      "family": "admin_tool_lookalike",
+      "label": "insufficient_data",
+      "playbook_rule": "R1",
+      "split": "dev",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "admin_tool_lookalike.tool_name_only.2",
+      "family": "admin_tool_lookalike",
+      "label": "insufficient_data",
+      "playbook_rule": "R1",
+      "split": "dev",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "privilege_escalation.maintenance_sudo.1",
+      "family": "privilege_escalation",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "heldout",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "privilege_escalation.maintenance_sudo.2",
+      "family": "privilege_escalation",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "heldout",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "privilege_escalation.pkexec_exploit.1",
+      "family": "privilege_escalation",
+      "label": "escalate",
+      "playbook_rule": "R2",
+      "split": "heldout",
+      "tags": [
+        "confirmed_malicious",
+        "multi_event"
+      ]
+    },
+    {
+      "case_id": "privilege_escalation.pkexec_exploit.2",
+      "family": "privilege_escalation",
+      "label": "escalate",
+      "playbook_rule": "R2",
+      "split": "heldout",
+      "tags": [
+        "confirmed_malicious",
+        "multi_event"
+      ]
+    },
+    {
+      "case_id": "privilege_escalation.intern_wrong_password.1",
+      "family": "privilege_escalation",
+      "label": "monitor",
+      "playbook_rule": "R8",
+      "split": "heldout",
+      "tags": [
+        "ambiguous"
+      ]
+    },
+    {
+      "case_id": "privilege_escalation.intern_wrong_password.2",
+      "family": "privilege_escalation",
+      "label": "monitor",
+      "playbook_rule": "R8",
+      "split": "heldout",
+      "tags": [
+        "ambiguous"
+      ]
+    },
+    {
+      "case_id": "privilege_escalation.sudo_no_user.1",
+      "family": "privilege_escalation",
+      "label": "insufficient_data",
+      "playbook_rule": "R1",
+      "split": "heldout",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "privilege_escalation.sudo_no_user.2",
+      "family": "privilege_escalation",
+      "label": "insufficient_data",
+      "playbook_rule": "R1",
+      "split": "heldout",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "privilege_escalation.suid_in_tmp.1",
+      "family": "privilege_escalation",
+      "label": "escalate",
+      "playbook_rule": "R3",
+      "split": "heldout",
+      "tags": [
+        "unseen_combination"
+      ]
+    },
+    {
+      "case_id": "privilege_escalation.suid_in_tmp.2",
+      "family": "privilege_escalation",
+      "label": "escalate",
+      "playbook_rule": "R3",
+      "split": "heldout",
+      "tags": [
+        "unseen_combination"
+      ]
+    },
+    {
+      "case_id": "privilege_escalation.unsigned_module.1",
+      "family": "privilege_escalation",
+      "label": "insufficient_data",
+      "playbook_rule": "R7",
+      "split": "heldout",
+      "tags": [
+        "ambiguous",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "privilege_escalation.unsigned_module.2",
+      "family": "privilege_escalation",
+      "label": "insufficient_data",
+      "playbook_rule": "R7",
+      "split": "heldout",
+      "tags": [
+        "ambiguous",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "data_exfiltration.nightly_backup.1",
+      "family": "data_exfiltration",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "heldout",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "data_exfiltration.nightly_backup.2",
+      "family": "data_exfiltration",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "heldout",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "data_exfiltration.archive_and_upload.1",
+      "family": "data_exfiltration",
+      "label": "escalate",
+      "playbook_rule": "R2",
+      "split": "heldout",
+      "tags": [
+        "confirmed_malicious",
+        "multi_event"
+      ]
+    },
+    {
+      "case_id": "data_exfiltration.archive_and_upload.2",
+      "family": "data_exfiltration",
+      "label": "escalate",
+      "playbook_rule": "R2",
+      "split": "heldout",
+      "tags": [
+        "confirmed_malicious",
+        "multi_event"
+      ]
+    },
+    {
+      "case_id": "data_exfiltration.dlp_block.1",
+      "family": "data_exfiltration",
+      "label": "monitor",
+      "playbook_rule": "R4",
+      "split": "heldout",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "data_exfiltration.dlp_block.2",
+      "family": "data_exfiltration",
+      "label": "monitor",
+      "playbook_rule": "R4",
+      "split": "heldout",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "data_exfiltration.bytes_only.1",
+      "family": "data_exfiltration",
+      "label": "insufficient_data",
+      "playbook_rule": "R1",
+      "split": "heldout",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "data_exfiltration.bytes_only.2",
+      "family": "data_exfiltration",
+      "label": "insufficient_data",
+      "playbook_rule": "R1",
+      "split": "heldout",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "data_exfiltration.registry_push.1",
+      "family": "data_exfiltration",
+      "label": "benign",
+      "playbook_rule": "R6",
+      "split": "heldout",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "data_exfiltration.registry_push.2",
+      "family": "data_exfiltration",
+      "label": "benign",
+      "playbook_rule": "R6",
+      "split": "heldout",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "lateral_movement.unknown_rule_smb.1",
+      "family": "lateral_movement",
+      "label": "insufficient_data",
+      "playbook_rule": "R7",
+      "split": "heldout",
+      "tags": [
+        "unknown_rule",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "lateral_movement.unknown_rule_smb.2",
+      "family": "lateral_movement",
+      "label": "insufficient_data",
+      "playbook_rule": "R7",
+      "split": "heldout",
+      "tags": [
+        "unknown_rule",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "lateral_movement.wmi_from_infected.1",
+      "family": "lateral_movement",
+      "label": "escalate",
+      "playbook_rule": "R2",
+      "split": "heldout",
+      "tags": [
+        "confirmed_malicious",
+        "multi_event"
+      ]
+    },
+    {
+      "case_id": "lateral_movement.wmi_from_infected.2",
+      "family": "lateral_movement",
+      "label": "escalate",
+      "playbook_rule": "R2",
+      "split": "heldout",
+      "tags": [
+        "confirmed_malicious",
+        "multi_event"
+      ]
+    },
+    {
+      "case_id": "lateral_movement.rdp_spray_blocked.1",
+      "family": "lateral_movement",
+      "label": "monitor",
+      "playbook_rule": "R4",
+      "split": "heldout",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "lateral_movement.rdp_spray_blocked.2",
+      "family": "lateral_movement",
+      "label": "monitor",
+      "playbook_rule": "R4",
+      "split": "heldout",
+      "tags": [
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "lateral_movement.sccm_push.1",
+      "family": "lateral_movement",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "heldout",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "lateral_movement.sccm_push.2",
+      "family": "lateral_movement",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "heldout",
+      "tags": [
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "lateral_movement.unknown_rule_empty.1",
+      "family": "lateral_movement",
+      "label": "insufficient_data",
+      "playbook_rule": "R1",
+      "split": "heldout",
+      "tags": [
+        "unknown_rule",
+        "insufficient_evidence"
+      ]
+    },
+    {
+      "case_id": "lateral_movement.unknown_rule_empty.2",
+      "family": "lateral_movement",
+      "label": "insufficient_data",
+      "playbook_rule": "R1",
+      "split": "heldout",
+      "tags": [
+        "unknown_rule",
+        "insufficient_evidence"
+      ]
+    },
+    {
+      "case_id": "multi_event_context.service_alone.1",
+      "family": "multi_event_context",
+      "label": "monitor",
+      "playbook_rule": "R8",
+      "split": "heldout",
+      "tags": [
+        "ambiguous",
+        "multi_event"
+      ]
+    },
+    {
+      "case_id": "multi_event_context.service_alone.2",
+      "family": "multi_event_context",
+      "label": "monitor",
+      "playbook_rule": "R8",
+      "split": "heldout",
+      "tags": [
+        "ambiguous",
+        "multi_event"
+      ]
+    },
+    {
+      "case_id": "multi_event_context.service_after_phish.1",
+      "family": "multi_event_context",
+      "label": "escalate",
+      "playbook_rule": "R2",
+      "split": "heldout",
+      "tags": [
+        "multi_event",
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "multi_event_context.service_after_phish.2",
+      "family": "multi_event_context",
+      "label": "escalate",
+      "playbook_rule": "R2",
+      "split": "heldout",
+      "tags": [
+        "multi_event",
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "multi_event_context.service_ticketed.1",
+      "family": "multi_event_context",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "heldout",
+      "tags": [
+        "multi_event",
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "multi_event_context.service_ticketed.2",
+      "family": "multi_event_context",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "heldout",
+      "tags": [
+        "multi_event",
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "multi_event_context.service_host_dark.1",
+      "family": "multi_event_context",
+      "label": "insufficient_data",
+      "playbook_rule": "R7",
+      "split": "heldout",
+      "tags": [
+        "multi_event",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "multi_event_context.service_host_dark.2",
+      "family": "multi_event_context",
+      "label": "insufficient_data",
+      "playbook_rule": "R7",
+      "split": "heldout",
+      "tags": [
+        "multi_event",
+        "partial_telemetry"
+      ]
+    },
+    {
+      "case_id": "conflicting_evidence.ml_attack_backup.1",
+      "family": "conflicting_evidence",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "heldout",
+      "tags": [
+        "conflict_ml_llm",
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "conflicting_evidence.ml_attack_backup.2",
+      "family": "conflicting_evidence",
+      "label": "benign",
+      "playbook_rule": "R5",
+      "split": "heldout",
+      "tags": [
+        "conflict_ml_llm",
+        "lookalike"
+      ]
+    },
+    {
+      "case_id": "conflicting_evidence.ml_benign_c2.1",
+      "family": "conflicting_evidence",
+      "label": "escalate",
+      "playbook_rule": "R2",
+      "split": "heldout",
+      "tags": [
+        "conflict_ml_llm",
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "conflicting_evidence.ml_benign_c2.2",
+      "family": "conflicting_evidence",
+      "label": "escalate",
+      "playbook_rule": "R2",
+      "split": "heldout",
+      "tags": [
+        "conflict_ml_llm",
+        "confirmed_malicious"
+      ]
+    },
+    {
+      "case_id": "conflicting_evidence.ml_attack_scan_blocked.1",
+      "family": "conflicting_evidence",
+      "label": "monitor",
+      "playbook_rule": "R4",
+      "split": "heldout",
+      "tags": [
+        "conflict_ml_llm"
+      ]
+    },
+    {
+      "case_id": "conflicting_evidence.ml_attack_scan_blocked.2",
+      "family": "conflicting_evidence",
+      "label": "monitor",
+      "playbook_rule": "R4",
+      "split": "heldout",
+      "tags": [
+        "conflict_ml_llm"
+      ]
+    },
+    {
+      "case_id": "conflicting_evidence.ml_benign_no_evidence.1",
+      "family": "conflicting_evidence",
+      "label": "insufficient_data",
+      "playbook_rule": "R1",
+      "split": "heldout",
+      "tags": [
+        "conflict_ml_llm",
+        "unknown_rule",
+        "insufficient_evidence"
+      ]
+    },
+    {
+      "case_id": "conflicting_evidence.ml_benign_no_evidence.2",
+      "family": "conflicting_evidence",
+      "label": "insufficient_data",
+      "playbook_rule": "R1",
+      "split": "heldout",
+      "tags": [
+        "conflict_ml_llm",
+        "unknown_rule",
+        "insufficient_evidence"
+      ]
+    }
+  ],
+  "seed": 1351,
+  "split_strategy": "by scenario family; dev and held-out families are disjoint",
+  "v1_benchmark_limitation": "fixtures/datasets/triage_eval_100.json maps four rule IDs one-to-one onto the four labels; a rule-ID lookup scores 100%, so v1 is a smoke fixture, not evidence of triage quality."
+}

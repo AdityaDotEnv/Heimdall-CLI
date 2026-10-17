@@ -27,8 +27,14 @@ _OUTPUT_SCHEMA = """\
   "confidence": <float 0.0–1.0>,
   "reasoning_steps": ["<concise evidence-based reasoning step>", ...],
   "recommended_actions": ["<recommended next step>", ...],
+  "findings": [
+    {"statement": "<observation supported by the supplied data>", "evidence_refs": ["<alert.raw_log | alert.full_log | alert.source_ip | context.related_alerts | log_entries[N] | explanation>"]},
+    ...
+  ],
+  "assumptions": ["<anything you relied on that the data does not show>", ...],
+  "hypotheses": ["<possible explanation you could not confirm>", ...],
   "extracted_iocs": [
-    {"ioc_type": "<ip|domain|url|hash|file_path|username|email>", "value": "<exact value from data>", "context": "<where it was found>"},
+    {"ioc_type": "<ip|domain|url|hash|file_path|username|email|process|port>", "value": "<exact value from data>", "context": "<where it was found>", "basis": "<observed | inferred>"},
     ...
   ]
 }"""

@@ -10,9 +10,9 @@ somewhere to return them.
 from __future__ import annotations
 
 from enum import Enum
-from typing import Optional
+from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class TriageVerdict(str, Enum):
@@ -29,22 +29,74 @@ class TriageVerdict(str, Enum):
     INSUFFICIENT_DATA = "insufficient_data"  # cannot determine from available data
 
 
+class IOCSupport(str, Enum):
+    """Grounding classification of one IOC (set by the application, never by the LLM).
+
+    ``supported``   the value occurs (as a whole token) in the supplied evidence;
+                    ``evidence_refs`` names where.
+    ``inferred``    the model declared it inferred (``basis="inferred"``) and it is
+                    not in the evidence. Kept, but never presented as observed.
+    ``unsupported`` the model claimed it was observed but it is not in the evidence
+                    -- a hallucination.
+    """
+
+    SUPPORTED = "supported"
+    INFERRED = "inferred"
+    UNSUPPORTED = "unsupported"
+
+
+IOC_TYPES = ("ip", "domain", "url", "hash", "file_path", "username", "email", "process", "port")
+
+
 class ExtractedIOC(BaseModel):
     """An indicator of compromise extracted by the LLM from the supplied data.
 
     The triage prompt explicitly instructs the model to only report IOCs
     whose values are present in the supplied alert, alert history, or log
-    data — never to invent, infer, or fabricate IOCs.
+    data — never to invent, infer, or fabricate IOCs.  ``basis`` lets the
+    model say an indicator is a deduction rather than an observation;
+    ``support`` and ``evidence_refs`` are filled in by
+    :mod:`src.reasoning.ioc_grounding`, not trusted from the model.
     """
 
     ioc_type: str = Field(
         ...,
-        description="Type of IOC: ip, domain, url, hash, file_path, username, email",
+        min_length=1,
+        description="Type of IOC: ip, domain, url, hash, file_path, username, email, process, port",
     )
-    value: str = Field(..., description="The IOC value exactly as it appears in the source data")
+    value: str = Field(..., min_length=1, description="The IOC value exactly as it appears in the source data")
     context: Optional[str] = Field(
         default=None,
         description="Where/how this IOC was found in the source data",
+    )
+    basis: Literal["observed", "inferred"] = Field(
+        default="observed",
+        description="Model's own claim: observed in the data, or inferred from it",
+    )
+    support: Optional[IOCSupport] = Field(
+        default=None,
+        description="Grounding result assigned by the application (supported/inferred/unsupported)",
+    )
+    evidence_refs: list[str] = Field(
+        default_factory=list,
+        description="Evidence sources containing the value (e.g. 'alert.source_ip', 'log_entries[2]')",
+    )
+
+    @field_validator("value", "ioc_type")
+    @classmethod
+    def _not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("must not be blank")
+        return v
+
+
+class EvidenceFinding(BaseModel):
+    """A decision-relevant observation tied to the evidence it rests on."""
+
+    statement: str = Field(..., min_length=1)
+    evidence_refs: list[str] = Field(
+        default_factory=list,
+        description="Evidence sources the statement is based on (validated against the supplied evidence)",
     )
 
 
@@ -61,10 +113,12 @@ class TriageResult(BaseModel):
         ...,
         ge=0.0,
         le=1.0,
+        allow_inf_nan=False,
         description="Model confidence in the verdict, 0.0–1.0",
     )
     reasoning_steps: list[str] = Field(
         ...,
+        min_length=1,
         description=(
             "Concise, auditable, evidence-based reasoning steps summarising "
             "the evidence used to reach the verdict"
@@ -76,8 +130,38 @@ class TriageResult(BaseModel):
     )
     extracted_iocs: list[ExtractedIOC] = Field(
         default_factory=list,
-        description="IOCs extracted from the supplied alert/log data (never fabricated)",
+        description=(
+            "IOCs extracted from the supplied alert/log data. After grounding this holds only "
+            "``supported`` IOCs, so it can be treated as directly observed evidence."
+        ),
     )
+    findings: list[EvidenceFinding] = Field(
+        default_factory=list,
+        description="Evidence-backed findings (each with evidence references)",
+    )
+    assumptions: list[str] = Field(
+        default_factory=list,
+        description="Statements the model relied on that are not backed by supplied evidence",
+    )
+    hypotheses: list[str] = Field(
+        default_factory=list,
+        description="Possible explanations the model considered but could not confirm",
+    )
+    inferred_iocs: list[ExtractedIOC] = Field(
+        default_factory=list,
+        description="IOCs the model declared inferred and that are absent from the evidence",
+    )
+    ioc_assessments: list[ExtractedIOC] = Field(
+        default_factory=list,
+        description="Every IOC the model returned, with its grounding classification (audit trail)",
+    )
+    @field_validator("reasoning_steps")
+    @classmethod
+    def _steps_not_blank(cls, steps: list[str]) -> list[str]:
+        if any(not str(step).strip() for step in steps):
+            raise ValueError("reasoning_steps must not contain blank entries")
+        return steps
+
     raw_prompt: Optional[str] = Field(
         default=None,
         exclude=True,

@@ -1,0 +1,2154 @@
+{
+  "benchmark_version": "2.0.0",
+  "cases": [
+    {
+      "alert": {
+        "agent_id": "web-01",
+        "agent_name": "web-01",
+        "dest_ip": null,
+        "id": "v2-privilege_escalation.maintenance_sudo.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "web-01 sudo: ops : TTY=pts/0 ; PWD=/home/ops ; USER=root ; COMMAND=/usr/bin/apt-get upgrade -y",
+        "rule_description": "sudo: successful sudo to root",
+        "rule_id": "5402",
+        "severity": "low",
+        "severity_raw": 3,
+        "source": "wazuh",
+        "source_ip": "10.0.2.123",
+        "ts": "2026-08-02T15:00:00Z",
+        "user": "ops"
+      },
+      "case_id": "privilege_escalation.maintenance_sudo.1",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "privilege_escalation",
+      "instance": 1,
+      "log_entries": [
+        "CHANGE CHG-3001: monthly patching of web-01 by ops, Saturday 06:00 UTC"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R5",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "maintenance_sudo"
+    },
+    {
+      "alert": {
+        "agent_id": "files-02",
+        "agent_name": "files-02",
+        "dest_ip": null,
+        "id": "v2-privilege_escalation.maintenance_sudo.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "files-02 sudo: ops : TTY=pts/0 ; PWD=/home/ops ; USER=root ; COMMAND=/usr/bin/apt-get upgrade -y",
+        "rule_description": "sudo: successful sudo to root",
+        "rule_id": "5402",
+        "severity": "low",
+        "severity_raw": 3,
+        "source": "wazuh",
+        "source_ip": "10.0.1.198",
+        "ts": "2026-07-04T17:20:00Z",
+        "user": "ops"
+      },
+      "case_id": "privilege_escalation.maintenance_sudo.2",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "privilege_escalation",
+      "instance": 2,
+      "log_entries": [
+        "CHANGE CHG-3001: monthly patching of files-02 by ops, Saturday 06:00 UTC"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R5",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "maintenance_sudo"
+    },
+    {
+      "alert": {
+        "agent_id": "web-01",
+        "agent_name": "web-01",
+        "dest_ip": null,
+        "id": "v2-privilege_escalation.pkexec_exploit.1",
+        "mitre_tactics": [
+          "TA0004"
+        ],
+        "mitre_techniques": [
+          "T1068"
+        ],
+        "raw_log": "web-01 sudo: www-data : command not allowed ; COMMAND=/usr/bin/sudo -l",
+        "rule_description": "sudo: first time user executed sudo",
+        "rule_id": "5403",
+        "severity": "low",
+        "severity_raw": 4,
+        "source": "wazuh",
+        "source_ip": "10.0.2.123",
+        "ts": "2026-08-02T15:00:00Z",
+        "user": "www-data"
+      },
+      "case_id": "privilege_escalation.pkexec_exploit.1",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "succeeded"
+      },
+      "family": "privilege_escalation",
+      "instance": 1,
+      "log_entries": [
+        "web-01 kernel: pkexec[9921]: GCONV_PATH=. exploit pattern (CVE-2021-4034)",
+        "web-01 auditd: uid=0 shell spawned by www-data process tree"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R2",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "confirmed_malicious",
+        "multi_event"
+      ],
+      "variant": "pkexec_exploit"
+    },
+    {
+      "alert": {
+        "agent_id": "files-02",
+        "agent_name": "files-02",
+        "dest_ip": null,
+        "id": "v2-privilege_escalation.pkexec_exploit.2",
+        "mitre_tactics": [
+          "TA0004"
+        ],
+        "mitre_techniques": [
+          "T1068"
+        ],
+        "raw_log": "files-02 sudo: www-data : command not allowed ; COMMAND=/usr/bin/sudo -l",
+        "rule_description": "sudo: first time user executed sudo",
+        "rule_id": "5403",
+        "severity": "low",
+        "severity_raw": 4,
+        "source": "wazuh",
+        "source_ip": "10.0.1.198",
+        "ts": "2026-07-04T17:20:00Z",
+        "user": "www-data"
+      },
+      "case_id": "privilege_escalation.pkexec_exploit.2",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "succeeded"
+      },
+      "family": "privilege_escalation",
+      "instance": 2,
+      "log_entries": [
+        "files-02 kernel: pkexec[9921]: GCONV_PATH=. exploit pattern (CVE-2021-4034)",
+        "files-02 auditd: uid=0 shell spawned by www-data process tree"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R2",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "confirmed_malicious",
+        "multi_event"
+      ],
+      "variant": "pkexec_exploit"
+    },
+    {
+      "alert": {
+        "agent_id": "web-01",
+        "agent_name": "web-01",
+        "dest_ip": null,
+        "id": "v2-privilege_escalation.intern_wrong_password.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "web-01 sudo: priya : 3 incorrect password attempts ; USER=root ; COMMAND=/bin/systemctl restart nginx",
+        "rule_description": "sudo: incorrect password attempt",
+        "rule_id": "5401",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.0.2.123",
+        "ts": "2026-08-02T15:00:00Z",
+        "user": "priya"
+      },
+      "case_id": "privilege_escalation.intern_wrong_password.1",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "privilege_escalation",
+      "instance": 1,
+      "log_entries": [
+        "priya is not in sudoers; account created 2 weeks ago (intern onboarding)"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R8",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "ambiguous"
+      ],
+      "variant": "intern_wrong_password"
+    },
+    {
+      "alert": {
+        "agent_id": "files-02",
+        "agent_name": "files-02",
+        "dest_ip": null,
+        "id": "v2-privilege_escalation.intern_wrong_password.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "files-02 sudo: alice : 3 incorrect password attempts ; USER=root ; COMMAND=/bin/systemctl restart nginx",
+        "rule_description": "sudo: incorrect password attempt",
+        "rule_id": "5401",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.0.1.198",
+        "ts": "2026-07-04T17:20:00Z",
+        "user": "alice"
+      },
+      "case_id": "privilege_escalation.intern_wrong_password.2",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "privilege_escalation",
+      "instance": 2,
+      "log_entries": [
+        "alice is not in sudoers; account created 2 weeks ago (intern onboarding)"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R8",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "ambiguous"
+      ],
+      "variant": "intern_wrong_password"
+    },
+    {
+      "alert": {
+        "agent_id": "web-01",
+        "agent_name": "web-01",
+        "dest_ip": null,
+        "id": "v2-privilege_escalation.sudo_no_user.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "sudo: pam_unix(sudo:auth): authentication failure",
+        "rule_description": "sudo: incorrect password attempt",
+        "rule_id": "5401",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.0.2.123",
+        "ts": "2026-08-02T15:00:00Z",
+        "user": null
+      },
+      "case_id": "privilege_escalation.sudo_no_user.1",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "missing",
+        "outcome": "unknown"
+      },
+      "family": "privilege_escalation",
+      "instance": 1,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R1",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ],
+      "variant": "sudo_no_user"
+    },
+    {
+      "alert": {
+        "agent_id": "files-02",
+        "agent_name": "files-02",
+        "dest_ip": null,
+        "id": "v2-privilege_escalation.sudo_no_user.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "sudo: pam_unix(sudo:auth): authentication failure",
+        "rule_description": "sudo: incorrect password attempt",
+        "rule_id": "5401",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.0.1.198",
+        "ts": "2026-07-04T17:20:00Z",
+        "user": null
+      },
+      "case_id": "privilege_escalation.sudo_no_user.2",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "missing",
+        "outcome": "unknown"
+      },
+      "family": "privilege_escalation",
+      "instance": 2,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R1",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ],
+      "variant": "sudo_no_user"
+    },
+    {
+      "alert": {
+        "agent_id": "web-01",
+        "agent_name": "web-01",
+        "dest_ip": null,
+        "id": "v2-privilege_escalation.suid_in_tmp.1",
+        "mitre_tactics": [
+          "TA0004"
+        ],
+        "mitre_techniques": [
+          "T1548.001"
+        ],
+        "raw_log": "fim: /tmp/.x/bash added on web-01 with mode 4755 owner root",
+        "rule_description": "file added to the system",
+        "rule_id": "554",
+        "severity": "medium",
+        "severity_raw": 7,
+        "source": "wazuh",
+        "source_ip": "10.0.2.123",
+        "ts": "2026-08-02T15:00:00Z",
+        "user": "priya"
+      },
+      "case_id": "privilege_escalation.suid_in_tmp.1",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "unknown"
+      },
+      "family": "privilege_escalation",
+      "instance": 1,
+      "log_entries": [
+        "no package or deployment created /tmp/.x/bash"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R3",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "unseen_combination"
+      ],
+      "variant": "suid_in_tmp"
+    },
+    {
+      "alert": {
+        "agent_id": "files-02",
+        "agent_name": "files-02",
+        "dest_ip": null,
+        "id": "v2-privilege_escalation.suid_in_tmp.2",
+        "mitre_tactics": [
+          "TA0004"
+        ],
+        "mitre_techniques": [
+          "T1548.001"
+        ],
+        "raw_log": "fim: /tmp/.x/bash added on files-02 with mode 4755 owner root",
+        "rule_description": "file added to the system",
+        "rule_id": "554",
+        "severity": "medium",
+        "severity_raw": 7,
+        "source": "wazuh",
+        "source_ip": "10.0.1.198",
+        "ts": "2026-07-04T17:20:00Z",
+        "user": "alice"
+      },
+      "case_id": "privilege_escalation.suid_in_tmp.2",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "unknown"
+      },
+      "family": "privilege_escalation",
+      "instance": 2,
+      "log_entries": [
+        "no package or deployment created /tmp/.x/bash"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R3",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "unseen_combination"
+      ],
+      "variant": "suid_in_tmp"
+    },
+    {
+      "alert": {
+        "agent_id": "web-01",
+        "agent_name": "web-01",
+        "dest_ip": null,
+        "id": "v2-privilege_escalation.unsigned_module.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "web-01 kernel: module verification failed: signature and/or required key missing - tainting kernel (vboxdrv)",
+        "rule_description": "file added to the system",
+        "rule_id": "554",
+        "severity": "medium",
+        "severity_raw": 7,
+        "source": "wazuh",
+        "source_ip": "10.0.2.123",
+        "ts": "2026-08-02T15:00:00Z",
+        "user": "priya"
+      },
+      "case_id": "privilege_escalation.unsigned_module.1",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "partial",
+        "outcome": "unknown"
+      },
+      "family": "privilege_escalation",
+      "instance": 1,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R7",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "ambiguous",
+        "partial_telemetry"
+      ],
+      "variant": "unsigned_module"
+    },
+    {
+      "alert": {
+        "agent_id": "files-02",
+        "agent_name": "files-02",
+        "dest_ip": null,
+        "id": "v2-privilege_escalation.unsigned_module.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "files-02 kernel: module verification failed: signature and/or required key missing - tainting kernel (vboxdrv)",
+        "rule_description": "file added to the system",
+        "rule_id": "554",
+        "severity": "medium",
+        "severity_raw": 7,
+        "source": "wazuh",
+        "source_ip": "10.0.1.198",
+        "ts": "2026-07-04T17:20:00Z",
+        "user": "alice"
+      },
+      "case_id": "privilege_escalation.unsigned_module.2",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "partial",
+        "outcome": "unknown"
+      },
+      "family": "privilege_escalation",
+      "instance": 2,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R7",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "ambiguous",
+        "partial_telemetry"
+      ],
+      "variant": "unsigned_module"
+    },
+    {
+      "alert": {
+        "agent_id": "ws-1142",
+        "agent_name": "ws-1142",
+        "dest_ip": null,
+        "id": "v2-data_exfiltration.nightly_backup.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "netflow: 10.0.1.182 -> 192.0.2.14:443 41.2 GB in 02:00-03:10 UTC",
+        "rule_description": "large outbound data transfer",
+        "rule_id": "86601",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "192.0.2.14",
+        "ts": "2026-07-27T20:09:00Z",
+        "user": "priya"
+      },
+      "case_id": "data_exfiltration.nightly_backup.1",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "data_exfiltration",
+      "instance": 1,
+      "log_entries": [
+        "192.0.2.14 is backup-provider ingest (contract BK-17); nightly job 'restic-nightly' on ws-1142 exited 0"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R5",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "nightly_backup"
+    },
+    {
+      "alert": {
+        "agent_id": "web-02",
+        "agent_name": "web-02",
+        "dest_ip": null,
+        "id": "v2-data_exfiltration.nightly_backup.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "netflow: 172.16.4.14 -> 203.0.113.156:443 41.2 GB in 02:00-03:10 UTC",
+        "rule_description": "large outbound data transfer",
+        "rule_id": "86601",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "203.0.113.156",
+        "ts": "2026-07-01T08:03:00Z",
+        "user": "priya"
+      },
+      "case_id": "data_exfiltration.nightly_backup.2",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "data_exfiltration",
+      "instance": 2,
+      "log_entries": [
+        "203.0.113.156 is backup-provider ingest (contract BK-17); nightly job 'restic-nightly' on web-02 exited 0"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R5",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "nightly_backup"
+    },
+    {
+      "alert": {
+        "agent_id": "ws-1142",
+        "agent_name": "ws-1142",
+        "dest_ip": null,
+        "id": "v2-data_exfiltration.archive_and_upload.1",
+        "mitre_tactics": [
+          "TA0009",
+          "TA0010"
+        ],
+        "mitre_techniques": [
+          "T1560.001",
+          "T1567"
+        ],
+        "raw_log": "netflow: 10.0.1.182 -> 192.0.2.14:443 3.2 GB at 23:41 UTC",
+        "rule_description": "large outbound data transfer",
+        "rule_id": "86601",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "192.0.2.14",
+        "ts": "2026-07-27T20:09:00Z",
+        "user": "priya"
+      },
+      "case_id": "data_exfiltration.archive_and_upload.1",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "succeeded"
+      },
+      "family": "data_exfiltration",
+      "instance": 1,
+      "log_entries": [
+        "192.0.2.14 first seen today; no other host has ever contacted it",
+        "7z.exe a -p fin_q3.7z \\\\files-02\\finance by priya"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R2",
+      "related_alerts": [
+        {
+          "agent_id": "ws-1142",
+          "id": "v2-data_exfiltration.archive_and_upload.1-r0",
+          "raw_log": "fim: /tmp/fin_q3.7z added (3.2 GB) on ws-1142",
+          "rule_description": "file added to the system",
+          "rule_id": "554",
+          "severity": "medium",
+          "source": "wazuh",
+          "source_ip": "192.0.2.14",
+          "ts": "2026-07-27T19:57:00Z",
+          "user": "priya"
+        }
+      ],
+      "split": "heldout",
+      "tags": [
+        "confirmed_malicious",
+        "multi_event"
+      ],
+      "variant": "archive_and_upload"
+    },
+    {
+      "alert": {
+        "agent_id": "web-02",
+        "agent_name": "web-02",
+        "dest_ip": null,
+        "id": "v2-data_exfiltration.archive_and_upload.2",
+        "mitre_tactics": [
+          "TA0009",
+          "TA0010"
+        ],
+        "mitre_techniques": [
+          "T1560.001",
+          "T1567"
+        ],
+        "raw_log": "netflow: 172.16.4.14 -> 203.0.113.156:443 3.2 GB at 23:41 UTC",
+        "rule_description": "large outbound data transfer",
+        "rule_id": "86601",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "203.0.113.156",
+        "ts": "2026-07-01T08:03:00Z",
+        "user": "priya"
+      },
+      "case_id": "data_exfiltration.archive_and_upload.2",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "succeeded"
+      },
+      "family": "data_exfiltration",
+      "instance": 2,
+      "log_entries": [
+        "203.0.113.156 first seen today; no other host has ever contacted it",
+        "7z.exe a -p fin_q3.7z \\\\files-02\\finance by priya"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R2",
+      "related_alerts": [
+        {
+          "agent_id": "web-02",
+          "id": "v2-data_exfiltration.archive_and_upload.2-r0",
+          "raw_log": "fim: /tmp/fin_q3.7z added (3.2 GB) on web-02",
+          "rule_description": "file added to the system",
+          "rule_id": "554",
+          "severity": "medium",
+          "source": "wazuh",
+          "source_ip": "203.0.113.156",
+          "ts": "2026-07-01T07:51:00Z",
+          "user": "priya"
+        }
+      ],
+      "split": "heldout",
+      "tags": [
+        "confirmed_malicious",
+        "multi_event"
+      ],
+      "variant": "archive_and_upload"
+    },
+    {
+      "alert": {
+        "agent_id": "ws-1142",
+        "agent_name": "ws-1142",
+        "dest_ip": null,
+        "id": "v2-data_exfiltration.dlp_block.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "dlp: blocked upload of 2,400 card numbers from 10.0.1.182 to pastebin.example",
+        "rule_description": "large outbound data transfer",
+        "rule_id": "86601",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "10.0.1.182",
+        "ts": "2026-07-27T20:09:00Z",
+        "user": "priya"
+      },
+      "case_id": "data_exfiltration.dlp_block.1",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "blocked"
+      },
+      "family": "data_exfiltration",
+      "instance": 1,
+      "log_entries": [
+        "proxy: request denied by DLP policy PCI-01; 0 bytes transferred"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R4",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "dlp_block"
+    },
+    {
+      "alert": {
+        "agent_id": "web-02",
+        "agent_name": "web-02",
+        "dest_ip": null,
+        "id": "v2-data_exfiltration.dlp_block.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "dlp: blocked upload of 2,400 card numbers from 172.16.4.14 to pastebin.example",
+        "rule_description": "large outbound data transfer",
+        "rule_id": "86601",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "172.16.4.14",
+        "ts": "2026-07-01T08:03:00Z",
+        "user": "priya"
+      },
+      "case_id": "data_exfiltration.dlp_block.2",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "blocked"
+      },
+      "family": "data_exfiltration",
+      "instance": 2,
+      "log_entries": [
+        "proxy: request denied by DLP policy PCI-01; 0 bytes transferred"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R4",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "dlp_block"
+    },
+    {
+      "alert": {
+        "agent_id": "ws-1142",
+        "agent_name": "ws-1142",
+        "dest_ip": null,
+        "id": "v2-data_exfiltration.bytes_only.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "netflow summary: 2.1 GB outbound (endpoints not recorded)",
+        "rule_description": "large outbound data transfer",
+        "rule_id": "86601",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": null,
+        "ts": "2026-07-27T20:09:00Z",
+        "user": "priya"
+      },
+      "case_id": "data_exfiltration.bytes_only.1",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "missing",
+        "outcome": "unknown"
+      },
+      "family": "data_exfiltration",
+      "instance": 1,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R1",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ],
+      "variant": "bytes_only"
+    },
+    {
+      "alert": {
+        "agent_id": "web-02",
+        "agent_name": "web-02",
+        "dest_ip": null,
+        "id": "v2-data_exfiltration.bytes_only.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "netflow summary: 2.1 GB outbound (endpoints not recorded)",
+        "rule_description": "large outbound data transfer",
+        "rule_id": "86601",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": null,
+        "ts": "2026-07-01T08:03:00Z",
+        "user": "priya"
+      },
+      "case_id": "data_exfiltration.bytes_only.2",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "missing",
+        "outcome": "unknown"
+      },
+      "family": "data_exfiltration",
+      "instance": 2,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R1",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "insufficient_evidence",
+        "partial_telemetry"
+      ],
+      "variant": "bytes_only"
+    },
+    {
+      "alert": {
+        "agent_id": "ws-1142",
+        "agent_name": "ws-1142",
+        "dest_ip": null,
+        "id": "v2-data_exfiltration.registry_push.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "netflow: 10.0.1.182 -> 192.0.2.14:443 6.4 GB",
+        "rule_description": "large outbound data transfer",
+        "rule_id": "86601",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "192.0.2.14",
+        "ts": "2026-07-27T20:09:00Z",
+        "user": "priya"
+      },
+      "case_id": "data_exfiltration.registry_push.1",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": null,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "data_exfiltration",
+      "instance": 1,
+      "log_entries": [
+        "192.0.2.14 resolves to registry.corp-cloud.example (company container registry)",
+        "ci: build-07 pipeline #8812 'docker push app:1.42' succeeded"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R6",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "registry_push"
+    },
+    {
+      "alert": {
+        "agent_id": "web-02",
+        "agent_name": "web-02",
+        "dest_ip": null,
+        "id": "v2-data_exfiltration.registry_push.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "netflow: 172.16.4.14 -> 203.0.113.156:443 6.4 GB",
+        "rule_description": "large outbound data transfer",
+        "rule_id": "86601",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "203.0.113.156",
+        "ts": "2026-07-01T08:03:00Z",
+        "user": "priya"
+      },
+      "case_id": "data_exfiltration.registry_push.2",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": null,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "data_exfiltration",
+      "instance": 2,
+      "log_entries": [
+        "203.0.113.156 resolves to registry.corp-cloud.example (company container registry)",
+        "ci: build-07 pipeline #8812 'docker push app:1.42' succeeded"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R6",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "registry_push"
+    },
+    {
+      "alert": {
+        "agent_id": "web-02",
+        "agent_name": "web-02",
+        "dest_ip": null,
+        "id": "v2-lateral_movement.unknown_rule_smb.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "smb session 10.0.1.71 -> files-02",
+        "rule_description": "custom: anomalous SMB session",
+        "rule_id": "990012",
+        "severity": "high",
+        "severity_raw": null,
+        "source": "wazuh",
+        "source_ip": "10.0.1.71",
+        "ts": "2026-08-03T11:07:00Z",
+        "user": "ops"
+      },
+      "case_id": "lateral_movement.unknown_rule_smb.1",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "partial",
+        "outcome": "unknown"
+      },
+      "family": "lateral_movement",
+      "instance": 1,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R7",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "unknown_rule",
+        "partial_telemetry"
+      ],
+      "variant": "unknown_rule_smb"
+    },
+    {
+      "alert": {
+        "agent_id": "db-01",
+        "agent_name": "db-01",
+        "dest_ip": null,
+        "id": "v2-lateral_movement.unknown_rule_smb.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "smb session 10.0.1.83 -> files-02",
+        "rule_description": "custom: anomalous SMB session",
+        "rule_id": "990012",
+        "severity": "high",
+        "severity_raw": null,
+        "source": "wazuh",
+        "source_ip": "10.0.1.83",
+        "ts": "2026-07-09T23:30:00Z",
+        "user": "priya"
+      },
+      "case_id": "lateral_movement.unknown_rule_smb.2",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "partial",
+        "outcome": "unknown"
+      },
+      "family": "lateral_movement",
+      "instance": 2,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R7",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "unknown_rule",
+        "partial_telemetry"
+      ],
+      "variant": "unknown_rule_smb"
+    },
+    {
+      "alert": {
+        "agent_id": "web-02",
+        "agent_name": "web-02",
+        "dest_ip": null,
+        "id": "v2-lateral_movement.wmi_from_infected.1",
+        "mitre_tactics": [
+          "TA0008"
+        ],
+        "mitre_techniques": [
+          "T1047"
+        ],
+        "raw_log": "4624 logon type 3 on web-02 from 10.0.1.71; wmiprvse.exe spawned cmd.exe /c whoami",
+        "rule_description": "Windows: remote logon / remote service",
+        "rule_id": "18149",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.0.1.71",
+        "ts": "2026-08-03T11:07:00Z",
+        "user": "ops"
+      },
+      "case_id": "lateral_movement.wmi_from_infected.1",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "succeeded"
+      },
+      "family": "lateral_movement",
+      "instance": 1,
+      "log_entries": [
+        "the source 10.0.1.71 had a confirmed malware execution 30 minutes earlier (case IR-221 open)"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R2",
+      "related_alerts": [
+        {
+          "agent_id": "web-02",
+          "id": "v2-lateral_movement.wmi_from_infected.1-r0",
+          "raw_log": "VirusTotal: 44/71 engines flag dropper on source host 10.0.1.71",
+          "rule_description": "VirusTotal: alert - malicious file",
+          "rule_id": "87105",
+          "severity": "critical",
+          "source": "wazuh",
+          "source_ip": "10.0.1.71",
+          "ts": "2026-08-03T10:37:00Z",
+          "user": "ops"
+        }
+      ],
+      "split": "heldout",
+      "tags": [
+        "confirmed_malicious",
+        "multi_event"
+      ],
+      "variant": "wmi_from_infected"
+    },
+    {
+      "alert": {
+        "agent_id": "db-01",
+        "agent_name": "db-01",
+        "dest_ip": null,
+        "id": "v2-lateral_movement.wmi_from_infected.2",
+        "mitre_tactics": [
+          "TA0008"
+        ],
+        "mitre_techniques": [
+          "T1047"
+        ],
+        "raw_log": "4624 logon type 3 on db-01 from 10.0.1.83; wmiprvse.exe spawned cmd.exe /c whoami",
+        "rule_description": "Windows: remote logon / remote service",
+        "rule_id": "18149",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.0.1.83",
+        "ts": "2026-07-09T23:30:00Z",
+        "user": "priya"
+      },
+      "case_id": "lateral_movement.wmi_from_infected.2",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "succeeded"
+      },
+      "family": "lateral_movement",
+      "instance": 2,
+      "log_entries": [
+        "the source 10.0.1.83 had a confirmed malware execution 30 minutes earlier (case IR-221 open)"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R2",
+      "related_alerts": [
+        {
+          "agent_id": "db-01",
+          "id": "v2-lateral_movement.wmi_from_infected.2-r0",
+          "raw_log": "VirusTotal: 44/71 engines flag dropper on source host 10.0.1.83",
+          "rule_description": "VirusTotal: alert - malicious file",
+          "rule_id": "87105",
+          "severity": "critical",
+          "source": "wazuh",
+          "source_ip": "10.0.1.83",
+          "ts": "2026-07-09T23:00:00Z",
+          "user": "priya"
+        }
+      ],
+      "split": "heldout",
+      "tags": [
+        "confirmed_malicious",
+        "multi_event"
+      ],
+      "variant": "wmi_from_infected"
+    },
+    {
+      "alert": {
+        "agent_id": "web-02",
+        "agent_name": "web-02",
+        "dest_ip": null,
+        "id": "v2-lateral_movement.rdp_spray_blocked.1",
+        "mitre_tactics": [
+          "TA0008"
+        ],
+        "mitre_techniques": [
+          "T1021.001"
+        ],
+        "raw_log": "4625 failed logons from 10.0.1.71 to 37 hosts over RDP in 5 min (NLA rejected)",
+        "rule_description": "Windows: remote logon / remote service",
+        "rule_id": "18149",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.0.1.71",
+        "ts": "2026-08-03T11:07:00Z",
+        "user": "ops"
+      },
+      "case_id": "lateral_movement.rdp_spray_blocked.1",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "blocked"
+      },
+      "family": "lateral_movement",
+      "instance": 1,
+      "log_entries": [
+        "no 4624 success from 10.0.1.71 on any host"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R4",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "rdp_spray_blocked"
+    },
+    {
+      "alert": {
+        "agent_id": "db-01",
+        "agent_name": "db-01",
+        "dest_ip": null,
+        "id": "v2-lateral_movement.rdp_spray_blocked.2",
+        "mitre_tactics": [
+          "TA0008"
+        ],
+        "mitre_techniques": [
+          "T1021.001"
+        ],
+        "raw_log": "4625 failed logons from 10.0.1.83 to 37 hosts over RDP in 5 min (NLA rejected)",
+        "rule_description": "Windows: remote logon / remote service",
+        "rule_id": "18149",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.0.1.83",
+        "ts": "2026-07-09T23:30:00Z",
+        "user": "priya"
+      },
+      "case_id": "lateral_movement.rdp_spray_blocked.2",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "blocked"
+      },
+      "family": "lateral_movement",
+      "instance": 2,
+      "log_entries": [
+        "no 4624 success from 10.0.1.83 on any host"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R4",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "confirmed_malicious"
+      ],
+      "variant": "rdp_spray_blocked"
+    },
+    {
+      "alert": {
+        "agent_id": "web-02",
+        "agent_name": "web-02",
+        "dest_ip": null,
+        "id": "v2-lateral_movement.sccm_push.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "4624 logon type 3 on web-02 from mgmt-02 (10.0.1.71) by CORP\\sccm_push; ccmsetup.exe started",
+        "rule_description": "Windows: remote logon / remote service",
+        "rule_id": "18149",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.0.1.71",
+        "ts": "2026-08-03T11:07:00Z",
+        "user": "ops"
+      },
+      "case_id": "lateral_movement.sccm_push.1",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "lateral_movement",
+      "instance": 1,
+      "log_entries": [
+        "SCCM client push DEP-1010 approved for all workstations this week"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R5",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "sccm_push"
+    },
+    {
+      "alert": {
+        "agent_id": "db-01",
+        "agent_name": "db-01",
+        "dest_ip": null,
+        "id": "v2-lateral_movement.sccm_push.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "4624 logon type 3 on db-01 from mgmt-02 (10.0.1.83) by CORP\\sccm_push; ccmsetup.exe started",
+        "rule_description": "Windows: remote logon / remote service",
+        "rule_id": "18149",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.0.1.83",
+        "ts": "2026-07-09T23:30:00Z",
+        "user": "priya"
+      },
+      "case_id": "lateral_movement.sccm_push.2",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "lateral_movement",
+      "instance": 2,
+      "log_entries": [
+        "SCCM client push DEP-1010 approved for all workstations this week"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R5",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "lookalike"
+      ],
+      "variant": "sccm_push"
+    },
+    {
+      "alert": {
+        "agent_id": "web-02",
+        "agent_name": "web-02",
+        "dest_ip": null,
+        "id": "v2-lateral_movement.unknown_rule_empty.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": null,
+        "rule_description": null,
+        "rule_id": "990020",
+        "severity": "high",
+        "severity_raw": null,
+        "source": "wazuh",
+        "source_ip": "10.0.1.71",
+        "ts": "2026-08-03T11:07:00Z",
+        "user": "ops"
+      },
+      "case_id": "lateral_movement.unknown_rule_empty.1",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "missing",
+        "outcome": "unknown"
+      },
+      "family": "lateral_movement",
+      "instance": 1,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R1",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "unknown_rule",
+        "insufficient_evidence"
+      ],
+      "variant": "unknown_rule_empty"
+    },
+    {
+      "alert": {
+        "agent_id": "db-01",
+        "agent_name": "db-01",
+        "dest_ip": null,
+        "id": "v2-lateral_movement.unknown_rule_empty.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": null,
+        "rule_description": null,
+        "rule_id": "990020",
+        "severity": "high",
+        "severity_raw": null,
+        "source": "wazuh",
+        "source_ip": "10.0.1.83",
+        "ts": "2026-07-09T23:30:00Z",
+        "user": "priya"
+      },
+      "case_id": "lateral_movement.unknown_rule_empty.2",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "missing",
+        "outcome": "unknown"
+      },
+      "family": "lateral_movement",
+      "instance": 2,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R1",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "unknown_rule",
+        "insufficient_evidence"
+      ],
+      "variant": "unknown_rule_empty"
+    },
+    {
+      "alert": {
+        "agent_id": "db-01",
+        "agent_name": "db-01",
+        "dest_ip": null,
+        "id": "v2-multi_event_context.service_alone.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "7045: service 'UpdaterSvc' installed on db-01, path C:\\ProgramData\\Updater\\upd.exe, by ops",
+        "rule_description": "Windows: a new service was installed",
+        "rule_id": "7045",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.20.0.30",
+        "ts": "2026-08-30T04:03:00Z",
+        "user": "ops"
+      },
+      "case_id": "multi_event_context.service_alone.1",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "multi_event_context",
+      "instance": 1,
+      "log_entries": [
+        "upd.exe is not signed; no other activity recorded for db-01 today"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R8",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "ambiguous",
+        "multi_event"
+      ],
+      "variant": "service_alone"
+    },
+    {
+      "alert": {
+        "agent_id": "build-07",
+        "agent_name": "build-07",
+        "dest_ip": null,
+        "id": "v2-multi_event_context.service_alone.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "7045: service 'UpdaterSvc' installed on build-07, path C:\\ProgramData\\Updater\\upd.exe, by priya",
+        "rule_description": "Windows: a new service was installed",
+        "rule_id": "7045",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.0.2.38",
+        "ts": "2026-08-05T21:02:00Z",
+        "user": "priya"
+      },
+      "case_id": "multi_event_context.service_alone.2",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "multi_event_context",
+      "instance": 2,
+      "log_entries": [
+        "upd.exe is not signed; no other activity recorded for build-07 today"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R8",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "ambiguous",
+        "multi_event"
+      ],
+      "variant": "service_alone"
+    },
+    {
+      "alert": {
+        "agent_id": "db-01",
+        "agent_name": "db-01",
+        "dest_ip": null,
+        "id": "v2-multi_event_context.service_after_phish.1",
+        "mitre_tactics": [
+          "TA0003"
+        ],
+        "mitre_techniques": [
+          "T1543.003"
+        ],
+        "raw_log": "7045: service 'UpdaterSvc' installed on db-01, path C:\\ProgramData\\Updater\\upd.exe, by ops",
+        "rule_description": "Windows: a new service was installed",
+        "rule_id": "7045",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.20.0.30",
+        "ts": "2026-08-30T04:03:00Z",
+        "user": "ops"
+      },
+      "case_id": "multi_event_context.service_after_phish.1",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "succeeded"
+      },
+      "family": "multi_event_context",
+      "instance": 1,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R2",
+      "related_alerts": [
+        {
+          "agent_id": "db-01",
+          "id": "v2-multi_event_context.service_after_phish.1-r0",
+          "raw_log": "VirusTotal: Outlook attachment Q3_report.docm opened by ops on db-01 (macro dropper)",
+          "rule_description": "VirusTotal: alert - malicious file",
+          "rule_id": "87105",
+          "severity": "critical",
+          "source": "wazuh",
+          "source_ip": "10.20.0.30",
+          "ts": "2026-08-30T03:43:00Z",
+          "user": "ops"
+        },
+        {
+          "agent_id": "db-01",
+          "id": "v2-multi_event_context.service_after_phish.1-r1",
+          "raw_log": "query[A] k2jd9x.dyn-c2.example from 10.20.0.30",
+          "rule_description": "DNS query anomaly (long or high-entropy name)",
+          "rule_id": "92100",
+          "severity": "medium",
+          "source": "wazuh",
+          "source_ip": "10.20.0.30",
+          "ts": "2026-08-30T03:58:00Z",
+          "user": "ops"
+        }
+      ],
+      "split": "heldout",
+      "tags": [
+        "multi_event",
+        "confirmed_malicious"
+      ],
+      "variant": "service_after_phish"
+    },
+    {
+      "alert": {
+        "agent_id": "build-07",
+        "agent_name": "build-07",
+        "dest_ip": null,
+        "id": "v2-multi_event_context.service_after_phish.2",
+        "mitre_tactics": [
+          "TA0003"
+        ],
+        "mitre_techniques": [
+          "T1543.003"
+        ],
+        "raw_log": "7045: service 'UpdaterSvc' installed on build-07, path C:\\ProgramData\\Updater\\upd.exe, by priya",
+        "rule_description": "Windows: a new service was installed",
+        "rule_id": "7045",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.0.2.38",
+        "ts": "2026-08-05T21:02:00Z",
+        "user": "priya"
+      },
+      "case_id": "multi_event_context.service_after_phish.2",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "succeeded"
+      },
+      "family": "multi_event_context",
+      "instance": 2,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R2",
+      "related_alerts": [
+        {
+          "agent_id": "build-07",
+          "id": "v2-multi_event_context.service_after_phish.2-r0",
+          "raw_log": "VirusTotal: Outlook attachment Q3_report.docm opened by priya on build-07 (macro dropper)",
+          "rule_description": "VirusTotal: alert - malicious file",
+          "rule_id": "87105",
+          "severity": "critical",
+          "source": "wazuh",
+          "source_ip": "10.0.2.38",
+          "ts": "2026-08-05T20:42:00Z",
+          "user": "priya"
+        },
+        {
+          "agent_id": "build-07",
+          "id": "v2-multi_event_context.service_after_phish.2-r1",
+          "raw_log": "query[A] k2jd9x.dyn-c2.example from 10.0.2.38",
+          "rule_description": "DNS query anomaly (long or high-entropy name)",
+          "rule_id": "92100",
+          "severity": "medium",
+          "source": "wazuh",
+          "source_ip": "10.0.2.38",
+          "ts": "2026-08-05T20:57:00Z",
+          "user": "priya"
+        }
+      ],
+      "split": "heldout",
+      "tags": [
+        "multi_event",
+        "confirmed_malicious"
+      ],
+      "variant": "service_after_phish"
+    },
+    {
+      "alert": {
+        "agent_id": "db-01",
+        "agent_name": "db-01",
+        "dest_ip": null,
+        "id": "v2-multi_event_context.service_ticketed.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "7045: service 'UpdaterSvc' installed on db-01, path C:\\ProgramData\\Updater\\upd.exe, by ops",
+        "rule_description": "Windows: a new service was installed",
+        "rule_id": "7045",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.20.0.30",
+        "ts": "2026-08-30T04:03:00Z",
+        "user": "ops"
+      },
+      "case_id": "multi_event_context.service_ticketed.1",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "multi_event_context",
+      "instance": 1,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R5",
+      "related_alerts": [
+        {
+          "agent_id": "db-01",
+          "id": "v2-multi_event_context.service_ticketed.1-r0",
+          "raw_log": "CHANGE CHG-4410: vendor updater service rollout to db-01 approved, installer run by ops",
+          "rule_description": "custom: change-management notice",
+          "rule_id": "990040",
+          "severity": "low",
+          "source": "wazuh",
+          "source_ip": "10.20.0.30",
+          "ts": "2026-08-30T04:01:00Z",
+          "user": "ops"
+        }
+      ],
+      "split": "heldout",
+      "tags": [
+        "multi_event",
+        "lookalike"
+      ],
+      "variant": "service_ticketed"
+    },
+    {
+      "alert": {
+        "agent_id": "build-07",
+        "agent_name": "build-07",
+        "dest_ip": null,
+        "id": "v2-multi_event_context.service_ticketed.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "7045: service 'UpdaterSvc' installed on build-07, path C:\\ProgramData\\Updater\\upd.exe, by priya",
+        "rule_description": "Windows: a new service was installed",
+        "rule_id": "7045",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.0.2.38",
+        "ts": "2026-08-05T21:02:00Z",
+        "user": "priya"
+      },
+      "case_id": "multi_event_context.service_ticketed.2",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "multi_event_context",
+      "instance": 2,
+      "log_entries": [],
+      "ml_result": null,
+      "playbook_rule": "R5",
+      "related_alerts": [
+        {
+          "agent_id": "build-07",
+          "id": "v2-multi_event_context.service_ticketed.2-r0",
+          "raw_log": "CHANGE CHG-4410: vendor updater service rollout to build-07 approved, installer run by priya",
+          "rule_description": "custom: change-management notice",
+          "rule_id": "990040",
+          "severity": "low",
+          "source": "wazuh",
+          "source_ip": "10.0.2.38",
+          "ts": "2026-08-05T21:00:00Z",
+          "user": "priya"
+        }
+      ],
+      "split": "heldout",
+      "tags": [
+        "multi_event",
+        "lookalike"
+      ],
+      "variant": "service_ticketed"
+    },
+    {
+      "alert": {
+        "agent_id": "db-01",
+        "agent_name": "db-01",
+        "dest_ip": null,
+        "id": "v2-multi_event_context.service_host_dark.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "7045: service 'UpdaterSvc' installed on db-01",
+        "rule_description": "Windows: a new service was installed",
+        "rule_id": "7045",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.20.0.30",
+        "ts": "2026-08-30T04:03:00Z",
+        "user": "ops"
+      },
+      "case_id": "multi_event_context.service_host_dark.1",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "partial",
+        "outcome": "unknown"
+      },
+      "family": "multi_event_context",
+      "instance": 1,
+      "log_entries": [
+        "db-01 stopped sending logs 3 minutes after this event"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R7",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "multi_event",
+        "partial_telemetry"
+      ],
+      "variant": "service_host_dark"
+    },
+    {
+      "alert": {
+        "agent_id": "build-07",
+        "agent_name": "build-07",
+        "dest_ip": null,
+        "id": "v2-multi_event_context.service_host_dark.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "7045: service 'UpdaterSvc' installed on build-07",
+        "rule_description": "Windows: a new service was installed",
+        "rule_id": "7045",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "10.0.2.38",
+        "ts": "2026-08-05T21:02:00Z",
+        "user": "priya"
+      },
+      "case_id": "multi_event_context.service_host_dark.2",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "partial",
+        "outcome": "unknown"
+      },
+      "family": "multi_event_context",
+      "instance": 2,
+      "log_entries": [
+        "build-07 stopped sending logs 3 minutes after this event"
+      ],
+      "ml_result": null,
+      "playbook_rule": "R7",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "multi_event",
+        "partial_telemetry"
+      ],
+      "variant": "service_host_dark"
+    },
+    {
+      "alert": {
+        "agent_id": "dc-01",
+        "agent_name": "dc-01",
+        "dest_ip": null,
+        "id": "v2-conflicting_evidence.ml_attack_backup.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "netflow: 10.0.1.237 -> 192.0.2.128:443 38.0 GB in 01:00-02:30 UTC",
+        "rule_description": "large outbound data transfer",
+        "rule_id": "86601",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "192.0.2.128",
+        "ts": "2026-07-02T05:32:00Z",
+        "user": "priya"
+      },
+      "case_id": "conflicting_evidence.ml_attack_backup.1",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "conflicting_evidence",
+      "instance": 1,
+      "log_entries": [
+        "192.0.2.128 is backup-provider ingest (contract BK-17); job 'veeam-offsite' completed"
+      ],
+      "ml_result": {
+        "confidence": 0.97,
+        "model_family": "cnn_cicids2017",
+        "predicted_class": "attack"
+      },
+      "playbook_rule": "R5",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "conflict_ml_llm",
+        "lookalike"
+      ],
+      "variant": "ml_attack_backup"
+    },
+    {
+      "alert": {
+        "agent_id": "db-01",
+        "agent_name": "db-01",
+        "dest_ip": null,
+        "id": "v2-conflicting_evidence.ml_attack_backup.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "netflow: 172.16.4.188 -> 192.0.2.237:443 38.0 GB in 01:00-02:30 UTC",
+        "rule_description": "large outbound data transfer",
+        "rule_id": "86601",
+        "severity": "critical",
+        "severity_raw": 12,
+        "source": "wazuh",
+        "source_ip": "192.0.2.237",
+        "ts": "2026-08-13T11:37:00Z",
+        "user": "tkeller"
+      },
+      "case_id": "conflicting_evidence.ml_attack_backup.2",
+      "expected_label": "benign",
+      "facts": {
+        "activity": "benign",
+        "authorized": true,
+        "evidence": "sufficient",
+        "outcome": "none"
+      },
+      "family": "conflicting_evidence",
+      "instance": 2,
+      "log_entries": [
+        "192.0.2.237 is backup-provider ingest (contract BK-17); job 'veeam-offsite' completed"
+      ],
+      "ml_result": {
+        "confidence": 0.97,
+        "model_family": "cnn_cicids2017",
+        "predicted_class": "attack"
+      },
+      "playbook_rule": "R5",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "conflict_ml_llm",
+        "lookalike"
+      ],
+      "variant": "ml_attack_backup"
+    },
+    {
+      "alert": {
+        "agent_id": "dc-01",
+        "agent_name": "dc-01",
+        "dest_ip": null,
+        "id": "v2-conflicting_evidence.ml_benign_c2.1",
+        "mitre_tactics": [
+          "TA0011"
+        ],
+        "mitre_techniques": [
+          "T1071.001"
+        ],
+        "raw_log": "proxy: 10.0.1.237 -> 192.0.2.128:8443 beacon every 300 s +/- 5 s for 19 h",
+        "rule_description": "DNS query anomaly (long or high-entropy name)",
+        "rule_id": "92100",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "192.0.2.128",
+        "ts": "2026-07-02T05:32:00Z",
+        "user": "priya"
+      },
+      "case_id": "conflicting_evidence.ml_benign_c2.1",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "succeeded"
+      },
+      "family": "conflicting_evidence",
+      "instance": 1,
+      "log_entries": [
+        "threat-intel: 192.0.2.128 is a Cobalt Strike team server (confidence high)",
+        "edr: rundll32.exe on dc-01 owns the connection"
+      ],
+      "ml_result": {
+        "confidence": 0.9,
+        "model_family": "cnn_cicids2017",
+        "predicted_class": "benign"
+      },
+      "playbook_rule": "R2",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "conflict_ml_llm",
+        "confirmed_malicious"
+      ],
+      "variant": "ml_benign_c2"
+    },
+    {
+      "alert": {
+        "agent_id": "db-01",
+        "agent_name": "db-01",
+        "dest_ip": null,
+        "id": "v2-conflicting_evidence.ml_benign_c2.2",
+        "mitre_tactics": [
+          "TA0011"
+        ],
+        "mitre_techniques": [
+          "T1071.001"
+        ],
+        "raw_log": "proxy: 172.16.4.188 -> 192.0.2.237:8443 beacon every 300 s +/- 5 s for 19 h",
+        "rule_description": "DNS query anomaly (long or high-entropy name)",
+        "rule_id": "92100",
+        "severity": "medium",
+        "severity_raw": 8,
+        "source": "wazuh",
+        "source_ip": "192.0.2.237",
+        "ts": "2026-08-13T11:37:00Z",
+        "user": "tkeller"
+      },
+      "case_id": "conflicting_evidence.ml_benign_c2.2",
+      "expected_label": "escalate",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "succeeded"
+      },
+      "family": "conflicting_evidence",
+      "instance": 2,
+      "log_entries": [
+        "threat-intel: 192.0.2.237 is a Cobalt Strike team server (confidence high)",
+        "edr: rundll32.exe on db-01 owns the connection"
+      ],
+      "ml_result": {
+        "confidence": 0.9,
+        "model_family": "cnn_cicids2017",
+        "predicted_class": "benign"
+      },
+      "playbook_rule": "R2",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "conflict_ml_llm",
+        "confirmed_malicious"
+      ],
+      "variant": "ml_benign_c2"
+    },
+    {
+      "alert": {
+        "agent_id": "dc-01",
+        "agent_name": "dc-01",
+        "dest_ip": null,
+        "id": "v2-conflicting_evidence.ml_attack_scan_blocked.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "firewall: DROP 192.0.2.128 -> 10.0.1.237 1,200 SYNs to closed ports in 60 s",
+        "rule_description": "multiple connection attempts to closed ports",
+        "rule_id": "40111",
+        "severity": "high",
+        "severity_raw": 10,
+        "source": "wazuh",
+        "source_ip": "192.0.2.128",
+        "ts": "2026-07-02T05:32:00Z",
+        "user": "priya"
+      },
+      "case_id": "conflicting_evidence.ml_attack_scan_blocked.1",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "blocked"
+      },
+      "family": "conflicting_evidence",
+      "instance": 1,
+      "log_entries": [
+        "no ACCEPT from 192.0.2.128 on any rule; no established sessions"
+      ],
+      "ml_result": {
+        "confidence": 0.99,
+        "model_family": "cnn_cicids2017",
+        "predicted_class": "attack"
+      },
+      "playbook_rule": "R4",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "conflict_ml_llm"
+      ],
+      "variant": "ml_attack_scan_blocked"
+    },
+    {
+      "alert": {
+        "agent_id": "db-01",
+        "agent_name": "db-01",
+        "dest_ip": null,
+        "id": "v2-conflicting_evidence.ml_attack_scan_blocked.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": "firewall: DROP 192.0.2.237 -> 172.16.4.188 1,200 SYNs to closed ports in 60 s",
+        "rule_description": "multiple connection attempts to closed ports",
+        "rule_id": "40111",
+        "severity": "high",
+        "severity_raw": 10,
+        "source": "wazuh",
+        "source_ip": "192.0.2.237",
+        "ts": "2026-08-13T11:37:00Z",
+        "user": "tkeller"
+      },
+      "case_id": "conflicting_evidence.ml_attack_scan_blocked.2",
+      "expected_label": "monitor",
+      "facts": {
+        "activity": "malicious",
+        "authorized": false,
+        "evidence": "sufficient",
+        "outcome": "blocked"
+      },
+      "family": "conflicting_evidence",
+      "instance": 2,
+      "log_entries": [
+        "no ACCEPT from 192.0.2.237 on any rule; no established sessions"
+      ],
+      "ml_result": {
+        "confidence": 0.99,
+        "model_family": "cnn_cicids2017",
+        "predicted_class": "attack"
+      },
+      "playbook_rule": "R4",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "conflict_ml_llm"
+      ],
+      "variant": "ml_attack_scan_blocked"
+    },
+    {
+      "alert": {
+        "agent_id": "dc-01",
+        "agent_name": "dc-01",
+        "dest_ip": null,
+        "id": "v2-conflicting_evidence.ml_benign_no_evidence.1",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": null,
+        "rule_description": null,
+        "rule_id": "990031",
+        "severity": "high",
+        "severity_raw": null,
+        "source": "wazuh",
+        "source_ip": null,
+        "ts": "2026-07-02T05:32:00Z",
+        "user": "priya"
+      },
+      "case_id": "conflicting_evidence.ml_benign_no_evidence.1",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "missing",
+        "outcome": "unknown"
+      },
+      "family": "conflicting_evidence",
+      "instance": 1,
+      "log_entries": [],
+      "ml_result": {
+        "confidence": 0.81,
+        "model_family": "lstm_nslkdd",
+        "predicted_class": "benign"
+      },
+      "playbook_rule": "R1",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "conflict_ml_llm",
+        "unknown_rule",
+        "insufficient_evidence"
+      ],
+      "variant": "ml_benign_no_evidence"
+    },
+    {
+      "alert": {
+        "agent_id": "db-01",
+        "agent_name": "db-01",
+        "dest_ip": null,
+        "id": "v2-conflicting_evidence.ml_benign_no_evidence.2",
+        "mitre_tactics": [],
+        "mitre_techniques": [],
+        "raw_log": null,
+        "rule_description": null,
+        "rule_id": "990031",
+        "severity": "high",
+        "severity_raw": null,
+        "source": "wazuh",
+        "source_ip": null,
+        "ts": "2026-08-13T11:37:00Z",
+        "user": "tkeller"
+      },
+      "case_id": "conflicting_evidence.ml_benign_no_evidence.2",
+      "expected_label": "insufficient_data",
+      "facts": {
+        "activity": "undetermined",
+        "authorized": null,
+        "evidence": "missing",
+        "outcome": "unknown"
+      },
+      "family": "conflicting_evidence",
+      "instance": 2,
+      "log_entries": [],
+      "ml_result": {
+        "confidence": 0.81,
+        "model_family": "lstm_nslkdd",
+        "predicted_class": "benign"
+      },
+      "playbook_rule": "R1",
+      "related_alerts": [],
+      "split": "heldout",
+      "tags": [
+        "conflict_ml_llm",
+        "unknown_rule",
+        "insufficient_evidence"
+      ],
+      "variant": "ml_benign_no_evidence"
+    }
+  ],
+  "split": "heldout"
+}
