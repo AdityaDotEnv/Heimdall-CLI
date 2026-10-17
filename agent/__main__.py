@@ -266,12 +266,21 @@ def _build_nodes(settings, alert_store):  # type: ignore[no-untyped-def]
     detection_service = None
     if lstm_detector is not None or cnn_detector is not None:
         try:
+            from src.detection.mapping import MappingPolicy
             from src.detection.service import DetectionService
+            mapping_policy = MappingPolicy.from_settings(settings)
             detection_service = DetectionService(
                 lstm_detector=lstm_detector,
                 cnn_detector=cnn_detector,
                 lstm_explainer=lstm_explainer,
                 alert_store=alert_store,
+                mapping_policy=mapping_policy,
+            )
+            log.info(
+                "Detection mapping policy: min_coverage=%s allow_partial_inference=%s "
+                "(Wazuh alerts map to neither detector schema; see docs/input_schemas.md)",
+                mapping_policy.min_coverage if mapping_policy.min_coverage is not None else "schema default",
+                mapping_policy.allow_partial_inference,
             )
             log.info(
                 "DetectionService ready (lstm=%s cnn=%s)",

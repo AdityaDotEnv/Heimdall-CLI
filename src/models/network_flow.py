@@ -100,63 +100,19 @@ class NetworkFlow(BaseModel):
         return self.fwd_byte_count + self.bwd_byte_count
 
     def to_cicids2017_features(self) -> dict[str, float]:
-        """Map this flow onto a subset of the CICIDS2017 CSV column schema.
+        """CICIDS2017 feature values this flow can supply, keyed by canonical name.
 
-        CICIDS2017 has ~78 engineered columns (many derived from packet-level
-        inter-arrival times and window sizes we don't currently capture from
-        tshark's per-packet field export). This covers the columns directly
-        derivable from an aggregated flow record; the CNN's input layer is
-        expected to zero-fill or otherwise handle the remaining columns.
-        Column names/leading spaces intentionally match the original
-        CICIDS2017 CSV headers.
+        Delegates to :func:`src.detection.mapping.map_flow_to_cicids`, which is
+        the single implementation of the flow -> CICIDS2017 mapping and also
+        reports provenance and coverage.  Only features the flow actually
+        supplies (plus registry-approved training constants) are returned;
+        unavailable features are *absent*, not zero.
+
+        Note: earlier versions keyed this dict with the raw CSV spellings
+        (``" Destination Port"``), which never matched the trained checkpoint's
+        column names, so every live flow reached the CNN fully zero-filled.
         """
-        duration_micros = self.duration * 1_000_000
-        return {
-            " Destination Port": float(self.dst_port),
-            " Flow Duration": duration_micros,
-            " Total Fwd Packets": float(self.fwd_packet_count),
-            " Total Backward Packets": float(self.bwd_packet_count),
-            "Total Length of Fwd Packets": float(self.fwd_byte_count),
-            " Total Length of Bwd Packets": float(self.bwd_byte_count),
-            " Flow Packets/s": (self.total_packets / self.duration) if self.duration > 0 else 0.0,
-            " Flow Bytes/s": (self.total_bytes / self.duration) if self.duration > 0 else 0.0,
-            " SYN Flag Count": float(self.syn_count),
-            " ACK Flag Count": float(self.ack_count),
-            " FIN Flag Count": float(self.fin_count),
-            " RST Flag Count": float(self.rst_count),
-            " PSH Flag Count": float(self.psh_count),
-            " URG Flag Count": float(self.urg_count),
-            
-            " Fwd IAT Mean": float(self.fwd_iat_mean),
-            " Fwd IAT Std": float(self.fwd_iat_std),
-            " Fwd IAT Max": float(self.fwd_iat_max),
-            " Fwd IAT Min": float(self.fwd_iat_min),
-            " Bwd IAT Mean": float(self.bwd_iat_mean),
-            " Bwd IAT Std": float(self.bwd_iat_std),
-            " Bwd IAT Max": float(self.bwd_iat_max),
-            " Bwd IAT Min": float(self.bwd_iat_min),
-            
-            "Subflow Fwd Packets": float(self.subflow_fwd_packets),
-            " Subflow Fwd Bytes": float(self.subflow_fwd_bytes),
-            " Subflow Bwd Packets": float(self.subflow_bwd_packets),
-            " Subflow Bwd Bytes": float(self.subflow_bwd_bytes),
-            
-            "Fwd Avg Bytes/Bulk": float(self.fwd_avg_bytes_bulk),
-            " Fwd Avg Packets/Bulk": float(self.fwd_avg_packets_bulk),
-            " Fwd Avg Bulk Rate": float(self.fwd_avg_bulk_rate),
-            " Bwd Avg Bytes/Bulk": float(self.bwd_avg_bytes_bulk),
-            " Bwd Avg Packets/Bulk": float(self.bwd_avg_packets_bulk),
-            "Bwd Avg Bulk Rate": float(self.bwd_avg_bulk_rate),
-            
-            "Init_Win_bytes_forward": float(self.init_win_bytes_fwd),
-            " Init_Win_bytes_backward": float(self.init_win_bytes_bwd),
-            
-            "Active Mean": float(self.active_mean),
-            " Active Std": float(self.active_std),
-            " Active Max": float(self.active_max),
-            " Active Min": float(self.active_min),
-            "Idle Mean": float(self.idle_mean),
-            " Idle Std": float(self.idle_std),
-            " Idle Max": float(self.idle_max),
-            " Idle Min": float(self.idle_min),
-        }
+        from src.detection.mapping import map_flow_to_cicids
+
+        report = map_flow_to_cicids(self)
+        return {name: float(value) for name, value in report.values.items() if value is not None}

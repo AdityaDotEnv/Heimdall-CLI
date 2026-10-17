@@ -209,15 +209,29 @@ class InvestigationNodes:
         # DetectionResult (new path) vs ThreatClassification (legacy)
         if hasattr(result, "to_dict"):
             detection_dict = result.to_dict()
-            # Backward compat: 'classification' = primary result
+            # Backward compat: 'classification' = primary result, but only an
+            # authoritative one. A verdict computed from a partially mapped
+            # input is advisory: it stays visible under 'detection' and is
+            # never promoted to the classification downstream layers act on.
             primary = result.primary()
-            classification_dict = _as_dict(primary)
+            authoritative = primary is not None and _authoritative(primary)
+            classification_dict = _as_dict(primary) if authoritative else None
             detail = f"status={result.status} buffer={result.buffer_depth}"
             if primary:
                 detail += f" {_describe(primary, 'primary')}"
+                if not authoritative:
+                    detail += " (advisory: input only partially mapped)"
+            if result.status == "insufficient_data":
+                reasons = [
+                    f"{model}: {mapping.get('reason')}"
+                    for model, mapping in (("lstm", detection_dict.get("lstm_mapping")), ("cnn", detection_dict.get("cnn_mapping")))
+                    if mapping and mapping.get("reason")
+                ]
+                if reasons:
+                    detail += " -- " + "; ".join(reasons)
         else:
             detection_dict = {"lstm": _as_dict(result), "cnn": None, "status": "ready", "buffer_depth": 0}
-            classification_dict = _as_dict(result)
+            classification_dict = _as_dict(result) if _authoritative(result) else None
             detail = _describe(result, "classification")
 
         return {
@@ -242,12 +256,20 @@ class InvestigationNodes:
         raw = state.get("classification")
         detection = state.get("detection")
         if detection:
-            # Prefer LSTM attributions (sequence-level), fall back to CNN
+            # Prefer LSTM attributions (sequence-level), fall back to CNN.
+            # Attributions of a non-authoritative (partially mapped) result
+            # are withheld: they would reach the LLM as if they were evidence.
+            withheld = False
             for model_key in ("lstm", "cnn"):
                 sub = detection.get(model_key)
                 if sub and (sub.get("feature_attributions") or sub.get("explanation")):
+                    if not _authoritative(sub):
+                        withheld = True
+                        continue
                     raw = sub
                     break
+            if raw is None and withheld:
+                return skipped("attributions withheld: detector input was only partially mapped")
 
         if not raw:
             return skipped("nothing to explain; detection produced no classification")
@@ -297,10 +319,12 @@ class InvestigationNodes:
 
         if self.hallucination_guard is not None and result is not None:
             # Read primary classification from new detection shape or legacy key
+            # Only an authoritative ML result may be compared with the LLM:
+            # 'classification' is set by the detect node only in that case.
+            # A partially mapped or unsupported input is not "ML says benign".
             cls_dict = state.get("classification")
-            if not cls_dict:
-                detection = state.get("detection", {})
-                cls_dict = detection.get("lstm") or detection.get("cnn")
+            if cls_dict and not _authoritative(cls_dict):
+                cls_dict = None
             if cls_dict:
                 from src.models.threat_classification import ThreatClassification
                 ml_class = ThreatClassification.model_validate(cls_dict)
@@ -377,6 +401,17 @@ def _as_dict(value: Any) -> Any:
 
         return asdict(value)
     return {"value": str(value)}
+
+
+def _authoritative(value: Any) -> bool:
+    """Whether a detector result rests on a fully mapped input."""
+    if value is None:
+        return False
+    flag = getattr(value, "is_authoritative", None)
+    if isinstance(flag, bool):
+        return flag
+    status = value.get("mapping_status") if isinstance(value, dict) else getattr(value, "mapping_status", None)
+    return status in (None, "mapped")
 
 
 def _describe(value: Any, label: str) -> str:

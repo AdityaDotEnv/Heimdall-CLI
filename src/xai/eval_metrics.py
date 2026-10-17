@@ -94,6 +94,15 @@ def synthetic_flows(
 
 
 def _attack_probability(detector: Any, features: dict[str, float]) -> float:
+    """Model score for a synthetic/perturbed vector.
+
+    These vectors are research inputs, not telemetry, so they are scored with
+    the evaluation-only ``predict_proba_raw`` instead of the mapping-gated
+    ``predict_features`` (which rejects e.g. non-integer packet counts).
+    """
+    if hasattr(type(detector), "predict_proba_raw"):
+        row = [float(features[col]) for col in detector._feature_columns]
+        return float(detector.predict_proba_raw(row)[0])
     classification = detector.predict_features(features)
     return float(classification.class_probabilities["attack"])
 

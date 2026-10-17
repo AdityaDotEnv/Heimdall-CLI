@@ -80,6 +80,20 @@ class Settings(BaseSettings):
 
     inference_server_url: str = Field(default="http://127.0.0.1:8000", alias="INFERENCE_SERVER_URL")
 
+    # --- Telemetry -> detector feature mapping (issue #134) ---
+    # Minimum fraction of a detector schema's features that must be validly
+    # mapped before a CNN/LSTM verdict is treated as authoritative. Unset =
+    # each schema's registry default (0.9). Required-feature failures block
+    # inference regardless of coverage. See docs/input_schemas.md.
+    detection_min_feature_coverage: Optional[float] = Field(
+        default=None, ge=0.0, le=1.0, alias="DETECTION_MIN_FEATURE_COVERAGE"
+    )
+    # Run models on 'partial' mappings (missing non-required features imputed
+    # with the training mean). Such results are never authoritative.
+    detection_allow_partial_inference: bool = Field(
+        default=False, alias="DETECTION_ALLOW_PARTIAL_INFERENCE"
+    )
+
     # --- LLM reasoning layer model selection (issue: local LLM client) ---
     # Two roles, not two interchangeable general-purpose models: `primary`
     # does the general reasoning pass (triage, correlation), `validator` is

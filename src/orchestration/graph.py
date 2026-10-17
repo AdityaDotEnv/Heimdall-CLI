@@ -81,19 +81,46 @@ NODE_SEQUENCE = ("ingest", "enrich", "detect", "explain", "reason", "forensics",
 BENIGN_SKIP_CONFIDENCE = 0.85
 
 
+def detection_is_insufficient(state: InvestigationState) -> bool:
+    """True when the detection layer ran but could not produce an authoritative result.
+
+    That is the explicit ``insufficient_data`` state (no model could run on the
+    input) or a result computed from a partially mapped input.  When no
+    detection layer is configured at all, ``detection`` is absent and this is
+    False -- "we never looked" is handled by the existing rules.
+    """
+    detection = state.get("detection")
+    if not detection:
+        return False
+    if detection.get("status") == "insufficient_data":
+        return True
+    if detection.get("status") == "ready" and detection.get("authoritative") is False:
+        return True
+    return False
+
+
 def route_after_reason(
     state: InvestigationState, threshold: float = BENIGN_SKIP_CONFIDENCE
 ) -> str:
     """Choose whether to run forensics, given the triage verdict.
 
-    Forensics is skipped only on an explicit, high-confidence benign verdict.
-    A missing verdict, a failed reasoning step or a low-confidence benign call
-    all route into forensics: the absence of a verdict is not a benign one,
-    and treating it as one would silently drop investigations whenever the
-    LLM was unreachable.
+    Forensics is skipped only on an explicit, high-confidence benign verdict
+    *that is not contradicted by missing detector evidence*.  Routed into
+    forensics:
+
+    * a missing verdict, a failed reasoning step or a low-confidence benign
+      call -- the absence of a verdict is not a benign one;
+    * any verdict when the detection layer reported ``insufficient_data`` or
+      only a non-authoritative (partially mapped) result -- an unsupported
+      input must never be cheap-pathed as benign (docs/input_schemas.md,
+      "Conservative routing policy").
     """
     triage = state.get("triage")
     if not triage:
+        return "forensics"
+
+    if detection_is_insufficient(state):
+        logger.info("not skipping forensics: detector input was unsupported or only partially mapped")
         return "forensics"
 
     verdict = triage.get("verdict")
