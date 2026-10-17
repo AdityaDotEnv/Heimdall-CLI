@@ -105,7 +105,14 @@ The following reproduction commands were executed directly on the local environm
   - **Critical Finding:** The metrics in `test_metrics.csv` originate from a single random 70/15/15 train/val/test split in notebook `cicids2017_cnn_intrusion_detector.ipynb`. The script `scripts/evaluate_cnn.py` correctly notes that a majority-class baseline classifier achieves high accuracy purely from class imbalance. Multi-seed variance and per-attack breakdown are not recorded.
 
 ### C. Explainable AI (SHAP & LIME)
-- **Authoritative Source:** [`results/xai_eval.json`](../results/xai_eval.json)
+> **Superseded (issue #136).** The held-out evaluation in
+> [`docs/xai_evaluation.md`](xai_evaluation.md) /
+> [`results/xai/20261017-issue136/`](../results/xai/20261017-issue136/) replaces the synthetic-flow
+> numbers below: CNN/SHAP is faithful but unstable (Jaccard 0.346); LSTM/LIME is
+> neither stable (0.126) nor faithful under real-background masking. The section is
+> kept as the historical record.
+
+- **Authoritative Source (historical):** [`results/xai_eval.json`](../results/xai_eval.json)
 - **Claimed Metrics:**
   - SHAP Mean Jaccard Stability: `0.2358` (threshold: `>= 0.70`) → **FAILED**
   - SHAP Mean Faithfulness Delta: `-0.0269` (threshold: `>= 0.10`) → **FAILED**
@@ -152,7 +159,7 @@ The following reproduction commands were executed directly on the local environm
 | **LSTM Temporal Generalization** | Implemented | Untested on timestamps | No timestamped corpus | **UNVERIFIED / PROPOSED** |
 | **Historic FPR < 9.5%** | Implemented | `scripts/eval_lstm.py` | Refuted by benchmark | **REFUTED (FPR = 1.0 at shipped threshold)** |
 | **CNN Flow Classifier** | Implemented | `scripts/evaluate_cnn.py` | Random split, single seed | **PARTIALLY VERIFIED (NEEDS BASELINE GAIN)** |
-| **XAI Stability & Faithfulness** | Implemented | `scripts/eval_xai.py` | Evaluated on synthetic flows | **VERIFIED (FAILS QUALITY THRESHOLDS)** |
+| **XAI Stability & Faithfulness** | Implemented | `scripts/eval_xai_v2.py` | Held-out CICIDS2017 / KDDTest+ samples ([`docs/xai_evaluation.md`](xai_evaluation.md)) | **MEASURED: SHAP faithful but unstable; LIME fails both** |
 | **LLM Triage Reasoning** | Implemented | `scripts/eval_triage.py` | Evaluated on synthetic labels | **PARTIALLY VERIFIED (NOT PRODUCTION ACCURACY)** |
 | **LangGraph Checkpoint Persistence**| Implemented | `test_checkpoint_path.py`| Cross-restart SQLite test | **VERIFIED** |
 | **HallucinationGuard & Arbitration**| Implemented | Unit & demo scripts | Synthetic mismatch fixtures| **VERIFIED** |

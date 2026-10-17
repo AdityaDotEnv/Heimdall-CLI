@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-10-17T13:48:12.395667+00:00",
+  "explainer": "shap.GradientExplainer via CNNExplainer",
+  "input_scope": "deterministic synthetic flows centred on the model's training mean; not captured traffic and not deployment-representative",
+  "claim_scope": "synthetic_input_smoke_evaluation",
+  "configuration": {
+    "flows": 3,
+    "stability_top_n": 10,
+    "stability_runs_per_flow": 3,
+    "faithfulness_ablated_features": 5,
+    "perturbation_std_scaled": 0.01,
+    "random_seed": 42,
+    "feature_count": 78
+  },
+  "thresholds": {
+    "minimum_jaccard_stability": 0.7,
+    "minimum_probability_drop": 0.1
+  },
+  "per_flow": [
+    {
+      "stability": {
+        "pairwise_jaccard": [
+          0.25,
+          0.25,
+          0.25
+        ],
+        "mean_jaccard": 0.25,
+        "min_jaccard": 0.25,
+        "runs": 3
+      },
+      "faithfulness": {
+        "probability_drop": [
+          1.2401854974086388e-06,
+          5.979274533274292e-07,
+          5.598157597755208e-07
+        ],
+        "mean_probability_drop": 7.993095701705297e-07,
+        "ablated_features": 5,
+        "ablation_baseline": "training-set mean (scaler mean) in raw feature space"
+      },
+      "flow_index": 0
+    },
+    {
+      "stability": {
+        "pairwise_jaccard": [
+          0.1111111111111111,
+          0.0,
+          0.05263157894736842
+        ],
+        "mean_jaccard": 0.05458089668615984,
+        "min_jaccard": 0.0,
+        "runs": 3
+      },
+      "faithfulness": {
+        "probability_drop": [
+          -2.9561379044530885e-27,
+          8.868211919673014e-32,
+          1.7816671086599716e-29
+        ],
+        "mean_probability_drop": -9.79410850415764e-28,
+        "ablated_features": 5,
+        "ablation_baseline": "training-set mean (scaler mean) in raw feature space"
+      },
+      "flow_index": 1
+    },
+    {
+      "stability": {
+        "pairwise_jaccard": [
+          0.1111111111111111,
+          0.1111111111111111,
+          0.17647058823529413
+        ],
+        "mean_jaccard": 0.1328976034858388,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 3
+      },
+      "faithfulness": {
+        "probability_drop": [
+          0.0,
+          0.0,
+          -2.6266524712626887e-29
+        ],
+        "mean_probability_drop": -8.755508237542295e-30,
+        "ablated_features": 5,
+        "ablation_baseline": "training-set mean (scaler mean) in raw feature space"
+      },
+      "flow_index": 2
+    }
+  ],
+  "mean_stability": 0.14582616672399953,
+  "min_stability": 0.05458089668615984,
+  "mean_faithfulness_delta": 2.6643652339017655e-07,
+  "min_faithfulness_delta": -9.79410850415764e-28,
+  "stability_pass": false,
+  "faithfulness_pass": false,
+  "pass": false,
+  "role": "smoke fixture only (synthetic inputs centred on the training mean); not evaluation evidence"
+}

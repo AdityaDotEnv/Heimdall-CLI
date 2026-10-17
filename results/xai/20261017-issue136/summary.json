@@ -1,0 +1,366 @@
+{
+  "run_id": "20261017-issue136",
+  "targets": {
+    "note": "targets are fixed in docs/xai_evaluation.md before running; observed values are reported separately",
+    "shap_stability_mean_jaccard": 0.7,
+    "lime_stability_mean_jaccard": 0.7,
+    "deletion_gap": "> 0 (attribution order beats random)",
+    "insertion_gap": "> 0"
+  },
+  "observed": {
+    "cnn_shap_authoritative": {
+      "checkpoint": {
+        "file": "cnn_cicids_best.pt",
+        "sha256": "daf4f3e9b6aa19cdc629c759a814f3ef6bc3116a511a946498638824f9a3e2db",
+        "preprocessor": "scaler.pkl (sha256 9a74c4a41f9d)",
+        "threshold": 2.1135205315658823e-05
+      },
+      "stability_mean_jaccard": 0.34598515209325326,
+      "faithfulness": {
+        "mean/logit": {
+          "deletion_gap": 5.219791059664142,
+          "insertion_gap": 2.5376370078490833,
+          "share_deletion_gap_positive": 0.6944444444444444
+        },
+        "mean/probability": {
+          "deletion_gap": 0.021199589145513884,
+          "insertion_gap": -0.0027527812126568896,
+          "share_deletion_gap_positive": 0.5833333333333334
+        },
+        "median/logit": {
+          "deletion_gap": 4.511664877389455,
+          "insertion_gap": 8.803871841024195,
+          "share_deletion_gap_positive": 0.8055555555555556
+        },
+        "median/probability": {
+          "deletion_gap": 0.0649960391548329,
+          "insertion_gap": 0.07407324416469803,
+          "share_deletion_gap_positive": 0.5833333333333334
+        },
+        "background/logit": {
+          "deletion_gap": 5.62500651509977,
+          "insertion_gap": 7.236997006823949,
+          "share_deletion_gap_positive": 0.7777777777777778
+        },
+        "background/probability": {
+          "deletion_gap": 0.07453343038357393,
+          "insertion_gap": 0.05665729368078967,
+          "share_deletion_gap_positive": 0.75
+        }
+      },
+      "baseline_validity": {
+        "mean": {
+          "in_observed_range": 0.8974358974358975,
+          "integral_where_expected": 0.3103448275862069,
+          "integral_feature_count": 29
+        },
+        "median": {
+          "in_observed_range": 1.0,
+          "integral_where_expected": 1.0,
+          "integral_feature_count": 29
+        },
+        "background": {
+          "in_observed_range": 1.0,
+          "integral_where_expected": 1.0,
+          "integral_feature_count": 29
+        }
+      },
+      "failure_rate": 0.0,
+      "runtime_s": {
+        "mean": 0.20008620518336404,
+        "p95": 0.2315673594007421
+      },
+      "saturated_probability_share": 0.4722222222222222,
+      "samples_by_stratum": {
+        "benign_correct": 8,
+        "benign_misclassified": 8,
+        "attack_correct": 8,
+        "attack_missed": 4,
+        "borderline": 8
+      },
+      "consistency_checks_passed": true
+    },
+    "cnn_shap_runtime": {
+      "checkpoint": {
+        "file": "cnn_cicids.pt",
+        "sha256": "c643dc3ca968e3fbf04a0803f9d67b375477b9ebfa6730649d85e9e23eea6bd9",
+        "preprocessor": "checkpoint",
+        "threshold": 2.1135205315658823e-05
+      },
+      "stability_mean_jaccard": 0.3262772457161002,
+      "faithfulness": {
+        "mean/logit": {
+          "deletion_gap": 3.922467218832672,
+          "insertion_gap": -0.19956809537112824,
+          "share_deletion_gap_positive": 0.65
+        },
+        "mean/probability": {
+          "deletion_gap": 0.022374462432961206,
+          "insertion_gap": 0.014775220544434888,
+          "share_deletion_gap_positive": 0.55
+        },
+        "median/logit": {
+          "deletion_gap": 6.304680160872638,
+          "insertion_gap": 11.75917755077779,
+          "share_deletion_gap_positive": 0.9
+        },
+        "median/probability": {
+          "deletion_gap": 0.038746042851096445,
+          "insertion_gap": 0.09222660873901871,
+          "share_deletion_gap_positive": 0.6
+        },
+        "background/logit": {
+          "deletion_gap": 7.218380620656907,
+          "insertion_gap": 8.446970351597965,
+          "share_deletion_gap_positive": 0.95
+        },
+        "background/probability": {
+          "deletion_gap": 0.05853861803416022,
+          "insertion_gap": 0.07976697790236136,
+          "share_deletion_gap_positive": 0.75
+        }
+      },
+      "baseline_validity": {
+        "mean": {
+          "in_observed_range": 0.8974358974358975,
+          "integral_where_expected": 0.27586206896551724,
+          "integral_feature_count": 29
+        },
+        "median": {
+          "in_observed_range": 1.0,
+          "integral_where_expected": 1.0,
+          "integral_feature_count": 29
+        },
+        "background": {
+          "in_observed_range": 1.0,
+          "integral_where_expected": 1.0,
+          "integral_feature_count": 29
+        }
+      },
+      "failure_rate": 0.0,
+      "runtime_s": {
+        "mean": 0.19490467158999308,
+        "p95": 0.22446531770046932
+      },
+      "saturated_probability_share": 0.45,
+      "samples_by_stratum": {
+        "benign_correct": 4,
+        "benign_misclassified": 4,
+        "attack_correct": 4,
+        "attack_missed": 4,
+        "borderline": 4
+      },
+      "consistency_checks_passed": true
+    },
+    "shap_diagnosis": {
+      "model_output_saturation": {
+        "threshold": 2.1135205315658823e-05,
+        "share_probability_ge_1_minus_1e-6": 0.09039044561061053,
+        "share_probability_le_1e-6": 0.7281520668015145,
+        "logit_percentiles": {
+          "1": -72.61325691223145,
+          "25": -53.24372863769531,
+          "50": -33.717247009277344,
+          "75": -11.854838609695435,
+          "99": 23.35598455429077
+        }
+      },
+      "perturbation_realism": {
+        "nonnegative_features_in_real_data": 75,
+        "integral_features_in_real_data": 55,
+        "old_smoke_flows_share_with_negative_value_in_nonnegative_feature": 1.0,
+        "synthetic_background_share_rows_with_negative_value_in_nonnegative_feature": 1.0,
+        "synthetic_background_share_values_negative_in_nonnegative_features": 0.4116666666666667
+      },
+      "variants": {
+        "synthetic_background_n200": {
+          "stability_mean_jaccard": 0.19221561634100331,
+          "deletion_gap_logit_mean_baseline": 8.326059353852273,
+          "insertion_gap_logit_mean_baseline": 1.1000817160963998,
+          "deletion_gap_probability_mean_baseline": 0.004413214846517505,
+          "deletion_gap_logit_background_baseline": 5.748924161836504,
+          "runtime_seconds_per_explanation": 0.17056533140012106,
+          "wall_seconds": 36.531142428999374
+        },
+        "real_background_n50": {
+          "stability_mean_jaccard": 0.2468636901454239,
+          "deletion_gap_logit_mean_baseline": -0.22852715537548107,
+          "insertion_gap_logit_mean_baseline": -0.2212571061491957,
+          "deletion_gap_probability_mean_baseline": -0.013487990252473775,
+          "deletion_gap_logit_background_baseline": 3.563210651925206,
+          "runtime_seconds_per_explanation": 0.04800663804000578,
+          "wall_seconds": 30.282991129999573
+        },
+        "real_background_n200": {
+          "stability_mean_jaccard": 0.30571152617592245,
+          "deletion_gap_logit_mean_baseline": -2.325710117316248,
+          "insertion_gap_logit_mean_baseline": 1.8551431541800514,
+          "deletion_gap_probability_mean_baseline": 0.0056206928060891425,
+          "deletion_gap_logit_background_baseline": 6.0411196677058925,
+          "runtime_seconds_per_explanation": 0.19478765421996286,
+          "wall_seconds": 37.29931945699991
+        },
+        "real_background_n1000": {
+          "stability_mean_jaccard": 0.43496289658054366,
+          "deletion_gap_logit_mean_baseline": -1.1853555428743376,
+          "insertion_gap_logit_mean_baseline": 5.493620761668682,
+          "deletion_gap_probability_mean_baseline": 0.006737935124463292,
+          "deletion_gap_logit_background_baseline": 9.061471843919156,
+          "runtime_seconds_per_explanation": 0.9486482821200661,
+          "wall_seconds": 76.9265684740003
+        }
+      },
+      "fixed_seed_reproducibility_max_abs_diff": 0.0,
+      "gradient_shap_additivity_abs_error": {
+        "mean": 0.13668130526983974,
+        "max": 0.4309204964507487,
+        "note": "GradientExplainer is an expected-gradients approximation; exact additivity is not guaranteed"
+      },
+      "deep_explainer": {
+        "status": "failed",
+        "failure_reason": "RuntimeError: The size of tensor a (19) must match the size of tensor b (128) at non-singleton dimension 2"
+      },
+      "checkpoint": {
+        "file": "cnn_cicids_best.pt",
+        "sha256": "daf4f3e9b6aa19cdc629c759a814f3ef6bc3116a511a946498638824f9a3e2db"
+      }
+    },
+    "lstm_lime_authoritative": {
+      "checkpoint": {
+        "file": "lstm_threat_model_retrained.keras",
+        "sha256": "d75f0203e3c1ca00311d71ad3175cd83e8fd5c9cf595399b0694ef2e0d0166ba",
+        "threshold": 0.018147779628634453
+      },
+      "stability_base_features_mean_jaccard": 0.12571428571428572,
+      "stability_cells_mean_jaccard": 0.5339763177998472,
+      "faithfulness": {
+        "mean": {
+          "deletion_gap": -0.7699308406956391,
+          "insertion_gap": -0.3124870927362804,
+          "share_deletion_gap_positive": 0.275
+        },
+        "median": {
+          "deletion_gap": 3.143175126808681,
+          "insertion_gap": 2.580085352146235,
+          "share_deletion_gap_positive": 0.925
+        },
+        "background": {
+          "deletion_gap": -0.18395478899920206,
+          "insertion_gap": -0.19469394361495077,
+          "share_deletion_gap_positive": 0.475
+        }
+      },
+      "baseline_validity": {
+        "mean": {
+          "in_observed_range": 0.7817073170731708,
+          "integral_where_expected": 0.043859649122807015,
+          "integral_feature_count": 456
+        },
+        "median": {
+          "in_observed_range": 1.0,
+          "integral_where_expected": 0.9692982456140351,
+          "integral_feature_count": 456
+        },
+        "background": {
+          "in_observed_range": 1.0,
+          "integral_where_expected": 1.0,
+          "integral_feature_count": 456
+        }
+      },
+      "failure_rate": 0.0,
+      "runtime_s": {
+        "mean": 0.46335124652501236,
+        "p95": 0.6668135188498582
+      },
+      "samples_by_stratum": {
+        "benign_correct": 8,
+        "benign_misclassified": 8,
+        "attack_correct": 8,
+        "attack_missed": 8,
+        "borderline": 8
+      },
+      "consistency_checks_passed": true
+    },
+    "lime_sample_sensitivity": {
+      "n_lime_samples_500": {
+        "stability_base_features_mean_jaccard": 0.037037037037037035,
+        "stability_cells_mean_jaccard": 0.42612942612942606,
+        "runtime_seconds_per_explanation": 0.31187110366666576,
+        "deletion_gap_background": -0.5452231012102715
+      },
+      "n_lime_samples_2000": {
+        "stability_base_features_mean_jaccard": 0.15740740740740738,
+        "stability_cells_mean_jaccard": 0.8181818181818181,
+        "runtime_seconds_per_explanation": 0.6688149837334094,
+        "deletion_gap_background": -0.6262451683037479
+      },
+      "n_lime_samples_5000": {
+        "stability_base_features_mean_jaccard": 0.2883597883597883,
+        "stability_cells_mean_jaccard": 0.7777777777777777,
+        "runtime_seconds_per_explanation": 1.414771979299985,
+        "deletion_gap_background": -0.5997132005065864
+      }
+    },
+    "lstm_lime_runtime": {
+      "checkpoint": {
+        "file": "lstm_threat_model.keras",
+        "sha256": "584f49afd9c9fd471ba7e511e2545f559f5e5807f8e3255212b5ef6a26e77012",
+        "threshold": 0.018147779628634453
+      },
+      "stability_base_features_mean_jaccard": 0.2673611111111111,
+      "stability_cells_mean_jaccard": 0.0394048847609219,
+      "faithfulness": {
+        "mean": {
+          "deletion_gap": -0.01421201540940195,
+          "insertion_gap": -0.022740821609904288,
+          "share_deletion_gap_positive": 0.16666666666666666
+        },
+        "median": {
+          "deletion_gap": 0.03479601381068517,
+          "insertion_gap": 0.043663004754178225,
+          "share_deletion_gap_positive": 0.9166666666666666
+        },
+        "background": {
+          "deletion_gap": -0.003562492804845427,
+          "insertion_gap": -0.014526416779888947,
+          "share_deletion_gap_positive": 0.5
+        }
+      },
+      "baseline_validity": {
+        "mean": {
+          "in_observed_range": 0.7817073170731708,
+          "integral_where_expected": 0.043859649122807015,
+          "integral_feature_count": 456
+        },
+        "median": {
+          "in_observed_range": 1.0,
+          "integral_where_expected": 0.9692982456140351,
+          "integral_feature_count": 456
+        },
+        "background": {
+          "in_observed_range": 1.0,
+          "integral_where_expected": 1.0,
+          "integral_feature_count": 456
+        }
+      },
+      "failure_rate": 0.0,
+      "runtime_s": {
+        "mean": 0.48079888058327924,
+        "p95": 0.6680889190507059
+      },
+      "samples_by_stratum": {
+        "benign_correct": 0,
+        "benign_misclassified": 4,
+        "attack_correct": 4,
+        "attack_missed": 0,
+        "borderline": 4
+      },
+      "consistency_checks_passed": true
+    },
+    "smoke_synthetic": {
+      "mean_stability": 0.14582616672399953,
+      "mean_faithfulness_delta": 2.6643652339017655e-07,
+      "role": "smoke fixture only (synthetic inputs centred on the training mean); not evaluation evidence"
+    }
+  }
+}

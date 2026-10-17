@@ -211,8 +211,9 @@ class TestSignCorrectness:
 
 class TestT0Value:
     def test_value_matches_t0_not_window_average(self, tmp_path: Path) -> None:
-        """FeatureAttribution.value must equal window[-1][feature_idx] (t-0),
-        not an average across the 20 timesteps.
+        """FeatureAttribution.value must be the t-0 value (window[-1]), not an
+        average across the 20 timesteps -- reported in raw feature units,
+        i.e. inverse-scaled with the detector's scaler (issue #136).
 
         The window's last row is set to large sentinel values that are
         obviously different from the window mean, making a false-average
@@ -231,10 +232,11 @@ class TestT0Value:
         attributions, _ = explainer.explain_sequence(window, top_n=5)
 
         feat_index = {name: i for i, name in enumerate(NSL_KDD_FEATURE_NAMES)}
+        raw_window = detector.unscale_rows(window)
         for a in attributions:
             idx = feat_index[a.feature_name]
-            expected_t0 = float(t0_sentinel[idx])
-            window_avg = float(window[:, idx].mean())
+            expected_t0 = float(raw_window[-1][idx])
+            window_avg = float(raw_window[:, idx].mean())
 
             assert a.value == pytest.approx(expected_t0, abs=1e-5), (
                 f"{a.feature_name}: expected t-0={expected_t0:.2f}, "

@@ -1,0 +1,496 @@
+{
+  "per_sample": [
+    {
+      "index": 10007,
+      "stratum": "benign_misclassified",
+      "label": 0,
+      "predicted": "anomaly",
+      "probability": 0.47841525077819824,
+      "stability_base_features": {
+        "mean_jaccard": 0.2579365079365079,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.03928448572411421,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "count",
+        "same_srv_rate",
+        "wrong_fragment",
+        "dst_host_diff_srv_rate",
+        "rerror_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": 0.022375868754035494,
+          "insertion_gap": 0.002584694490598727
+        },
+        "median": {
+          "deletion_gap": 0.1146371119612054,
+          "insertion_gap": 0.11043800978274712
+        },
+        "background": {
+          "deletion_gap": 0.023202310749313698,
+          "insertion_gap": 0.009725415424586631
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 1954,
+      "stratum": "benign_misclassified",
+      "label": 0,
+      "predicted": "anomaly",
+      "probability": 0.4893481731414795,
+      "stability_base_features": {
+        "mean_jaccard": 0.2579365079365079,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.03928448572411421,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "count",
+        "same_srv_rate",
+        "wrong_fragment",
+        "dst_host_diff_srv_rate",
+        "rerror_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -0.023449034676664333,
+          "insertion_gap": -0.008067998583971184
+        },
+        "median": {
+          "deletion_gap": 0.02761405380185844,
+          "insertion_gap": 0.03740219092161609
+        },
+        "background": {
+          "deletion_gap": -0.004274002004525407,
+          "insertion_gap": 0.001236971950348803
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 14787,
+      "stratum": "benign_misclassified",
+      "label": 0,
+      "predicted": "anomaly",
+      "probability": 0.4616701006889343,
+      "stability_base_features": {
+        "mean_jaccard": 0.244047619047619,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.0327485380116959,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "count",
+        "same_srv_rate",
+        "wrong_fragment",
+        "rerror_rate",
+        "dst_host_diff_srv_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -0.008068798273656058,
+          "insertion_gap": -0.012661949001604528
+        },
+        "median": {
+          "deletion_gap": 0.0351080544367709,
+          "insertion_gap": 0.03909329915179244
+        },
+        "background": {
+          "deletion_gap": 0.008704618242938666,
+          "insertion_gap": 0.005885195905392285
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 17454,
+      "stratum": "benign_misclassified",
+      "label": 0,
+      "predicted": "anomaly",
+      "probability": 0.4679401218891144,
+      "stability_base_features": {
+        "mean_jaccard": 0.2757936507936508,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.04454764361885105,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "count",
+        "same_srv_rate",
+        "wrong_fragment",
+        "dst_host_diff_srv_rate",
+        "duration"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": 0.045029269494981525,
+          "insertion_gap": 0.03358820646283053
+        },
+        "median": {
+          "deletion_gap": 0.10328664805058829,
+          "insertion_gap": 0.09542657970682777
+        },
+        "background": {
+          "deletion_gap": 0.03046431033621451,
+          "insertion_gap": 0.013364810126347423
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 15691,
+      "stratum": "attack_correct",
+      "label": 1,
+      "predicted": "anomaly",
+      "probability": 0.49429425597190857,
+      "stability_base_features": {
+        "mean_jaccard": 0.27579365079365076,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.03928448572411421,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "count",
+        "same_srv_rate",
+        "wrong_fragment",
+        "dst_host_diff_srv_rate",
+        "rerror_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -0.006071965109611811,
+          "insertion_gap": -0.024981800107013893
+        },
+        "median": {
+          "deletion_gap": 0.028853509477040906,
+          "insertion_gap": 0.02770208355260964
+        },
+        "background": {
+          "deletion_gap": -0.0016807538431605068,
+          "insertion_gap": -0.02305053569933474
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 4522,
+      "stratum": "attack_correct",
+      "label": 1,
+      "predicted": "anomaly",
+      "probability": 0.4527124762535095,
+      "stability_base_features": {
+        "mean_jaccard": 0.2718253968253968,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.0327485380116959,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "count",
+        "same_srv_rate",
+        "wrong_fragment",
+        "rerror_rate",
+        "is_host_login"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -0.02803752421222376,
+          "insertion_gap": -0.03604683370087838
+        },
+        "median": {
+          "deletion_gap": 0.012967496168966752,
+          "insertion_gap": 0.024933415882338827
+        },
+        "background": {
+          "deletion_gap": 0.0029194795225805648,
+          "insertion_gap": -0.03121645747007576
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 2157,
+      "stratum": "attack_correct",
+      "label": 1,
+      "predicted": "anomaly",
+      "probability": 0.46842387318611145,
+      "stability_base_features": {
+        "mean_jaccard": 0.2757936507936508,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.051083591331269364,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "count",
+        "same_srv_rate",
+        "wrong_fragment",
+        "dst_host_diff_srv_rate",
+        "rerror_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -0.028465702076221372,
+          "insertion_gap": -0.04422627385863248
+        },
+        "median": {
+          "deletion_gap": -9.707192704383472e-05,
+          "insertion_gap": 0.025527898236637536
+        },
+        "background": {
+          "deletion_gap": -0.006044036368175493,
+          "insertion_gap": -0.03563154654472975
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 11865,
+      "stratum": "attack_correct",
+      "label": 1,
+      "predicted": "anomaly",
+      "probability": 0.46761322021484375,
+      "stability_base_features": {
+        "mean_jaccard": 0.2579365079365079,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.044547643618851045,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "count",
+        "same_srv_rate",
+        "wrong_fragment",
+        "rerror_rate",
+        "dst_host_diff_srv_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -0.010218642313218854,
+          "insertion_gap": 0.0009579266506680728
+        },
+        "median": {
+          "deletion_gap": 0.02090868683058178,
+          "insertion_gap": 0.07120122780841831
+        },
+        "background": {
+          "deletion_gap": 0.0009373497857354807,
+          "insertion_gap": 0.023467103532348543
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 16671,
+      "stratum": "borderline",
+      "label": 0,
+      "predicted": "anomaly",
+      "probability": 0.4230649173259735,
+      "stability_base_features": {
+        "mean_jaccard": 0.2579365079365079,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.038011695906432746,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "count",
+        "same_srv_rate",
+        "wrong_fragment",
+        "dst_host_diff_srv_rate",
+        "rerror_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -0.049431027281097634,
+          "insertion_gap": -0.06866090166253344
+        },
+        "median": {
+          "deletion_gap": 0.017021825033520788,
+          "insertion_gap": 0.009728023400760233
+        },
+        "background": {
+          "deletion_gap": -0.04205721041248983,
+          "insertion_gap": -0.060060671697111295
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 11923,
+      "stratum": "borderline",
+      "label": 0,
+      "predicted": "anomaly",
+      "probability": 0.42531633377075195,
+      "stability_base_features": {
+        "mean_jaccard": 0.28968253968253965,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.03928448572411421,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "count",
+        "same_srv_rate",
+        "wrong_fragment",
+        "dst_host_diff_srv_rate",
+        "is_host_login"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -0.03346214354431279,
+          "insertion_gap": -0.06242139401356961
+        },
+        "median": {
+          "deletion_gap": 0.0009072336894664912,
+          "insertion_gap": 0.005029218036489147
+        },
+        "background": {
+          "deletion_gap": -0.03420883968135266,
+          "insertion_gap": -0.03698009815754236
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 18294,
+      "stratum": "borderline",
+      "label": 1,
+      "predicted": "anomaly",
+      "probability": 0.42513808608055115,
+      "stability_base_features": {
+        "mean_jaccard": 0.2718253968253968,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.03928448572411421,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "count",
+        "same_srv_rate",
+        "wrong_fragment",
+        "rerror_rate",
+        "is_host_login"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -0.023627099058419587,
+          "insertion_gap": -0.02278103340881385
+        },
+        "median": {
+          "deletion_gap": 0.04658480690513922,
+          "insertion_gap": 0.04771395814406115
+        },
+        "background": {
+          "deletion_gap": -0.026080341810018115,
+          "insertion_gap": -0.0322580020058503
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 3263,
+      "stratum": "borderline",
+      "label": 1,
+      "predicted": "anomaly",
+      "probability": 0.4207354187965393,
+      "stability_base_features": {
+        "mean_jaccard": 0.2718253968253968,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.0327485380116959,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "count",
+        "same_srv_rate",
+        "wrong_fragment",
+        "rerror_rate",
+        "is_host_login"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -0.02711738661641422,
+          "insertion_gap": -0.03017250258593146
+        },
+        "median": {
+          "deletion_gap": 0.00975981130012693,
+          "insertion_gap": 0.029760152425840347
+        },
+        "background": {
+          "deletion_gap": 0.005367201824793971,
+          "insertion_gap": -0.008799186723046859
+        }
+      },
+      "status": "ok"
+    }
+  ]
+}

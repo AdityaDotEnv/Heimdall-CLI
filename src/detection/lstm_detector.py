@@ -126,7 +126,12 @@ class LSTMDetector:
         If the model or any preprocessing artifact is missing.
     """
 
-    def __init__(self, model_dir: str | Path | None = None, mapping_policy: Any = None) -> None:
+    def __init__(
+        self,
+        model_dir: str | Path | None = None,
+        mapping_policy: Any = None,
+        checkpoint_filename: str = MODEL_FILENAME,
+    ) -> None:
         if model_dir is None:
             import os
 
@@ -143,6 +148,9 @@ class LSTMDetector:
                 model_dir = model_dir / "lstm"
 
         self.model_dir = Path(model_dir)
+        # Which .keras file to load; the shared preprocessing artefacts
+        # (scaler, encoders, feature_config, threshold) are the same.
+        self.checkpoint_filename = checkpoint_filename
         self._model: Any = None
         self._scaler: Any = None
         self._encoders: dict[str, Any] = {}
@@ -154,6 +162,7 @@ class LSTMDetector:
         self._explainer: Any = None
         self.mapping_policy = mapping_policy
         self.schema_verified: bool = False
+        self.checkpoint_sha256: str | None = None
 
     def _ensure_loaded(self) -> None:
         """Lazy-load model and artifacts on first use."""
@@ -162,7 +171,7 @@ class LSTMDetector:
 
         import tensorflow as tf
 
-        model_path = self.model_dir / MODEL_FILENAME
+        model_path = self.model_dir / self.checkpoint_filename
         if not model_path.exists():
             raise FileNotFoundError(
                 f"Trained LSTM model not found at {model_path}. "
@@ -170,6 +179,9 @@ class LSTMDetector:
                 f"place the .keras file in {self.model_dir}."
             )
 
+        import hashlib
+
+        self.checkpoint_sha256 = hashlib.sha256(model_path.read_bytes()).hexdigest()
         self._model = tf.keras.models.load_model(str(model_path))
 
         scaler, encoders, feature_config, threshold_config = load_artifacts(
@@ -289,11 +301,59 @@ class LSTMDetector:
                 setattr(result, key, value)
 
         if explain:
-            result.feature_attributions, result.explanation = (
-                self._explain(window, alert_id, top_n)
+            result.feature_attributions, result.explanation, result.explanation_provenance = (
+                self._explain_with_provenance(window, alert_id, top_n)
             )
 
         return result
+
+    def predict_proba_windows(self, windows: np.ndarray, batch_size: int = 512) -> np.ndarray:
+        """Anomaly probability for a batch of pre-processed windows (evaluation helper).
+
+        Uses exactly the model call ``predict_sequence`` and the LIME
+        ``predict_fn`` use."""
+        self._ensure_loaded()
+        arr = np.asarray(windows, dtype=np.float32)
+        if arr.ndim == 2:
+            arr = arr[np.newaxis, ...]
+        return self._model.predict(arr, verbose=0, batch_size=batch_size).reshape(-1).astype(np.float64)
+
+    def unscale_rows(self, rows: np.ndarray) -> np.ndarray:
+        """Inverse-scale pre-processed rows back to raw feature values
+        (categoricals come back as their label-encoder codes)."""
+        self._ensure_loaded()
+        return np.asarray(self._scaler.inverse_transform(np.asarray(rows, dtype=np.float64).reshape(-1, N_FEATURES)))
+
+    def _explain_with_provenance(self, window: np.ndarray, alert_id: str, top_n: int) -> Any:
+        """Run LIME; a failure returns ``([], None, failed provenance)`` instead of raising."""
+        from src.models.threat_classification import (
+            ExplanationProvenance,
+            ExplanationStatus,
+            ModelFamily,
+            hash_model_input,
+        )
+
+        common = dict(
+            model_family=ModelFamily.LSTM_NSLKDD,
+            model_version=self._feature_config.get("model_version", "v1.0"),
+            checkpoint_sha256=self.checkpoint_sha256,
+            input_hash=hash_model_input(window),
+            feature_names=list(NSL_KDD_FEATURE_NAMES),
+            explainer="lime.LimeTabularExplainer",
+        )
+        try:
+            attributions, narrative = self._explain(window, alert_id, top_n)
+        except Exception as exc:  # noqa: BLE001 - explanation failure is reported, not raised
+            logger.warning("LIME explanation failed for %s: %s", alert_id, exc)
+            config = self._explainer.config() if self._explainer is not None and hasattr(self._explainer, "config") else {}
+            return [], None, ExplanationProvenance(
+                status=ExplanationStatus.FAILED, failure_reason=f"{type(exc).__name__}: {exc}",
+                explainer_config=config, **common,
+            )
+        config = self._explainer.config() if hasattr(self._explainer, "config") else {}
+        return attributions, narrative, ExplanationProvenance(
+            status=ExplanationStatus.OK, explainer_config=config, **common
+        )
 
     def _explain(
         self,

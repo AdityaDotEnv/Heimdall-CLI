@@ -3,9 +3,10 @@ optionally annotated with SHAP/LIME explainability."""
 
 from __future__ import annotations
 
+import hashlib
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -24,6 +25,46 @@ class FeatureAttribution(BaseModel):
     feature_name: str
     value: float = Field(..., description="The feature's raw input value")
     attribution: float = Field(..., description="SHAP value / LIME weight for this feature")
+
+
+class ExplanationStatus(str, Enum):
+    OK = "ok"
+    FAILED = "failed"
+
+
+class ExplanationProvenance(BaseModel):
+    """Where an explanation came from, and whether it may be used as evidence (issue #136).
+
+    A ``failed`` explanation carries no attributions and must not be rendered
+    or forwarded as supporting evidence.
+    """
+
+    status: ExplanationStatus
+    failure_reason: Optional[str] = None
+    model_family: ModelFamily
+    model_version: str
+    checkpoint_sha256: Optional[str] = Field(default=None, description="SHA-256 of the model checkpoint file")
+    input_hash: Optional[str] = Field(default=None, description="SHA-256 of the exact model input (scaled float32 bytes)")
+    feature_names: list[str] = Field(default_factory=list, description="Feature names in model-input order")
+    explainer: str = Field(..., description="Explainer identifier, e.g. 'shap.GradientExplainer'")
+    explainer_config: dict[str, Any] = Field(default_factory=dict)
+    evaluation_context: str = Field(
+        default="live_inference",
+        description="'live_inference' or the evaluation run that produced it",
+    )
+    generated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    @property
+    def usable(self) -> bool:
+        return self.status is ExplanationStatus.OK
+
+
+def hash_model_input(array: Any) -> str:
+    """SHA-256 of a model input as contiguous little-endian float32 bytes."""
+    import numpy as np
+
+    data = np.ascontiguousarray(np.asarray(array, dtype="<f4"))
+    return hashlib.sha256(data.tobytes()).hexdigest()
 
 
 class ThreatClassification(BaseModel):
@@ -89,6 +130,11 @@ class ThreatClassification(BaseModel):
         default=None, description="Why the mapping is incomplete, when it is"
     )
 
+    explanation_provenance: Optional[ExplanationProvenance] = Field(
+        default=None,
+        description="Provenance/status of the attached explanation; None when no explanation was requested",
+    )
+
     classified_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     @property
@@ -100,3 +146,10 @@ class ThreatClassification(BaseModel):
         input was only partially mapped is not.
         """
         return self.mapping_status in (None, "mapped")
+
+    @property
+    def explanation_usable(self) -> bool:
+        """True when attributions may be shown or used as evidence."""
+        if self.explanation_provenance is None:
+            return bool(self.feature_attributions or self.explanation)
+        return self.explanation_provenance.usable

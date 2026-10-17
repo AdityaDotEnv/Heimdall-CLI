@@ -149,7 +149,13 @@ class CNNDetector:
         If the model checkpoint is missing.
     """
 
-    def __init__(self, model_dir: str | Path | None = None, mapping_policy: Any = None) -> None:
+    def __init__(
+        self,
+        model_dir: str | Path | None = None,
+        mapping_policy: Any = None,
+        checkpoint_filename: str = MODEL_FILENAME,
+        preprocessor: dict[str, Any] | None = None,
+    ) -> None:
         if model_dir is None:
             import os
 
@@ -157,6 +163,12 @@ class CNNDetector:
             model_dir = Path(base) / "cnn"
 
         self.model_dir = Path(model_dir)
+        self.checkpoint_filename = checkpoint_filename
+        # For bare state_dict checkpoints (e.g. cnn_cicids_best.pt, which the
+        # authoritative evaluation used together with the processed-data
+        # scaler): {"feature_columns", "scaler_mean", "scaler_scale"}.
+        self.preprocessor = preprocessor
+        self.preprocessor_source = "checkpoint"
         self._model: Any = None
         self._feature_columns: list[str] = []
         self._scaler_mean: np.ndarray | None = None
@@ -167,6 +179,7 @@ class CNNDetector:
         self._input_schema: Any = None  # DetectorSchema the checkpoint's columns correspond to
         self.schema_verified: bool = False
         self.mapping_policy = mapping_policy
+        self.checkpoint_sha256: str | None = None
 
     def _ensure_loaded(self) -> None:
         """Lazy-load the model checkpoint on first use."""
@@ -177,7 +190,7 @@ class CNNDetector:
 
         import torch
 
-        model_path = self.model_dir / MODEL_FILENAME
+        model_path = self.model_dir / self.checkpoint_filename
         if not model_path.exists():
             raise FileNotFoundError(
                 f"Trained CNN model not found at {model_path}. "
@@ -186,7 +199,26 @@ class CNNDetector:
                 f"and place the .pt checkpoint in {self.model_dir}."
             )
 
+        import hashlib
+
+        self.checkpoint_sha256 = hashlib.sha256(model_path.read_bytes()).hexdigest()
         checkpoint = torch.load(str(model_path), map_location="cpu", weights_only=False)
+        if "model_state_dict" not in checkpoint:
+            if self.preprocessor is None:
+                raise ValueError(
+                    f"{model_path.name} is a bare state_dict without bundled scaler/feature columns; "
+                    "pass preprocessor={'feature_columns', 'scaler_mean', 'scaler_scale'}"
+                )
+            checkpoint = {
+                "model_state_dict": checkpoint,
+                "feature_columns": list(self.preprocessor["feature_columns"]),
+                "scaler_mean": self.preprocessor["scaler_mean"],
+                "scaler_scale": self.preprocessor["scaler_scale"],
+                "num_features": len(self.preprocessor["feature_columns"]),
+            }
+            self.preprocessor_source = self.preprocessor.get("source", "external")
+        elif self.preprocessor is not None:
+            raise ValueError(f"{model_path.name} bundles its own preprocessor; do not pass another one")
 
         self._feature_columns = list(checkpoint["feature_columns"])
         self._scaler_mean = np.asarray(checkpoint["scaler_mean"], dtype=np.float64)
@@ -298,7 +330,9 @@ class CNNDetector:
         means = {canonical(col): float(m) for col, m in zip(self._feature_columns, self._scaler_mean)}
         raw_list = raw_vector(report, self._feature_columns, means, policy=policy)
         raw = np.asarray(raw_list, dtype=np.float64)
-        scaled = ((raw - self._scaler_mean) / self._scaler_scale).astype(np.float32)
+        # One scaling implementation, shared with the SHAP explainer and the
+        # XAI evaluation (issue #136).
+        scaled = self.scale_batch(raw.reshape(1, -1))[0]
 
         x = torch.tensor(scaled, dtype=torch.float32).reshape(1, 1, -1)
         with torch.no_grad():
@@ -307,9 +341,10 @@ class CNNDetector:
         is_attack = prob >= self._threshold
 
         attributions: list[Any] = []
+        provenance = None
         if explain:
             complete = {col: float(v) for col, v in zip(self._feature_columns, raw_list)}
-            attributions = self._explain(complete, top_n=top_n)
+            attributions, provenance = self._explain(complete, top_n=top_n)
 
         defaulted = list(report.defaulted_features) + [f"imputed:{n}" for n in report.imputed_features]
         return ThreatClassification(
@@ -328,6 +363,7 @@ class CNNDetector:
             coverage=report.coverage,
             defaulted_features=defaulted,
             reason=report.reason,
+            explanation_provenance=provenance,
         )
 
     def predict_proba_raw(self, raw: Any) -> np.ndarray:
@@ -388,14 +424,82 @@ class CNNDetector:
             projected.invalid_features.update(carried)
         return projected
 
-    def _explain(self, features: dict[str, float], top_n: int) -> list[Any]:
+    def _explain(self, features: dict[str, float], top_n: int) -> tuple[list[Any], Any]:
         """Lazily build (and reuse) a CNNExplainer, then return its top-N
-        feature attributions for ``features``."""
+        feature attributions for ``features`` with their provenance.
+
+        An explainer failure never fails the prediction: it returns no
+        attributions and a ``failed`` provenance carrying the reason, so the
+        failure is explicit instead of looking like "no important features".
+        """
         if self._explainer is None:
             from src.xai.shap_explainer import CNNExplainer
 
             self._explainer = CNNExplainer(self)
-        return self._explainer.explain_features(features, top_n=top_n)
+        return self._explainer.explain_with_provenance(features, top_n=top_n)
+
+    # -- shared preprocessing (used by the detector *and* the explainers) ----
+
+    def raw_matrix(self, feature_dicts: list[dict[str, float]]) -> np.ndarray:
+        """Raw ``(n, n_features)`` matrix in checkpoint column order.
+
+        Keys may use the checkpoint spelling or the canonical (stripped)
+        name. Every column must be present: like the inference path
+        (issue #134), missing features are never zero-filled here -- callers
+        pass complete records (``predict_mapping`` builds them through the
+        mapping layer before explaining)."""
+        self._ensure_loaded()
+        rows = []
+        for fd in feature_dicts:
+            lookup = {canonical(k): v for k, v in fd.items()}
+            missing = [c for c in self._feature_columns if c not in fd and canonical(c) not in lookup]
+            if missing:
+                raise KeyError(f"feature record is missing {len(missing)} column(s), e.g. {missing[:3]}")
+            rows.append([float(fd[c]) if c in fd else float(lookup[canonical(c)]) for c in self._feature_columns])
+        return np.asarray(rows, dtype=np.float64).reshape(len(feature_dicts), len(self._feature_columns))
+
+    def scale_batch(self, raw: np.ndarray) -> np.ndarray:
+        """Scale raw rows exactly as the model input is scaled at inference."""
+        self._ensure_loaded()
+        raw = np.asarray(raw, dtype=np.float64)
+        if raw.ndim == 1:
+            raw = raw.reshape(1, -1)
+        if raw.shape[1] != len(self._feature_columns):
+            raise ValueError(f"expected {len(self._feature_columns)} features, got {raw.shape[1]}")
+        scaled = (raw - self._scaler_mean) / self._scaler_scale
+        return np.nan_to_num(scaled, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
+
+    def unscale_batch(self, scaled: np.ndarray) -> np.ndarray:
+        """Inverse of :meth:`scale_batch` (for mapping attributions back to raw values)."""
+        self._ensure_loaded()
+        return np.asarray(scaled, dtype=np.float64) * self._scaler_scale + self._scaler_mean
+
+    def predict_proba_scaled(self, x_scaled: np.ndarray, batch_size: int = 4096) -> np.ndarray:
+        """Attack probability for already-scaled rows (evaluation helper)."""
+        return _sigmoid(self.logits_scaled(x_scaled, batch_size=batch_size))
+
+    def logits_scaled(self, x_scaled: np.ndarray, batch_size: int = 4096) -> np.ndarray:
+        """Pre-sigmoid score for already-scaled rows.
+
+        The shipped threshold is 2.1e-05, so most probabilities sit within
+        float32 rounding of 0 or 1; the logit keeps faithfulness curves
+        measurable where the probability is saturated."""
+        import torch
+
+        self._ensure_loaded()
+        x = np.asarray(x_scaled, dtype=np.float32)
+        if x.ndim == 1:
+            x = x.reshape(1, -1)
+        model = self._model
+        model.eval()
+        outputs = []
+        with torch.no_grad():
+            for start in range(0, x.shape[0], batch_size):
+                chunk = torch.tensor(x[start:start + batch_size]).reshape(-1, 1, x.shape[1])
+                h = model._conv_forward(chunk).flatten(1)
+                h = model.relu(model.fc1(h))
+                outputs.append(model.fc2(h).reshape(-1).numpy())
+        return np.concatenate(outputs).astype(np.float64)
 
     # -- high-level API ------------------------------------------------------
 
@@ -479,3 +583,7 @@ def _schema_for_columns(columns: list[str]) -> tuple[Any, bool]:
         ),
         False,
     )
+
+
+def _sigmoid(z: np.ndarray) -> np.ndarray:
+    return 1.0 / (1.0 + np.exp(-np.asarray(z, dtype=np.float64)))

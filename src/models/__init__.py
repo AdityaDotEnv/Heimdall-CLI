@@ -19,7 +19,13 @@ from .conflict import (
 from .forensic_report import PHASE_ORDER, AttackPhase, ForensicReport, IOC, InvestigationStatus, TimelineEvent
 from .llm_response import LLMResponse, ReasoningStep, ToolCall
 from .network_flow import NetworkFlow, Protocol
-from .threat_classification import FeatureAttribution, ModelFamily, ThreatClassification
+from .threat_classification import (
+    ExplanationProvenance,
+    ExplanationStatus,
+    FeatureAttribution,
+    ModelFamily,
+    ThreatClassification,
+)
 from .threat_intel import IndicatorType, SourceResult, ThreatIntelResult, Verdict
 from .trend_alert import (
     EntityVolume,
@@ -55,6 +61,8 @@ __all__ = [
     "FeatureAttribution",
     "ModelFamily",
     "ThreatClassification",
+    "ExplanationProvenance",
+    "ExplanationStatus",
     "NetworkFlow",
     "Protocol",
     "IndicatorType",

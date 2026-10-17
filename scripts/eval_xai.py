@@ -1,4 +1,10 @@
-"""XAI quality evaluation — stability and faithfulness.
+"""XAI quality evaluation — stability and faithfulness (v1, SMOKE ONLY).
+
+.. deprecated:: issue #136
+   This script explains 10 synthetic flows centred on the training mean and
+   is retained only as a smoke test. Its numbers are not evaluation evidence.
+   Use ``scripts/eval_xai_v2.py`` (held-out samples, deletion/insertion curves,
+   masking baselines, LIME evaluated separately) -- see docs/xai_evaluation.md.
 
 Measures two key properties of SHAP explanations produced by CNNExplainer:
 

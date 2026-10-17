@@ -1,0 +1,1644 @@
+{
+  "per_sample": [
+    {
+      "index": 1904,
+      "stratum": "benign_correct",
+      "label": 0,
+      "predicted": "benign",
+      "probability": 0.0002144133031833917,
+      "stability_base_features": {
+        "mean_jaccard": 0.07222222222222222,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.5495837495837496,
+        "min_jaccard": 0.3333333333333333,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "wrong_fragment",
+        "root_shell"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -0.8542442698542763,
+          "insertion_gap": 0.9977783438512153
+        },
+        "median": {
+          "deletion_gap": 1.298487899871465,
+          "insertion_gap": 1.5523694157755994
+        },
+        "background": {
+          "deletion_gap": -2.0004130463330174,
+          "insertion_gap": 0.9098869254402335
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 15715,
+      "stratum": "benign_correct",
+      "label": 0,
+      "predicted": "benign",
+      "probability": 3.751561598619446e-05,
+      "stability_base_features": {
+        "mean_jaccard": 0.06944444444444445,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.45391079508726573,
+        "min_jaccard": 0.17647058823529413,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "num_compromised"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": 1.6516340552588895,
+          "insertion_gap": 0.7670292144561834
+        },
+        "median": {
+          "deletion_gap": 6.8986880630148,
+          "insertion_gap": 2.6327757665101004
+        },
+        "background": {
+          "deletion_gap": 0.0912112025474463,
+          "insertion_gap": -0.7008447768091668
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 19362,
+      "stratum": "benign_correct",
+      "label": 0,
+      "predicted": "benign",
+      "probability": 0.0009053818066604435,
+      "stability_base_features": {
+        "mean_jaccard": 1.0,
+        "min_jaccard": 1.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 1.0,
+        "min_jaccard": 1.0,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "src_bytes",
+        "land",
+        "dst_host_rerror_rate",
+        "rerror_rate",
+        "dst_host_srv_rerror_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -0.2583182206244157,
+          "insertion_gap": 0.714221248809682
+        },
+        "median": {
+          "deletion_gap": 1.0078208659049759,
+          "insertion_gap": 2.043720451978566
+        },
+        "background": {
+          "deletion_gap": -0.783227525924886,
+          "insertion_gap": 0.46253555744450825
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 14772,
+      "stratum": "benign_correct",
+      "label": 0,
+      "predicted": "benign",
+      "probability": 0.0003055574488826096,
+      "stability_base_features": {
+        "mean_jaccard": 0.03333333333333333,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.48177655677655673,
+        "min_jaccard": 0.25,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "same_srv_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -1.0961149237909629,
+          "insertion_gap": -0.06265063848245322
+        },
+        "median": {
+          "deletion_gap": 2.0512257890195515,
+          "insertion_gap": 1.7881891285896048
+        },
+        "background": {
+          "deletion_gap": -2.651361496410432,
+          "insertion_gap": -0.5579953061364122
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 9873,
+      "stratum": "benign_correct",
+      "label": 0,
+      "predicted": "benign",
+      "probability": 0.00019652074843179435,
+      "stability_base_features": {
+        "mean_jaccard": 0.05555555555555556,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.48177655677655673,
+        "min_jaccard": 0.25,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "num_compromised"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -1.1589777705388462,
+          "insertion_gap": -0.5917367524876136
+        },
+        "median": {
+          "deletion_gap": 1.0018851193744522,
+          "insertion_gap": 1.0718492857209228
+        },
+        "background": {
+          "deletion_gap": -2.417252200313869,
+          "insertion_gap": -0.7597722345071043
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 10003,
+      "stratum": "benign_correct",
+      "label": 0,
+      "predicted": "benign",
+      "probability": 0.00014068803284317255,
+      "stability_base_features": {
+        "mean_jaccard": 0.03333333333333333,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.45391079508726573,
+        "min_jaccard": 0.17647058823529413,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "same_srv_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -0.6579923275152426,
+          "insertion_gap": -0.02258938929261234
+        },
+        "median": {
+          "deletion_gap": 1.4659641108465769,
+          "insertion_gap": 1.6042678077849741
+        },
+        "background": {
+          "deletion_gap": -1.7360385144665749,
+          "insertion_gap": -0.24366441916089565
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 1991,
+      "stratum": "benign_correct",
+      "label": 0,
+      "predicted": "benign",
+      "probability": 0.00017010921146720648,
+      "stability_base_features": {
+        "mean_jaccard": 0.03611111111111111,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.48177655677655673,
+        "min_jaccard": 0.25,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "same_srv_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -1.3395293849052567,
+          "insertion_gap": -0.716820567935538
+        },
+        "median": {
+          "deletion_gap": 1.567957403686382,
+          "insertion_gap": 1.074281737477973
+        },
+        "background": {
+          "deletion_gap": -2.510290177340216,
+          "insertion_gap": -0.7868972457356018
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 17448,
+      "stratum": "benign_correct",
+      "label": 0,
+      "predicted": "benign",
+      "probability": 0.000247490854235366,
+      "stability_base_features": {
+        "mean_jaccard": 0.08055555555555556,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.5106227106227106,
+        "min_jaccard": 0.3333333333333333,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "num_compromised"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -0.49594141303205763,
+          "insertion_gap": 0.9691032591806055
+        },
+        "median": {
+          "deletion_gap": 1.9736815408691184,
+          "insertion_gap": 2.3721464545121087
+        },
+        "background": {
+          "deletion_gap": -2.244797857487886,
+          "insertion_gap": 0.04255154154542451
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 10206,
+      "stratum": "benign_misclassified",
+      "label": 0,
+      "predicted": "anomaly",
+      "probability": 0.020200857892632484,
+      "stability_base_features": {
+        "mean_jaccard": 0.03611111111111111,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.48177655677655673,
+        "min_jaccard": 0.25,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "same_srv_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -3.5350419946040357,
+          "insertion_gap": -3.743420693698991
+        },
+        "median": {
+          "deletion_gap": -1.7185252991372022,
+          "insertion_gap": -0.7044276026366165
+        },
+        "background": {
+          "deletion_gap": -2.3623751696736366,
+          "insertion_gap": -4.5403162444455205
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 17477,
+      "stratum": "benign_misclassified",
+      "label": 0,
+      "predicted": "anomaly",
+      "probability": 0.051872413605451584,
+      "stability_base_features": {
+        "mean_jaccard": 0.03611111111111111,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.48177655677655673,
+        "min_jaccard": 0.25,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "same_srv_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": 3.940331847768597,
+          "insertion_gap": 2.5587990660564586
+        },
+        "median": {
+          "deletion_gap": 6.3513035141661796,
+          "insertion_gap": 6.255110962517433
+        },
+        "background": {
+          "deletion_gap": 0.7860233516465743,
+          "insertion_gap": 2.906613482575741
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 11462,
+      "stratum": "benign_misclassified",
+      "label": 0,
+      "predicted": "anomaly",
+      "probability": 0.030326588079333305,
+      "stability_base_features": {
+        "mean_jaccard": 0.04444444444444444,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.48177655677655673,
+        "min_jaccard": 0.25,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "logged_in",
+        "same_srv_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -2.008658453600167,
+          "insertion_gap": -1.6905231929990578
+        },
+        "median": {
+          "deletion_gap": -0.18352699157510521,
+          "insertion_gap": 4.17399180441334
+        },
+        "background": {
+          "deletion_gap": -1.1676869342455638,
+          "insertion_gap": 2.6017865107739744
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 8203,
+      "stratum": "benign_misclassified",
+      "label": 0,
+      "predicted": "anomaly",
+      "probability": 0.816183865070343,
+      "stability_base_features": {
+        "mean_jaccard": 0.08055555555555556,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.5147852147852148,
+        "min_jaccard": 0.3333333333333333,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "num_compromised"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -3.3702050138309665,
+          "insertion_gap": -1.7092973721609084
+        },
+        "median": {
+          "deletion_gap": 4.231730617115019,
+          "insertion_gap": 2.4477421825722585
+        },
+        "background": {
+          "deletion_gap": -0.37011362267014825,
+          "insertion_gap": -0.7501052483490245
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 2296,
+      "stratum": "benign_misclassified",
+      "label": 0,
+      "predicted": "anomaly",
+      "probability": 0.9998435378074646,
+      "stability_base_features": {
+        "mean_jaccard": 0.06666666666666668,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.48177655677655673,
+        "min_jaccard": 0.25,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "num_compromised"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -3.5314354156266563,
+          "insertion_gap": -0.23705106386744657
+        },
+        "median": {
+          "deletion_gap": 5.059673651777549,
+          "insertion_gap": 3.6643254392404003
+        },
+        "background": {
+          "deletion_gap": 1.0343774279061506,
+          "insertion_gap": 1.0148667087533392
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 19157,
+      "stratum": "benign_misclassified",
+      "label": 0,
+      "predicted": "anomaly",
+      "probability": 0.02469855733215809,
+      "stability_base_features": {
+        "mean_jaccard": 0.05833333333333333,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.5495837495837496,
+        "min_jaccard": 0.3333333333333333,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "wrong_fragment",
+        "num_failed_logins"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -2.5778150834913656,
+          "insertion_gap": -1.5733848510957085
+        },
+        "median": {
+          "deletion_gap": 1.8661668004524614,
+          "insertion_gap": 1.649848125423076
+        },
+        "background": {
+          "deletion_gap": -1.8356687313851965,
+          "insertion_gap": -2.790605251281428
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 11095,
+      "stratum": "benign_misclassified",
+      "label": 0,
+      "predicted": "anomaly",
+      "probability": 0.055002279579639435,
+      "stability_base_features": {
+        "mean_jaccard": 0.05555555555555556,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.45391079508726573,
+        "min_jaccard": 0.17647058823529413,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "num_compromised"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -2.3438944333440253,
+          "insertion_gap": -1.0455094560378364
+        },
+        "median": {
+          "deletion_gap": 0.29544411765932344,
+          "insertion_gap": 3.2807852663960673
+        },
+        "background": {
+          "deletion_gap": -1.6043175779553263,
+          "insertion_gap": 1.356300302021419
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 3532,
+      "stratum": "benign_misclassified",
+      "label": 0,
+      "predicted": "anomaly",
+      "probability": 0.8729307651519775,
+      "stability_base_features": {
+        "mean_jaccard": 0.05555555555555556,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.48177655677655673,
+        "min_jaccard": 0.25,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "num_compromised",
+        "same_srv_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -4.2773653938917695,
+          "insertion_gap": -3.5709121379885884
+        },
+        "median": {
+          "deletion_gap": 2.623848298329583,
+          "insertion_gap": -0.024200758026120095
+        },
+        "background": {
+          "deletion_gap": -1.0530108711768476,
+          "insertion_gap": -2.835880622058741
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 19310,
+      "stratum": "attack_correct",
+      "label": 1,
+      "predicted": "anomaly",
+      "probability": 0.8467340469360352,
+      "stability_base_features": {
+        "mean_jaccard": 0.12182539682539684,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.6498501498501499,
+        "min_jaccard": 0.42857142857142855,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "dst_host_same_srv_rate",
+        "dst_host_rerror_rate",
+        "dst_host_srv_rerror_rate",
+        "logged_in",
+        "dst_bytes"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": 5.758493640434157,
+          "insertion_gap": 3.897841356669339
+        },
+        "median": {
+          "deletion_gap": 6.7867846181016,
+          "insertion_gap": 4.012602440642062
+        },
+        "background": {
+          "deletion_gap": 3.1412254570079123,
+          "insertion_gap": 2.233659500592906
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 1413,
+      "stratum": "attack_correct",
+      "label": 1,
+      "predicted": "anomaly",
+      "probability": 0.9999235272407532,
+      "stability_base_features": {
+        "mean_jaccard": 0.09166666666666667,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.5829170829170829,
+        "min_jaccard": 0.42857142857142855,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "dst_host_same_srv_rate",
+        "dst_host_same_src_port_rate",
+        "service",
+        "root_shell",
+        "num_access_files"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": 0.21567288616720237,
+          "insertion_gap": 2.796226777560893
+        },
+        "median": {
+          "deletion_gap": 5.5744328680003745,
+          "insertion_gap": 6.619475342648329
+        },
+        "background": {
+          "deletion_gap": 1.2132704595083528,
+          "insertion_gap": 1.3609169149479543
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 5110,
+      "stratum": "attack_correct",
+      "label": 1,
+      "predicted": "anomaly",
+      "probability": 0.9999366998672485,
+      "stability_base_features": {
+        "mean_jaccard": 0.05833333333333333,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.48177655677655673,
+        "min_jaccard": 0.25,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "num_compromised"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": 1.5718689266384938,
+          "insertion_gap": 3.1183985109243375
+        },
+        "median": {
+          "deletion_gap": 7.074162790890668,
+          "insertion_gap": 7.200764127798955
+        },
+        "background": {
+          "deletion_gap": 1.8899331799018881,
+          "insertion_gap": 2.4304363812344274
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 18638,
+      "stratum": "attack_correct",
+      "label": 1,
+      "predicted": "anomaly",
+      "probability": 0.9999302625656128,
+      "stability_base_features": {
+        "mean_jaccard": 0.03611111111111111,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.48177655677655673,
+        "min_jaccard": 0.25,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "same_srv_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -0.002559060342506747,
+          "insertion_gap": -2.2293402965420746
+        },
+        "median": {
+          "deletion_gap": 8.174125235682904,
+          "insertion_gap": 3.098718567143269
+        },
+        "background": {
+          "deletion_gap": 2.1484849633982286,
+          "insertion_gap": 0.198383979866116
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 12546,
+      "stratum": "attack_correct",
+      "label": 1,
+      "predicted": "anomaly",
+      "probability": 0.9987512826919556,
+      "stability_base_features": {
+        "mean_jaccard": 0.08055555555555556,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.5495837495837496,
+        "min_jaccard": 0.3333333333333333,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "dst_host_same_srv_rate",
+        "wrong_fragment",
+        "dst_host_same_src_port_rate",
+        "service",
+        "num_compromised"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -2.7440119455904606,
+          "insertion_gap": -2.531193838505304
+        },
+        "median": {
+          "deletion_gap": 4.399207165428273,
+          "insertion_gap": 2.750446730226036
+        },
+        "background": {
+          "deletion_gap": 0.17066764596337602,
+          "insertion_gap": 0.556420675636148
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 10075,
+      "stratum": "attack_correct",
+      "label": 1,
+      "predicted": "anomaly",
+      "probability": 0.9999398589134216,
+      "stability_base_features": {
+        "mean_jaccard": 0.06944444444444445,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.45391079508726573,
+        "min_jaccard": 0.17647058823529413,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "num_compromised"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": 1.5418200557454336,
+          "insertion_gap": 3.284608048826307
+        },
+        "median": {
+          "deletion_gap": 7.269119965672459,
+          "insertion_gap": 6.718941556329995
+        },
+        "background": {
+          "deletion_gap": 1.7892584816288633,
+          "insertion_gap": 2.7663525601658687
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 19978,
+      "stratum": "attack_correct",
+      "label": 1,
+      "predicted": "anomaly",
+      "probability": 0.9999327659606934,
+      "stability_base_features": {
+        "mean_jaccard": 0.05833333333333333,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.48177655677655673,
+        "min_jaccard": 0.25,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "same_srv_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -0.39330360215564397,
+          "insertion_gap": -1.9732305943869237
+        },
+        "median": {
+          "deletion_gap": 7.2468125409578645,
+          "insertion_gap": 2.156930723909931
+        },
+        "background": {
+          "deletion_gap": 1.9424272498658723,
+          "insertion_gap": 0.4550467260963371
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 2079,
+      "stratum": "attack_correct",
+      "label": 1,
+      "predicted": "anomaly",
+      "probability": 0.9998920559883118,
+      "stability_base_features": {
+        "mean_jaccard": 0.05833333333333333,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.45391079508726573,
+        "min_jaccard": 0.17647058823529413,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "num_compromised"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -0.7373619390999018,
+          "insertion_gap": -2.8919294830562827
+        },
+        "median": {
+          "deletion_gap": 7.157293743425377,
+          "insertion_gap": 2.06630957492653
+        },
+        "background": {
+          "deletion_gap": 1.5485798602472434,
+          "insertion_gap": -0.08393412736549877
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 4317,
+      "stratum": "attack_missed",
+      "label": 1,
+      "predicted": "benign",
+      "probability": 0.0006492531974799931,
+      "stability_base_features": {
+        "mean_jaccard": 0.03333333333333333,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.48177655677655673,
+        "min_jaccard": 0.25,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "same_srv_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -1.1011905088332261,
+          "insertion_gap": 0.006321525719040544
+        },
+        "median": {
+          "deletion_gap": 2.1750617332908817,
+          "insertion_gap": 1.8367513729336427
+        },
+        "background": {
+          "deletion_gap": 1.7397638981306989,
+          "insertion_gap": 0.0955741344259986
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 9881,
+      "stratum": "attack_missed",
+      "label": 1,
+      "predicted": "benign",
+      "probability": 0.002894749166443944,
+      "stability_base_features": {
+        "mean_jaccard": 0.05833333333333333,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.45391079508726573,
+        "min_jaccard": 0.17647058823529413,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "num_compromised"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -0.6579786006261208,
+          "insertion_gap": 0.6812272622217197
+        },
+        "median": {
+          "deletion_gap": 2.3293029604888984,
+          "insertion_gap": 2.2187894798234886
+        },
+        "background": {
+          "deletion_gap": 0.34495802652610197,
+          "insertion_gap": 0.19109666349203636
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 17485,
+      "stratum": "attack_missed",
+      "label": 1,
+      "predicted": "benign",
+      "probability": 0.012688337825238705,
+      "stability_base_features": {
+        "mean_jaccard": 0.04722222222222222,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.48177655677655673,
+        "min_jaccard": 0.25,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "dst_host_same_srv_rate",
+        "wrong_fragment",
+        "service",
+        "same_srv_rate",
+        "dst_host_same_src_port_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": 2.933779220748726,
+          "insertion_gap": 2.612933564918655
+        },
+        "median": {
+          "deletion_gap": 7.446065759340111,
+          "insertion_gap": 4.527212545493095
+        },
+        "background": {
+          "deletion_gap": 4.490749102935719,
+          "insertion_gap": 0.6085012425361068
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 17076,
+      "stratum": "attack_missed",
+      "label": 1,
+      "predicted": "benign",
+      "probability": 0.0005955926608294249,
+      "stability_base_features": {
+        "mean_jaccard": 0.03333333333333333,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.45391079508726573,
+        "min_jaccard": 0.17647058823529413,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "service",
+        "dst_host_same_srv_rate",
+        "dst_host_same_src_port_rate",
+        "same_srv_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -1.8433290514521286,
+          "insertion_gap": 1.4207355412473364
+        },
+        "median": {
+          "deletion_gap": 1.1413378319399943,
+          "insertion_gap": 3.1466859129268068
+        },
+        "background": {
+          "deletion_gap": -1.8805132250580772,
+          "insertion_gap": -0.3781181473105657
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 20037,
+      "stratum": "attack_missed",
+      "label": 1,
+      "predicted": "benign",
+      "probability": 0.0046262736432254314,
+      "stability_base_features": {
+        "mean_jaccard": 0.04722222222222222,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.4612637362637363,
+        "min_jaccard": 0.25,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "same_srv_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -2.7919720656277955,
+          "insertion_gap": -4.140670215229793
+        },
+        "median": {
+          "deletion_gap": 0.9030578491076829,
+          "insertion_gap": 2.654430184281087
+        },
+        "background": {
+          "deletion_gap": 1.5435419902650753,
+          "insertion_gap": -0.393580237858008
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 21785,
+      "stratum": "attack_missed",
+      "label": 1,
+      "predicted": "benign",
+      "probability": 0.0004275337851140648,
+      "stability_base_features": {
+        "mean_jaccard": 0.03333333333333333,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.45391079508726573,
+        "min_jaccard": 0.17647058823529413,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "dst_host_same_src_port_rate",
+        "service",
+        "same_srv_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -1.5141109546247105,
+          "insertion_gap": -1.1194288354344377
+        },
+        "median": {
+          "deletion_gap": 1.6020517504834633,
+          "insertion_gap": 0.9411725722664706
+        },
+        "background": {
+          "deletion_gap": -0.2770555420648484,
+          "insertion_gap": -0.3658507827180175
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 8030,
+      "stratum": "attack_missed",
+      "label": 1,
+      "predicted": "benign",
+      "probability": 0.0018007433973252773,
+      "stability_base_features": {
+        "mean_jaccard": 0.05833333333333333,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.48177655677655673,
+        "min_jaccard": 0.25,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "num_compromised"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -1.5999968458437075,
+          "insertion_gap": 2.5427310526264355
+        },
+        "median": {
+          "deletion_gap": 1.274396492689939,
+          "insertion_gap": 4.418393245793227
+        },
+        "background": {
+          "deletion_gap": -1.9254070680890125,
+          "insertion_gap": -0.26117520276673856
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 15147,
+      "stratum": "attack_missed",
+      "label": 1,
+      "predicted": "benign",
+      "probability": 0.00680642481893301,
+      "stability_base_features": {
+        "mean_jaccard": 0.8,
+        "min_jaccard": 0.6666666666666666,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 1.0,
+        "min_jaccard": 1.0,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "is_host_login",
+        "is_guest_login",
+        "num_failed_logins",
+        "dst_host_srv_count",
+        "srv_serror_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -1.223169283678819,
+          "insertion_gap": -0.1744327398733838
+        },
+        "median": {
+          "deletion_gap": 0.8317935124643752,
+          "insertion_gap": 0.7413716037682345
+        },
+        "background": {
+          "deletion_gap": -0.9434959803544452,
+          "insertion_gap": 0.32207777811261207
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 7477,
+      "stratum": "borderline",
+      "label": 0,
+      "predicted": "benign",
+      "probability": 0.015438027679920197,
+      "stability_base_features": {
+        "mean_jaccard": 0.06666666666666668,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.45391079508726573,
+        "min_jaccard": 0.17647058823529413,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "num_compromised"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": 2.7150619537283944,
+          "insertion_gap": 3.129178204012505
+        },
+        "median": {
+          "deletion_gap": 7.072718498321216,
+          "insertion_gap": 5.135230344709973
+        },
+        "background": {
+          "deletion_gap": 2.9749909312023988,
+          "insertion_gap": 0.6733058122563167
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 20261,
+      "stratum": "borderline",
+      "label": 1,
+      "predicted": "anomaly",
+      "probability": 0.022020263597369194,
+      "stability_base_features": {
+        "mean_jaccard": 0.1123015873015873,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.5957375957375958,
+        "min_jaccard": 0.42857142857142855,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "dst_host_same_srv_rate",
+        "dst_host_srv_rerror_rate",
+        "dst_host_rerror_rate",
+        "dst_host_srv_count",
+        "num_compromised"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -3.304340900523994,
+          "insertion_gap": -1.1355087310910053
+        },
+        "median": {
+          "deletion_gap": 1.6373058416001678,
+          "insertion_gap": 3.248938185116831
+        },
+        "background": {
+          "deletion_gap": -2.3950002922958498,
+          "insertion_gap": 0.3217491948662141
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 6825,
+      "stratum": "borderline",
+      "label": 1,
+      "predicted": "anomaly",
+      "probability": 0.01845446601510048,
+      "stability_base_features": {
+        "mean_jaccard": 0.09166666666666667,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.6456876456876457,
+        "min_jaccard": 0.5384615384615384,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "dst_host_same_srv_rate",
+        "dst_host_rerror_rate",
+        "dst_host_srv_rerror_rate",
+        "dst_bytes",
+        "num_compromised"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": 1.5234461786892615,
+          "insertion_gap": -0.7744888450256147
+        },
+        "median": {
+          "deletion_gap": 0.6350800168014383,
+          "insertion_gap": 0.8109299964615533
+        },
+        "background": {
+          "deletion_gap": 0.06731854106039659,
+          "insertion_gap": -2.4882998508819587
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 15565,
+      "stratum": "borderline",
+      "label": 1,
+      "predicted": "benign",
+      "probability": 0.01570970192551613,
+      "stability_base_features": {
+        "mean_jaccard": 0.05555555555555556,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.48177655677655673,
+        "min_jaccard": 0.25,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "num_compromised"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -2.6141397218274784,
+          "insertion_gap": -2.8234140117964945
+        },
+        "median": {
+          "deletion_gap": 0.9044365270725199,
+          "insertion_gap": 1.154139684236874
+        },
+        "background": {
+          "deletion_gap": -0.08339144549911925,
+          "insertion_gap": -0.5588309737969787
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 7561,
+      "stratum": "borderline",
+      "label": 1,
+      "predicted": "anomaly",
+      "probability": 0.024647681042551994,
+      "stability_base_features": {
+        "mean_jaccard": 0.08888888888888888,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.6388611388611389,
+        "min_jaccard": 0.42857142857142855,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "dst_host_same_srv_rate",
+        "dst_host_same_src_port_rate",
+        "service",
+        "dst_host_srv_count",
+        "num_access_files"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": 3.4487556773929775,
+          "insertion_gap": 2.863794925068307
+        },
+        "median": {
+          "deletion_gap": 5.274872467918611,
+          "insertion_gap": 5.096707104248747
+        },
+        "background": {
+          "deletion_gap": 1.992961007500881,
+          "insertion_gap": 3.6107294557654477
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 8286,
+      "stratum": "borderline",
+      "label": 0,
+      "predicted": "anomaly",
+      "probability": 0.018852882087230682,
+      "stability_base_features": {
+        "mean_jaccard": 0.05555555555555556,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.45391079508726573,
+        "min_jaccard": 0.17647058823529413,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "num_compromised",
+        "dst_host_same_src_port_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -5.339862374868259,
+          "insertion_gap": -3.0520945830040453
+        },
+        "median": {
+          "deletion_gap": 0.49305157966438395,
+          "insertion_gap": 0.2555622289159851
+        },
+        "background": {
+          "deletion_gap": -3.9549138936810615,
+          "insertion_gap": -5.290732153787344
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 21601,
+      "stratum": "borderline",
+      "label": 0,
+      "predicted": "anomaly",
+      "probability": 0.018270010128617287,
+      "stability_base_features": {
+        "mean_jaccard": 1.0,
+        "min_jaccard": 1.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.890909090909091,
+        "min_jaccard": 0.8181818181818182,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "is_host_login",
+        "hot",
+        "src_bytes",
+        "dst_host_diff_srv_rate",
+        "dst_host_rerror_rate"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": 1.7585251807490843,
+          "insertion_gap": -3.227066817530508
+        },
+        "median": {
+          "deletion_gap": 2.631779727124137,
+          "insertion_gap": -2.195324741562704
+        },
+        "background": {
+          "deletion_gap": 1.6081699507778082,
+          "insertion_gap": -3.8994480185672495
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 20281,
+      "stratum": "borderline",
+      "label": 0,
+      "predicted": "anomaly",
+      "probability": 0.020086374133825302,
+      "stability_base_features": {
+        "mean_jaccard": 0.05833333333333333,
+        "min_jaccard": 0.0,
+        "runs": 5,
+        "k": 5
+      },
+      "stability_cells": {
+        "mean_jaccard": 0.45391079508726573,
+        "min_jaccard": 0.17647058823529413,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "wrong_fragment",
+        "dst_host_same_srv_rate",
+        "service",
+        "dst_host_same_src_port_rate",
+        "num_compromised"
+      ],
+      "curves": {
+        "mean": {
+          "deletion_gap": -4.48376229740198,
+          "insertion_gap": -3.8237165040776144
+        },
+        "median": {
+          "deletion_gap": -0.09907190549521605,
+          "insertion_gap": -0.2945401654387112
+        },
+        "background": {
+          "deletion_gap": -3.679773115563057,
+          "insertion_gap": -5.220498949610907
+        }
+      },
+      "status": "ok"
+    }
+  ]
+}
