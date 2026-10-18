@@ -73,6 +73,9 @@ class CNNExplainer:
         n_background: int = BACKGROUND_SAMPLES,
         random_state: int = 42,
         cache_dir: str | Path | None = None,
+        nsamples: int = 200,
+        rseed: int | None = None,
+        local_smoothing: float = 0.0,
     ) -> None:
         if algorithm not in ("gradient", "deep"):
             raise ValueError(f"algorithm must be 'gradient' or 'deep', got {algorithm!r}")
@@ -83,7 +86,15 @@ class CNNExplainer:
         self.random_state = random_state
         self.cache_dir = Path(cache_dir) if cache_dir is not None else Path(detector.model_dir)
 
+        # GradientExplainer sampling: ``nsamples`` background/interpolation
+        # draws per explanation; ``rseed`` fixes them (None = fresh draws on
+        # every call, which is what repeated-run stability measures).
+        self.nsamples = nsamples
+        self.rseed = rseed
+        self.local_smoothing = local_smoothing
+
         self._background: np.ndarray | None = None
+        self._background_source: str = "uninitialised"
         self._explainer: Any = None
 
     @property
@@ -113,18 +124,17 @@ class CNNExplainer:
         )
 
     def _scale_batch(self, feature_dicts: list[dict[str, float]]) -> np.ndarray:
-        """Scale a batch of raw feature dicts the same way
-        ``CNNDetector.predict_features`` scales a single one."""
-        self.detector._ensure_loaded()
-        cols = self.detector._feature_columns
-        mean = self.detector._scaler_mean
-        scale = self.detector._scaler_scale
-
-        raw = np.array(
-            [[float(fd.get(col, 0.0)) for col in cols] for fd in feature_dicts],
-            dtype=np.float64,
-        )
-        scaled = (raw - mean) / scale
+        """Scale a batch of raw feature dicts with the detector's own
+        preprocessing (``CNNDetector.raw_matrix`` + ``scale_batch``), so the
+        explainer can never see a differently transformed input (issue #136)."""
+        detector = self.detector
+        if hasattr(detector, "scale_batch") and hasattr(detector, "raw_matrix"):
+            return detector.scale_batch(detector.raw_matrix(feature_dicts))
+        # Duck-typed detectors without the shared helpers (tests, old pickles).
+        detector._ensure_loaded()
+        cols = detector._feature_columns
+        raw = np.array([[float(fd.get(col, 0.0)) for col in cols] for fd in feature_dicts], dtype=np.float64)
+        scaled = (raw - detector._scaler_mean) / detector._scaler_scale
         return np.nan_to_num(scaled, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
 
     def _ensure_background(
@@ -139,8 +149,10 @@ class CNNExplainer:
         if background is not None:
             arr = background if isinstance(background, np.ndarray) else self._scale_batch(background)
             arr = arr.astype(np.float32)
+            self._background_source = "explicit"
         elif self.background_cache_path.exists():
             arr = np.load(self.background_cache_path)
+            self._background_source = f"cache:{self.background_cache_path.name}"
             logger.info(
                 "Loaded cached SHAP background (%d samples) from %s",
                 arr.shape[0],
@@ -148,6 +160,7 @@ class CNNExplainer:
             )
         else:
             arr = self._synthesize_background(n_features)
+            self._background_source = "synthetic_standard_normal"
 
         if arr.ndim != 2 or arr.shape[1] != n_features:
             raise ValueError(
@@ -190,7 +203,7 @@ class CNNExplainer:
         if self.algorithm == "deep":
             self._explainer = shap.DeepExplainer(model, bg_tensor)
         else:
-            self._explainer = shap.GradientExplainer(model, bg_tensor)
+            self._explainer = shap.GradientExplainer(model, bg_tensor, local_smoothing=self.local_smoothing)
 
         logger.info(
             "SHAP %s explainer initialised for CNNDetector (%d background samples, %d features)",
@@ -222,7 +235,10 @@ class CNNExplainer:
         x_tensor = torch.tensor(x_scaled, dtype=torch.float32).reshape(
             x_scaled.shape[0], 1, x_scaled.shape[1]
         )
-        raw = self._explainer.shap_values(x_tensor)
+        if self.algorithm == "gradient":
+            raw = self._explainer.shap_values(x_tensor, nsamples=self.nsamples, rseed=self.rseed)
+        else:
+            raw = self._explainer.shap_values(x_tensor)
 
         if isinstance(raw, list):
             raw = raw[0]
@@ -283,6 +299,68 @@ class CNNExplainer:
             )
             for i in order
         ]
+
+
+    def config(self) -> dict[str, Any]:
+        """Explainer identifier and configuration, for provenance records."""
+        return {
+            "algorithm": self.algorithm,
+            "nsamples": self.nsamples if self.algorithm == "gradient" else None,
+            "rseed": self.rseed,
+            "local_smoothing": self.local_smoothing,
+            "n_background": None if self._background is None else int(self._background.shape[0]),
+            "background_source": self._background_source,
+        }
+
+    def explain_with_provenance(
+        self,
+        features: dict[str, float],
+        top_n: int = DEFAULT_TOP_N,
+        evaluation_context: str = "live_inference",
+    ) -> tuple[list["FeatureAttribution"], Any]:
+        """Like :meth:`explain_features`, plus an :class:`ExplanationProvenance`.
+
+        Never raises: an explainer failure yields ``([], provenance)`` with
+        ``status="failed"`` and the reason, so it can't be mistaken for
+        evidence that no feature mattered.
+        """
+        from src.models.threat_classification import (
+            ExplanationProvenance,
+            ExplanationStatus,
+            ModelFamily,
+            hash_model_input,
+        )
+
+        detector = self.detector
+        name = "shap.GradientExplainer" if self.algorithm == "gradient" else "shap.DeepExplainer"
+        try:
+            detector._ensure_loaded()
+            input_hash = hash_model_input(self._scale_batch([features])[0])
+        except Exception as exc:  # noqa: BLE001
+            input_hash = None
+            logger.debug("could not hash explanation input: %s", exc)
+        common = dict(
+            model_family=ModelFamily.CNN_CICIDS2017,
+            model_version="v1.0",
+            checkpoint_sha256=getattr(detector, "checkpoint_sha256", None),
+            input_hash=input_hash,
+            feature_names=list(getattr(detector, "_feature_columns", [])),
+            explainer=name,
+            evaluation_context=evaluation_context,
+        )
+        try:
+            attributions = self.explain_features(features, top_n=top_n)
+        except Exception as exc:  # noqa: BLE001 - explanation failure is reported, not raised
+            logger.warning("SHAP explanation failed: %s", exc)
+            return [], ExplanationProvenance(
+                status=ExplanationStatus.FAILED,
+                failure_reason=f"{type(exc).__name__}: {exc}",
+                explainer_config=self.config(),
+                **common,
+            )
+        return attributions, ExplanationProvenance(
+            status=ExplanationStatus.OK, explainer_config=self.config(), **common
+        )
 
 
 # --------------------------------------------------------------------------- #

@@ -1,0 +1,1084 @@
+{
+  "per_sample": [
+    {
+      "index": 186088,
+      "stratum": "benign_correct",
+      "label": 0,
+      "predicted": "benign",
+      "probability": 5.977947536250924e-17,
+      "logit": -37.35586929321289,
+      "probability_saturated": true,
+      "stability": {
+        "mean_jaccard": 0.3634920634920634,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "Fwd IAT Mean",
+        "Bwd Packet Length Std",
+        "Packet Length Variance",
+        "Fwd IAT Min",
+        "Bwd Packet Length Mean",
+        "Flow IAT Std",
+        "Packet Length Std",
+        "Fwd Packet Length Min",
+        "Fwd IAT Std",
+        "Bwd Packet Length Min"
+      ],
+      "curves": {
+        "mean/logit": {
+          "deletion_gap": 15.92633561515808,
+          "insertion_gap": -18.242517537236214
+        },
+        "mean/probability": {
+          "deletion_gap": -2.3438584406676455e-11,
+          "insertion_gap": 0.00343717297913948
+        },
+        "median/logit": {
+          "deletion_gap": 1.1869398748874644,
+          "insertion_gap": -4.522818218261001
+        },
+        "median/probability": {
+          "deletion_gap": -0.007676586912679029,
+          "insertion_gap": 0.019351229430775274
+        },
+        "background/logit": {
+          "deletion_gap": 2.2968168861150673,
+          "insertion_gap": -11.150523662012816
+        },
+        "background/probability": {
+          "deletion_gap": -0.01540598867147458,
+          "insertion_gap": 0.01196381851569972
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 37824,
+      "stratum": "benign_correct",
+      "label": 0,
+      "predicted": "benign",
+      "probability": 3.576611576488345e-07,
+      "logit": -14.843679428100586,
+      "probability_saturated": true,
+      "stability": {
+        "mean_jaccard": 0.43058608058608056,
+        "min_jaccard": 0.25,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "Init_Win_bytes_backward",
+        "Bwd Packet Length Std",
+        "Bwd Packet Length Mean",
+        "Max Packet Length",
+        "Packet Length Mean",
+        "URG Flag Count",
+        "Destination Port",
+        "Average Packet Size",
+        "Flow Duration",
+        "Packet Length Std"
+      ],
+      "curves": {
+        "mean/logit": {
+          "deletion_gap": -29.08620368766786,
+          "insertion_gap": -9.857750316619871
+        },
+        "mean/probability": {
+          "deletion_gap": -1.7153188203167247e-08,
+          "insertion_gap": 7.829803472247931e-10
+        },
+        "median/logit": {
+          "deletion_gap": 1.3150416669845573,
+          "insertion_gap": 0.42069834828376784
+        },
+        "median/probability": {
+          "deletion_gap": 0.08386821162506741,
+          "insertion_gap": 0.00014603977968785653
+        },
+        "background/logit": {
+          "deletion_gap": -0.3745676238536859,
+          "insertion_gap": 2.242758014583586
+        },
+        "background/probability": {
+          "deletion_gap": 0.03214201282691753,
+          "insertion_gap": 0.04547517243390009
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 277526,
+      "stratum": "benign_correct",
+      "label": 0,
+      "predicted": "benign",
+      "probability": 3.28959300891182e-18,
+      "logit": -40.255767822265625,
+      "probability_saturated": true,
+      "stability": {
+        "mean_jaccard": 0.23288982259570495,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "Flow Duration",
+        "Destination Port",
+        "Flow IAT Std",
+        "Fwd Packet Length Max",
+        "Flow Packets/s",
+        "Max Packet Length",
+        "Packet Length Variance",
+        "Bwd IAT Total",
+        "Bwd IAT Mean",
+        "Init_Win_bytes_forward"
+      ],
+      "curves": {
+        "mean/logit": {
+          "deletion_gap": -7.445676250457758,
+          "insertion_gap": 6.719940883636468
+        },
+        "mean/probability": {
+          "deletion_gap": -6.213473069394126e-10,
+          "insertion_gap": 8.241472970738073e-08
+        },
+        "median/logit": {
+          "deletion_gap": 15.570674173235899,
+          "insertion_gap": 14.617507296562202
+        },
+        "median/probability": {
+          "deletion_gap": 0.006326195450548244,
+          "insertion_gap": 0.011452538811288715
+        },
+        "background/logit": {
+          "deletion_gap": 4.276021142315862,
+          "insertion_gap": 5.0667794332504315
+        },
+        "background/probability": {
+          "deletion_gap": 0.001370267009167092,
+          "insertion_gap": 0.01574973638500765
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 328212,
+      "stratum": "benign_correct",
+      "label": 0,
+      "predicted": "benign",
+      "probability": 9.35362700252108e-10,
+      "logit": -20.79008674621582,
+      "probability_saturated": true,
+      "stability": {
+        "mean_jaccard": 0.26486928104575164,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "Bwd Packet Length Std",
+        "Init_Win_bytes_forward",
+        "Bwd Packet Length Max",
+        "Fwd IAT Std",
+        "Flow IAT Std",
+        "Subflow Fwd Bytes",
+        "Subflow Fwd Packets",
+        "Packet Length Std",
+        "Fwd IAT Total",
+        "Average Packet Size"
+      ],
+      "curves": {
+        "mean/logit": {
+          "deletion_gap": -16.18595170491934,
+          "insertion_gap": 0.07570267701148481
+        },
+        "mean/probability": {
+          "deletion_gap": -0.015209165118729717,
+          "insertion_gap": 0.0012203056230956077
+        },
+        "median/logit": {
+          "deletion_gap": 6.696316012024873,
+          "insertion_gap": 10.686135730743406
+        },
+        "median/probability": {
+          "deletion_gap": -0.020016294725181183,
+          "insertion_gap": 0.004259241089042187
+        },
+        "background/logit": {
+          "deletion_gap": 2.229856249052286,
+          "insertion_gap": -4.515391191971304
+        },
+        "background/probability": {
+          "deletion_gap": 0.0742781476634975,
+          "insertion_gap": 0.013595333006879873
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 295274,
+      "stratum": "benign_misclassified",
+      "label": 0,
+      "predicted": "attack",
+      "probability": 0.00011580223370056109,
+      "logit": -9.06351089477539,
+      "probability_saturated": false,
+      "stability": {
+        "mean_jaccard": 0.27913165266106443,
+        "min_jaccard": 0.17647058823529413,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "Average Packet Size",
+        "Flow Duration",
+        "Init_Win_bytes_forward",
+        "Fwd IAT Std",
+        "Fwd IAT Mean",
+        "Flow IAT Max",
+        "Down/Up Ratio",
+        "Subflow Fwd Bytes",
+        "Idle Mean",
+        "Bwd IAT Max"
+      ],
+      "curves": {
+        "mean/logit": {
+          "deletion_gap": 65.5830617530346,
+          "insertion_gap": -26.396390604913236
+        },
+        "mean/probability": {
+          "deletion_gap": 0.023574259445293344,
+          "insertion_gap": -0.0073571280836619
+        },
+        "median/logit": {
+          "deletion_gap": 7.848593849301338,
+          "insertion_gap": 14.758215960502623
+        },
+        "median/probability": {
+          "deletion_gap": 0.004967178797129421,
+          "insertion_gap": 0.618396454427345
+        },
+        "background/logit": {
+          "deletion_gap": 23.431846445375676,
+          "insertion_gap": 15.982184740531446
+        },
+        "background/probability": {
+          "deletion_gap": -0.031725547330785156,
+          "insertion_gap": 0.2955916970424189
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 84477,
+      "stratum": "benign_misclassified",
+      "label": 0,
+      "predicted": "attack",
+      "probability": 0.00023416797311689704,
+      "logit": -8.359237670898438,
+      "probability_saturated": false,
+      "stability": {
+        "mean_jaccard": 0.4027203188967895,
+        "min_jaccard": 0.17647058823529413,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "Init_Win_bytes_forward",
+        "Bwd Packet Length Min",
+        "Fwd IAT Std",
+        "Init_Win_bytes_backward",
+        "Fwd IAT Mean",
+        "Flow IAT Std",
+        "Bwd Packet Length Std",
+        "Bwd Packet Length Mean",
+        "Subflow Fwd Bytes",
+        "Min Packet Length"
+      ],
+      "curves": {
+        "mean/logit": {
+          "deletion_gap": 6.335015228629111,
+          "insertion_gap": -9.813165162086484
+        },
+        "mean/probability": {
+          "deletion_gap": 0.040099215775784514,
+          "insertion_gap": -0.0001729056470149065
+        },
+        "median/logit": {
+          "deletion_gap": -1.4575414738655113,
+          "insertion_gap": 9.734502199172972
+        },
+        "median/probability": {
+          "deletion_gap": -0.047755640513269415,
+          "insertion_gap": 0.34195637620209596
+        },
+        "background/logit": {
+          "deletion_gap": 8.562164176243542,
+          "insertion_gap": 14.75757520857453
+        },
+        "background/probability": {
+          "deletion_gap": 0.038987125777118506,
+          "insertion_gap": 0.17517418056487596
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 38903,
+      "stratum": "benign_misclassified",
+      "label": 0,
+      "predicted": "attack",
+      "probability": 0.00018044578023639014,
+      "logit": -8.61989974975586,
+      "probability_saturated": false,
+      "stability": {
+        "mean_jaccard": 0.26908891761832937,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "Init_Win_bytes_forward",
+        "Fwd IAT Std",
+        "Fwd IAT Mean",
+        "Bwd Packet Length Max",
+        "Total Length of Fwd Packets",
+        "Fwd IAT Total",
+        "Bwd IAT Total",
+        "Average Packet Size",
+        "Fwd Packet Length Max",
+        "Down/Up Ratio"
+      ],
+      "curves": {
+        "mean/logit": {
+          "deletion_gap": 40.48807028865814,
+          "insertion_gap": 10.609926229953764
+        },
+        "mean/probability": {
+          "deletion_gap": 0.026936526189300335,
+          "insertion_gap": -0.04941586117706084
+        },
+        "median/logit": {
+          "deletion_gap": 1.4874956903457655,
+          "insertion_gap": 4.180443177849055
+        },
+        "median/probability": {
+          "deletion_gap": -0.06054802916540336,
+          "insertion_gap": 0.13312949847846
+        },
+        "background/logit": {
+          "deletion_gap": 13.466278847956659,
+          "insertion_gap": 8.645351349675657
+        },
+        "background/probability": {
+          "deletion_gap": -0.03653079341489748,
+          "insertion_gap": 0.07816193733081991
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 223344,
+      "stratum": "benign_misclassified",
+      "label": 0,
+      "predicted": "attack",
+      "probability": 0.00029958663841748735,
+      "logit": -8.112807273864746,
+      "probability_saturated": false,
+      "stability": {
+        "mean_jaccard": 0.31810852546146656,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "Flow IAT Std",
+        "Flow IAT Mean",
+        "Flow IAT Max",
+        "Fwd IAT Std",
+        "Down/Up Ratio",
+        "Bwd Packet Length Min",
+        "Fwd IAT Mean",
+        "Bwd IAT Min",
+        "Flow Duration",
+        "Min Packet Length"
+      ],
+      "curves": {
+        "mean/logit": {
+          "deletion_gap": 23.50944236049056,
+          "insertion_gap": 12.39502199745177
+        },
+        "mean/probability": {
+          "deletion_gap": 0.055434784696943726,
+          "insertion_gap": -7.677147737017079e-07
+        },
+        "median/logit": {
+          "deletion_gap": 1.843828855514527,
+          "insertion_gap": -2.1485460839271546
+        },
+        "median/probability": {
+          "deletion_gap": 0.1050029547194869,
+          "insertion_gap": -0.01881425775988441
+        },
+        "background/logit": {
+          "deletion_gap": 10.74190947683454,
+          "insertion_gap": 2.5663343264698995
+        },
+        "background/probability": {
+          "deletion_gap": 0.08000074564591614,
+          "insertion_gap": -0.03004589356970644
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 304961,
+      "stratum": "attack_correct",
+      "label": 1,
+      "predicted": "attack",
+      "probability": 0.9959743857227696,
+      "logit": 5.511044025421143,
+      "probability_saturated": false,
+      "stability": {
+        "mean_jaccard": 0.446978021978022,
+        "min_jaccard": 0.25,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "Init_Win_bytes_forward",
+        "Fwd IAT Std",
+        "Fwd IAT Mean",
+        "Flow IAT Std",
+        "Subflow Fwd Packets",
+        "Bwd Packet Length Min",
+        "Bwd Packet Length Std",
+        "Bwd IAT Max",
+        "Flow IAT Mean",
+        "Init_Win_bytes_backward"
+      ],
+      "curves": {
+        "mean/logit": {
+          "deletion_gap": 20.60492506533862,
+          "insertion_gap": 34.3048302154541
+        },
+        "mean/probability": {
+          "deletion_gap": 0.030502892135995135,
+          "insertion_gap": 0.4495789186678026
+        },
+        "median/logit": {
+          "deletion_gap": -5.749880164504052,
+          "insertion_gap": 11.675981306314467
+        },
+        "median/probability": {
+          "deletion_gap": 0.03199658198425709,
+          "insertion_gap": 0.41638206111172227
+        },
+        "background/logit": {
+          "deletion_gap": 5.654643249291183,
+          "insertion_gap": 21.288332214927674
+        },
+        "background/probability": {
+          "deletion_gap": 0.06557491980549074,
+          "insertion_gap": 0.3716784920630357
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 217982,
+      "stratum": "attack_correct",
+      "label": 1,
+      "predicted": "attack",
+      "probability": 0.9999817822240229,
+      "logit": 10.913094520568848,
+      "probability_saturated": false,
+      "stability": {
+        "mean_jaccard": 0.24452552951004963,
+        "min_jaccard": 0.05263157894736842,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "Init_Win_bytes_forward",
+        "Subflow Fwd Bytes",
+        "Bwd Packet Length Min",
+        "Active Min",
+        "Min Packet Length",
+        "Fwd Packet Length Max",
+        "Fwd Packet Length Min",
+        "Fwd Packet Length Mean",
+        "Down/Up Ratio",
+        "Bwd Packet Length Std"
+      ],
+      "curves": {
+        "mean/logit": {
+          "deletion_gap": -9.45667858472466,
+          "insertion_gap": 17.704232899188998
+        },
+        "mean/probability": {
+          "deletion_gap": 0.0720927894066027,
+          "insertion_gap": 0.058758035152455035
+        },
+        "median/logit": {
+          "deletion_gap": 6.071812945127489,
+          "insertion_gap": 11.17183211028576
+        },
+        "median/probability": {
+          "deletion_gap": 0.22652102555189996,
+          "insertion_gap": 0.39715140445211483
+        },
+        "background/logit": {
+          "deletion_gap": 6.735272851419449,
+          "insertion_gap": 13.104699229717253
+        },
+        "background/probability": {
+          "deletion_gap": 0.09221365509100324,
+          "insertion_gap": 0.2281918423804738
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 333880,
+      "stratum": "attack_correct",
+      "label": 1,
+      "predicted": "attack",
+      "probability": 0.9999999993474711,
+      "logit": 21.150165557861328,
+      "probability_saturated": true,
+      "stability": {
+        "mean_jaccard": 0.5897435897435896,
+        "min_jaccard": 0.5384615384615384,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "Bwd Packet Length Std",
+        "Fwd IAT Std",
+        "Fwd IAT Max",
+        "Bwd Packet Length Max",
+        "Flow IAT Std",
+        "Flow IAT Mean",
+        "Flow Duration",
+        "Max Packet Length",
+        "Fwd IAT Mean",
+        "Bwd Packet Length Mean"
+      ],
+      "curves": {
+        "mean/logit": {
+          "deletion_gap": -1.4267209573090085,
+          "insertion_gap": 9.566376620173457
+        },
+        "mean/probability": {
+          "deletion_gap": 0.13719175706646922,
+          "insertion_gap": -0.15620218950849812
+        },
+        "median/logit": {
+          "deletion_gap": 2.5867432661652554,
+          "insertion_gap": 4.1741188978850845
+        },
+        "median/probability": {
+          "deletion_gap": 0.22626436630135785,
+          "insertion_gap": 0.004576672720905672
+        },
+        "background/logit": {
+          "deletion_gap": 0.5355091070532829,
+          "insertion_gap": 4.334120168924331
+        },
+        "background/probability": {
+          "deletion_gap": 0.23006002244921192,
+          "insertion_gap": 0.009093243552536212
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 54486,
+      "stratum": "attack_correct",
+      "label": 1,
+      "predicted": "attack",
+      "probability": 0.9999907219652149,
+      "logit": 11.587851524353027,
+      "probability_saturated": false,
+      "stability": {
+        "mean_jaccard": 0.2431085254614666,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "Init_Win_bytes_forward",
+        "Subflow Fwd Bytes",
+        "URG Flag Count",
+        "Init_Win_bytes_backward",
+        "Bwd Packet Length Std",
+        "Total Length of Fwd Packets",
+        "Active Min",
+        "Bwd Packet Length Min",
+        "Bwd Packet Length Max",
+        "Bwd Packets/s"
+      ],
+      "curves": {
+        "mean/logit": {
+          "deletion_gap": 10.915559697151188,
+          "insertion_gap": 11.981980331659308
+        },
+        "mean/probability": {
+          "deletion_gap": 0.04207128669657295,
+          "insertion_gap": -0.029478400899983145
+        },
+        "median/logit": {
+          "deletion_gap": 5.891521992981433,
+          "insertion_gap": -1.7572569289803508
+        },
+        "median/probability": {
+          "deletion_gap": 0.16481067762658258,
+          "insertion_gap": -0.28108701163998
+        },
+        "background/logit": {
+          "deletion_gap": 5.921380367964506,
+          "insertion_gap": 8.881885876190655
+        },
+        "background/probability": {
+          "deletion_gap": 0.0739060156680777,
+          "insertion_gap": 0.06318454053682238
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 321691,
+      "stratum": "attack_missed",
+      "label": 1,
+      "predicted": "benign",
+      "probability": 6.931345625761554e-38,
+      "logit": -85.56217956542969,
+      "probability_saturated": true,
+      "stability": {
+        "mean_jaccard": 0.22185979655019902,
+        "min_jaccard": 0.05263157894736842,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "Fwd IAT Mean",
+        "Bwd Packet Length Std",
+        "Bwd Packet Length Mean",
+        "ACK Flag Count",
+        "Fwd IAT Min",
+        "Packet Length Mean",
+        "Subflow Fwd Bytes",
+        "PSH Flag Count",
+        "Flow IAT Std",
+        "Flow IAT Max"
+      ],
+      "curves": {
+        "mean/logit": {
+          "deletion_gap": -50.80244110488891,
+          "insertion_gap": -44.594206356048595
+        },
+        "mean/probability": {
+          "deletion_gap": -1.3375967000683886e-12,
+          "insertion_gap": -6.073534841721795e-08
+        },
+        "median/logit": {
+          "deletion_gap": 23.59389170968533,
+          "insertion_gap": 46.11318995952607
+        },
+        "median/probability": {
+          "deletion_gap": -0.004300799927399845,
+          "insertion_gap": 7.81003746237463e-05
+        },
+        "background/logit": {
+          "deletion_gap": 10.335573226618763,
+          "insertion_gap": 20.475064283692845
+        },
+        "background/probability": {
+          "deletion_gap": 0.15455089871261118,
+          "insertion_gap": 0.010409365970293405
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 2716,
+      "stratum": "attack_missed",
+      "label": 1,
+      "predicted": "benign",
+      "probability": 2.2839066082755362e-08,
+      "logit": -17.59479331970215,
+      "probability_saturated": true,
+      "stability": {
+        "mean_jaccard": 0.23468720821661998,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "Fwd Packet Length Max",
+        "Fwd Packet Length Std",
+        "Bwd Packet Length Mean",
+        "Subflow Fwd Bytes",
+        "Fwd Packet Length Mean",
+        "Down/Up Ratio",
+        "Bwd Packet Length Std",
+        "Max Packet Length",
+        "Bwd IAT Total",
+        "Bwd Packet Length Max"
+      ],
+      "curves": {
+        "mean/logit": {
+          "deletion_gap": -19.075938740432257,
+          "insertion_gap": 13.210402655720713
+        },
+        "mean/probability": {
+          "deletion_gap": -0.005936389977365564,
+          "insertion_gap": 0.011722004528245122
+        },
+        "median/logit": {
+          "deletion_gap": 7.388338324904442,
+          "insertion_gap": 49.08392817234993
+        },
+        "median/probability": {
+          "deletion_gap": -0.018880111980108083,
+          "insertion_gap": 0.022857959191482813
+        },
+        "background/logit": {
+          "deletion_gap": 9.501920131349564,
+          "insertion_gap": 22.575454332506652
+        },
+        "background/probability": {
+          "deletion_gap": 0.20894820831564498,
+          "insertion_gap": 0.033719008334582745
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 304844,
+      "stratum": "attack_missed",
+      "label": 1,
+      "predicted": "benign",
+      "probability": 2.942169046557441e-23,
+      "logit": -51.88031005859375,
+      "probability_saturated": true,
+      "stability": {
+        "mean_jaccard": 0.4169413919413919,
+        "min_jaccard": 0.25,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "Min Packet Length",
+        "Fwd Packet Length Min",
+        "Bwd Packet Length Min",
+        "Bwd Packet Length Std",
+        "Packet Length Mean",
+        "Fwd IAT Std",
+        "Flow IAT Std",
+        "Bwd Packet Length Max",
+        "Average Packet Size",
+        "Fwd IAT Mean"
+      ],
+      "curves": {
+        "mean/logit": {
+          "deletion_gap": 0.883065917491912,
+          "insertion_gap": 5.266008070945745
+        },
+        "mean/probability": {
+          "deletion_gap": 0.012920088575761768,
+          "insertion_gap": 0.0007460304898215808
+        },
+        "median/logit": {
+          "deletion_gap": 17.96783658850193,
+          "insertion_gap": 23.976406303405767
+        },
+        "median/probability": {
+          "deletion_gap": 0.09179708977315881,
+          "insertion_gap": 0.0014902734975730247
+        },
+        "background/logit": {
+          "deletion_gap": 7.043293857955945,
+          "insertion_gap": -0.029289421051743147
+        },
+        "background/probability": {
+          "deletion_gap": -0.023782626640084903,
+          "insertion_gap": 0.04655522476902574
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 359300,
+      "stratum": "attack_missed",
+      "label": 1,
+      "predicted": "benign",
+      "probability": 8.513034902759614e-21,
+      "logit": -46.21268844604492,
+      "probability_saturated": true,
+      "stability": {
+        "mean_jaccard": 0.31810852546146656,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "Init_Win_bytes_backward",
+        "Fwd IAT Mean",
+        "SYN Flag Count",
+        "Fwd IAT Std",
+        "Flow IAT Max",
+        "Fwd PSH Flags",
+        "Subflow Fwd Bytes",
+        "Fwd IAT Max",
+        "Fwd Packet Length Mean",
+        "Fwd IAT Min"
+      ],
+      "curves": {
+        "mean/logit": {
+          "deletion_gap": 12.024314726948738,
+          "insertion_gap": -15.447798226356507
+        },
+        "mean/probability": {
+          "deletion_gap": -0.010118942898477368,
+          "insertion_gap": 0.0052541017743150675
+        },
+        "median/logit": {
+          "deletion_gap": 17.874428374052048,
+          "insertion_gap": 18.886387229800224
+        },
+        "median/probability": {
+          "deletion_gap": 0.047961683942601585,
+          "insertion_gap": 0.0468670009856772
+        },
+        "background/logit": {
+          "deletion_gap": 10.518035754239563,
+          "insertion_gap": 12.397844767999644
+        },
+        "background/probability": {
+          "deletion_gap": 0.07322999380440265,
+          "insertion_gap": 0.02761768830246558
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 187359,
+      "stratum": "borderline",
+      "label": 0,
+      "predicted": "benign",
+      "probability": 5.424370533996089e-06,
+      "logit": -12.124603271484375,
+      "probability_saturated": false,
+      "stability": {
+        "mean_jaccard": 0.2196889282028601,
+        "min_jaccard": 0.05263157894736842,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "Bwd Packet Length Std",
+        "Bwd Packet Length Mean",
+        "Flow IAT Std",
+        "Bwd IAT Total",
+        "Packet Length Mean",
+        "URG Flag Count",
+        "Flow IAT Mean",
+        "ACK Flag Count",
+        "Bwd IAT Max",
+        "Fwd Packet Length Max"
+      ],
+      "curves": {
+        "mean/logit": {
+          "deletion_gap": 1.169668180465699,
+          "insertion_gap": 8.39140736103058
+        },
+        "mean/probability": {
+          "deletion_gap": 0.0003117862565950036,
+          "insertion_gap": 3.6054509144900493e-07
+        },
+        "median/logit": {
+          "deletion_gap": 5.189537599325179,
+          "insertion_gap": 4.807199223756788
+        },
+        "median/probability": {
+          "deletion_gap": -0.00585408175262947,
+          "insertion_gap": -0.00011498019663935821
+        },
+        "background/logit": {
+          "deletion_gap": 2.8999601063728377,
+          "insertion_gap": 7.321590856611735
+        },
+        "background/probability": {
+          "deletion_gap": -0.02564430864704703,
+          "insertion_gap": 0.02991942215773835
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 230264,
+      "stratum": "borderline",
+      "label": 0,
+      "predicted": "attack",
+      "probability": 7.181964093582268e-05,
+      "logit": -9.541280746459961,
+      "probability_saturated": false,
+      "stability": {
+        "mean_jaccard": 0.3767399267399268,
+        "min_jaccard": 0.25,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "Flow IAT Std",
+        "Fwd IAT Std",
+        "Flow IAT Max",
+        "Fwd IAT Mean",
+        "Flow IAT Mean",
+        "Bwd IAT Min",
+        "Bwd IAT Max",
+        "Bwd Packet Length Std",
+        "Down/Up Ratio",
+        "Init_Win_bytes_backward"
+      ],
+      "curves": {
+        "mean/logit": {
+          "deletion_gap": 9.9591214082241,
+          "insertion_gap": 5.294458963930609
+        },
+        "mean/probability": {
+          "deletion_gap": 0.043755543798003296,
+          "insertion_gap": -0.002243394079150921
+        },
+        "median/logit": {
+          "deletion_gap": 5.405032337933779,
+          "insertion_gap": -0.5678521420955658
+        },
+        "median/probability": {
+          "deletion_gap": 0.04662453502992541,
+          "insertion_gap": -0.00781735953080887
+        },
+        "background/logit": {
+          "deletion_gap": 12.176754358106855,
+          "insertion_gap": -0.17327146978377783
+        },
+        "background/probability": {
+          "deletion_gap": 0.11295684405897027,
+          "insertion_gap": 0.051836168233092825
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 190775,
+      "stratum": "borderline",
+      "label": 0,
+      "predicted": "benign",
+      "probability": 1.9061121361917697e-05,
+      "logit": -10.867840766906738,
+      "probability_saturated": false,
+      "stability": {
+        "mean_jaccard": 0.3211376858435682,
+        "min_jaccard": 0.17647058823529413,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "Flow IAT Std",
+        "Bwd Packet Length Std",
+        "Flow IAT Mean",
+        "Fwd Packet Length Max",
+        "Bwd Packet Length Mean",
+        "Avg Bwd Segment Size",
+        "Fwd IAT Std",
+        "Idle Max",
+        "Packet Length Variance",
+        "ACK Flag Count"
+      ],
+      "curves": {
+        "mean/logit": {
+          "deletion_gap": 1.4346185870170558,
+          "insertion_gap": -0.2647306932807041
+        },
+        "mean/probability": {
+          "deletion_gap": -0.00021832932442078512,
+          "insertion_gap": 0.00965492083481334
+        },
+        "median/logit": {
+          "deletion_gap": 2.8544308686256397,
+          "insertion_gap": 4.787253324985503
+        },
+        "median/probability": {
+          "deletion_gap": 0.008808602638843643,
+          "insertion_gap": 0.0014813671174771503
+        },
+        "background/logit": {
+          "deletion_gap": 0.7688863395452508,
+          "insertion_gap": 7.392147490394116
+        },
+        "background/probability": {
+          "deletion_gap": 0.015263857456236818,
+          "insertion_gap": 0.021575333883655512
+        }
+      },
+      "status": "ok"
+    },
+    {
+      "index": 347841,
+      "stratum": "borderline",
+      "label": 0,
+      "predicted": "benign",
+      "probability": 1.538192444042999e-05,
+      "logit": -11.08230209350586,
+      "probability_saturated": false,
+      "stability": {
+        "mean_jaccard": 0.33113912231559295,
+        "min_jaccard": 0.1111111111111111,
+        "runs": 5,
+        "k": 10
+      },
+      "top_features": [
+        "Flow IAT Std",
+        "Flow IAT Mean",
+        "Flow IAT Max",
+        "Bwd Packet Length Std",
+        "Down/Up Ratio",
+        "Fwd IAT Std",
+        "Fwd IAT Max",
+        "Bwd IAT Min",
+        "Bwd IAT Max",
+        "Bwd IAT Std"
+      ],
+      "curves": {
+        "mean/logit": {
+          "deletion_gap": 3.095756578445439,
+          "insertion_gap": -14.895091917037966
+        },
+        "mean/probability": {
+          "deletion_gap": -0.005918836265792704,
+          "insertion_gap": 3.1849417003737557e-06
+        },
+        "median/logit": {
+          "deletion_gap": 2.5285607262253755,
+          "insertion_gap": 15.106225147396323
+        },
+        "median/probability": {
+          "deletion_gap": -0.10499670144225959,
+          "insertion_gap": 0.1327895662374149
+        },
+        "background/logit": {
+          "deletion_gap": 7.64605746318102,
+          "insertion_gap": 17.77576048272849
+        },
+        "background/probability": {
+          "deletion_gap": 0.05037891110322712,
+          "insertion_gap": 0.09589324615360939
+        }
+      },
+      "status": "ok"
+    }
+  ]
+}

@@ -1,0 +1,203 @@
+{
+  "run_id": "20261017-issue136",
+  "mode": "all",
+  "config": {
+    "seed": 42,
+    "per_stratum": 8,
+    "stability_runs": 5,
+    "top_k": 10,
+    "n_random_orders": 10,
+    "n_background": 200,
+    "n_background_draws": 5,
+    "shap_nsamples": 200,
+    "lime_samples": 1000,
+    "lime_top_k": 5,
+    "lstm_rows": 4000,
+    "fractions": [
+      0.0,
+      0.01,
+      0.02,
+      0.05,
+      0.1,
+      0.15,
+      0.2,
+      0.3,
+      0.4,
+      0.5,
+      0.6,
+      0.8,
+      1.0
+    ],
+    "borderline_quantile": 0.02
+  },
+  "environment": {
+    "python": "3.11.17",
+    "platform": "Linux-6.18.44-fc-v139-x86_64-with-glibc2.39",
+    "libraries": {
+      "numpy": "2.4.6",
+      "pandas": "2.3.3",
+      "scikit-learn": "1.6.1",
+      "torch": "2.14.1",
+      "tensorflow": "2.21.0 (tensorflow-cpu)",
+      "keras": "3.15.1",
+      "shap": "0.51.0",
+      "lime": "0.2.0.1",
+      "matplotlib": "3.11.2",
+      "pyarrow": "17.0.0"
+    },
+    "git": {
+      "commit": "cf9b48ee38acdb5fadcf6ac657b8469f4fd85c35",
+      "branch": "rebase136",
+      "describe": "cf9b48e-dirty",
+      "worktree_dirty": true
+    },
+    "generated_at_utc": "2026-10-17T13:26:38.866467+00:00",
+    "metric_definitions_version": "1.0.0"
+  },
+  "inputs": {
+    "cnn_authoritative": {
+      "checkpoint_file": "cnn_cicids_best.pt",
+      "checkpoint_sha256": "daf4f3e9b6aa19cdc629c759a814f3ef6bc3116a511a946498638824f9a3e2db",
+      "preprocessor": "scaler.pkl (sha256 9a74c4a41f9d)",
+      "authoritative_result_checkpoint_sha256": "daf4f3e9b6aa19cdc629c759a814f3ef6bc3116a511a946498638824f9a3e2db",
+      "matches_authoritative_result": true,
+      "threshold": {
+        "present": true,
+        "threshold": 2.1135205315658823e-05,
+        "source_split": "validation",
+        "selected_on_validation": true,
+        "checkpoint_matches": true
+      },
+      "feature_count": 78,
+      "schema_sha256": "34411a1ebffd81298549bccbc1897110ece3a90c0cbea0a17983f7930f380330"
+    },
+    "cnn_runtime": {
+      "checkpoint_file": "cnn_cicids.pt",
+      "checkpoint_sha256": "c643dc3ca968e3fbf04a0803f9d67b375477b9ebfa6730649d85e9e23eea6bd9",
+      "preprocessor": "checkpoint",
+      "authoritative_result_checkpoint_sha256": "daf4f3e9b6aa19cdc629c759a814f3ef6bc3116a511a946498638824f9a3e2db",
+      "matches_authoritative_result": false,
+      "threshold": {
+        "present": true,
+        "threshold": 2.1135205315658823e-05,
+        "source_split": "validation",
+        "selected_on_validation": true,
+        "checkpoint_matches": false
+      },
+      "feature_count": 78,
+      "schema_sha256": "34411a1ebffd81298549bccbc1897110ece3a90c0cbea0a17983f7930f380330"
+    },
+    "cicids_test": {
+      "file": "/mnt/user-data/uploads/Heimdall-CLI/data/processed/cicids2017/test.parquet",
+      "sha256": "2903e9d52cd0badd9f7acef5db9a3f8699978fcd91d46037812c2ed5e07a9a32",
+      "scaler_sha256": "9a74c4a41f9d476bef7e80cea7912d674cd12882942a9209da68df36f54108a1",
+      "rows": 424182,
+      "inverse_transform_snap_max_abs_change": 1.1920928955078125e-07,
+      "parquet_scaler_vs_checkpoint_max_relative_mean_diff": 0.0
+    },
+    "cicids_background": {
+      "file": "/mnt/user-data/uploads/Heimdall-CLI/data/processed/cicids2017/val.parquet",
+      "sha256": "c24a20f2cea5143aff53881a8ae271cbd0c10565ce40297c7214ba18ff2640df",
+      "scaler_sha256": "9a74c4a41f9d476bef7e80cea7912d674cd12882942a9209da68df36f54108a1",
+      "rows": 20000,
+      "inverse_transform_snap_max_abs_change": 2.9802322387695312e-08,
+      "parquet_scaler_vs_checkpoint_max_relative_mean_diff": 0.0,
+      "split": "validation (not test)"
+    },
+    "lstm_authoritative": {
+      "checkpoint_file": "lstm_threat_model_retrained.keras",
+      "checkpoint_sha256": "d75f0203e3c1ca00311d71ad3175cd83e8fd5c9cf595399b0694ef2e0d0166ba",
+      "threshold": {
+        "present": true,
+        "threshold": 0.018147779628634453,
+        "source_split": "validation",
+        "selected_on_validation": true,
+        "checkpoint_matches": true
+      },
+      "feature_count": 41,
+      "schema_sha256": "e8c6d29481cbafe43e43e96e949f202b33b542ff8982d375bc263763c56e99ef"
+    },
+    "kdd_test": {
+      "file": "/mnt/user-data/uploads/Heimdall-CLI/data/raw/_clean/nslkdd/KDDTest+.txt",
+      "sha256": "fa46b0935342616aa83b7c2578db355b6a7aaabbc492248172c7a1e8b7ab8f84",
+      "rows_read": 22544,
+      "rows_skipped": 0,
+      "windows": 22525,
+      "label_strategy": "last_event"
+    },
+    "kdd_background": {
+      "file": "/mnt/user-data/uploads/Heimdall-CLI/data/raw/_clean/nslkdd/KDDTrain+.txt",
+      "sha256": "1b86d2f957b33082081bba410fe129b475efebcc13c9014c3f447c8271aadf95",
+      "rows_read": 4000,
+      "rows_skipped": 0,
+      "windows": 3981,
+      "label_strategy": "last_event",
+      "split": "KDDTrain+ (not test)"
+    },
+    "lstm_runtime": {
+      "checkpoint_file": "lstm_threat_model.keras",
+      "checkpoint_sha256": "584f49afd9c9fd471ba7e511e2545f559f5e5807f8e3255212b5ef6a26e77012",
+      "threshold": {
+        "present": true,
+        "threshold": 0.018147779628634453,
+        "source_split": "validation",
+        "selected_on_validation": true,
+        "checkpoint_matches": false
+      },
+      "feature_count": 41,
+      "schema_sha256": "e8c6d29481cbafe43e43e96e949f202b33b542ff8982d375bc263763c56e99ef"
+    }
+  },
+  "hash_verification": [
+    {
+      "kind": "checkpoints",
+      "key": "cnn/cnn_cicids_best.pt",
+      "expected": "daf4f3e9b6aa19cdc629c759a814f3ef6bc3116a511a946498638824f9a3e2db",
+      "observed": "daf4f3e9b6aa19cdc629c759a814f3ef6bc3116a511a946498638824f9a3e2db",
+      "match": true
+    },
+    {
+      "kind": "checkpoints",
+      "key": "cnn/cnn_cicids.pt",
+      "expected": "c643dc3ca968e3fbf04a0803f9d67b375477b9ebfa6730649d85e9e23eea6bd9",
+      "observed": "c643dc3ca968e3fbf04a0803f9d67b375477b9ebfa6730649d85e9e23eea6bd9",
+      "match": true
+    },
+    {
+      "kind": "input_schemas",
+      "key": "cnn_runtime",
+      "expected": "34411a1ebffd81298549bccbc1897110ece3a90c0cbea0a17983f7930f380330",
+      "observed": "34411a1ebffd81298549bccbc1897110ece3a90c0cbea0a17983f7930f380330",
+      "match": true
+    },
+    {
+      "kind": "checkpoints",
+      "key": "lstm/lstm_threat_model_retrained.keras",
+      "expected": "d75f0203e3c1ca00311d71ad3175cd83e8fd5c9cf595399b0694ef2e0d0166ba",
+      "observed": "d75f0203e3c1ca00311d71ad3175cd83e8fd5c9cf595399b0694ef2e0d0166ba",
+      "match": true
+    },
+    {
+      "kind": "input_schemas",
+      "key": "lstm",
+      "expected": "e8c6d29481cbafe43e43e96e949f202b33b542ff8982d375bc263763c56e99ef",
+      "observed": "e8c6d29481cbafe43e43e96e949f202b33b542ff8982d375bc263763c56e99ef",
+      "match": true
+    },
+    {
+      "kind": "checkpoints",
+      "key": "lstm/lstm_threat_model.keras",
+      "expected": "584f49afd9c9fd471ba7e511e2545f559f5e5807f8e3255212b5ef6a26e77012",
+      "observed": "584f49afd9c9fd471ba7e511e2545f559f5e5807f8e3255212b5ef6a26e77012",
+      "match": true
+    },
+    {
+      "kind": "input_schemas",
+      "key": "lstm",
+      "expected": "e8c6d29481cbafe43e43e96e949f202b33b542ff8982d375bc263763c56e99ef",
+      "observed": "e8c6d29481cbafe43e43e96e949f202b33b542ff8982d375bc263763c56e99ef",
+      "match": true
+    }
+  ],
+  "runtime_seconds": 1293.7824312780003
+}

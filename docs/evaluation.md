@@ -51,7 +51,9 @@ neither datasets nor LFS content.
 |---|---|---|---|
 | LSTM detection performance | **Measured (benchmark only)** | [`results/lstm/authoritative_result.json`](../results/lstm/authoritative_result.json) | Full held-out NSL-KDD `KDDTest+`, 22,525 windows. No temporal or deployment generalization. |
 | LSTM temporal generalization | **Not demonstrated** | — | NSL-KDD has no timestamps; no timestamped corpus exists in the LSTM's feature schema. |
-| SHAP stability / faithfulness | **Measured (synthetic inputs)** | [`results/xai_eval.json`](../results/xai_eval.json) | Deterministic synthetic flows centred on the training mean. Smoke evidence. |
+| SHAP stability / faithfulness (CNN) | **Measured (held-out CICIDS2017)** | [`results/xai/20261017-issue136/`](../results/xai/20261017-issue136/) | Stratified held-out test flows; faithful (deletion/insertion gaps > 0 with realistic baselines) but **unstable** (Jaccard 0.35 vs 0.70 target). See [`docs/xai_evaluation.md`](xai_evaluation.md). |
+| LIME stability / faithfulness (LSTM) | **Measured (held-out NSL-KDD windows)** | same run | Neither stable (0.13) nor faithful under real-background masking. Not evidence of temporal detection. |
+| SHAP on synthetic training-mean flows | **Smoke fixture only** | [`results/xai_eval.json`](../results/xai_eval.json) (superseded) | Retained as a smoke test (`smoke_synthetic.json`); not evaluation evidence. |
 | SHAP / LIME on fixtures | **Measured (fixture smoke)** | `modules.xai` in [`results/system_authoritative_report.json`](../results/system_authoritative_report.json) | Repository fixtures, not deployment telemetry. |
 | Triage precision / recall / F1 | **Baseline against synthetic labels** | [`results/triage_eval_baseline.json`](../results/triage_eval_baseline.json) | Labels are synthetic. **Not production accuracy.** The release roll-up reports triage as `not_evaluable` for this reason. The v1 fixture's four rule IDs map one-to-one onto the labels, so it cannot show triage quality at all — superseded by benchmark v2 ([`triage_evaluation.md`](triage_evaluation.md)). |
 | Triage benchmark v2 (LLM) | **Not yet run** | `results/triage_v2/<run_id>/metrics.json` (none committed) | Framework, frozen held-out split and Colab runner exist; only offline baselines have been measured ([`results/triage_v2/baselines/`](../results/triage_v2/baselines)). No LLM v2 performance is claimed. |
@@ -108,8 +110,9 @@ scripts/download_datasets.sh --dataset nslkdd
 # 1. Authoritative LSTM benchmark -> results/lstm/authoritative_result.json
 python scripts/eval_lstm.py --config configs/lstm_eval.yaml
 
-# 2. SHAP stability / faithfulness -> results/xai_eval.json
-PYTHONPATH=. python scripts/eval_xai.py
+# 2. SHAP / LIME explanation quality on held-out data -> results/xai/<run_id>/
+#    (see docs/xai_evaluation.md; notebooks/colab/05_xai_evaluation.ipynb on Colab)
+python scripts/eval_xai_v2.py --mode all --data-root data
 
 # 3. Triage baseline (needs Ollama) -> results/triage_eval_baseline.json
 OLLAMA_HOST=http://localhost:11434 LLM_PRIMARY_MODEL=phi4-mini \

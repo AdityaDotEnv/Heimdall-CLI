@@ -228,8 +228,8 @@ are both complete. Milestone 4 (LLM Reasoning Layer) is in progress.
 
 | Layer | Module | Status |
 |---|---|---|
-| SHAP explainability (CNN) | `src/xai/shap_explainer.py` | ✅ GradientExplainer, top-N attributions, summary-plot export |
-| LIME explainability (LSTM) | `src/xai/lime_explainer.py` | ✅ Flattened-window LIME, signed timestep aggregation, plain-English narrative, wired into `LSTMDetector`/`POST /classify` |
+| SHAP explainability (CNN) | `src/xai/shap_explainer.py` | ✅ GradientExplainer, top-N attributions, summary-plot export, explanation provenance. Held-out evaluation: faithful but unstable (top-10 Jaccard 0.35) — [`docs/xai_evaluation.md`](docs/xai_evaluation.md) |
+| LIME explainability (LSTM) | `src/xai/lime_explainer.py` | ✅ Flattened-window LIME, signed timestep aggregation, plain-English narrative, wired into `LSTMDetector`/`POST /classify`. ⚠️ Held-out evaluation: not stable or faithful under realistic masking — narrative is unvalidated ([`docs/xai_evaluation.md`](docs/xai_evaluation.md)) |
 | Terminal explanation renderer | `src/xai/render.py`, `scripts/render_explanation.py` | ✅ Colour-coded ASCII bar chart, `--no-color`, snapshot-tested |
 
 **Milestone 4 — LLM Reasoning Layer: complete.**

@@ -1,0 +1,20 @@
+{
+  "n_lime_samples_500": {
+    "stability_base_features_mean_jaccard": 0.037037037037037035,
+    "stability_cells_mean_jaccard": 0.42612942612942606,
+    "runtime_seconds_per_explanation": 0.31187110366666576,
+    "deletion_gap_background": -0.5452231012102715
+  },
+  "n_lime_samples_2000": {
+    "stability_base_features_mean_jaccard": 0.15740740740740738,
+    "stability_cells_mean_jaccard": 0.8181818181818181,
+    "runtime_seconds_per_explanation": 0.6688149837334094,
+    "deletion_gap_background": -0.6262451683037479
+  },
+  "n_lime_samples_5000": {
+    "stability_base_features_mean_jaccard": 0.2883597883597883,
+    "stability_cells_mean_jaccard": 0.7777777777777777,
+    "runtime_seconds_per_explanation": 1.414771979299985,
+    "deletion_gap_background": -0.5997132005065864
+  }
+}

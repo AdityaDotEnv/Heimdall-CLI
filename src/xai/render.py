@@ -206,6 +206,17 @@ def render_explanation(
     ``ThreatClassification`` (the object ``LSTMDetector.predict_from_alerts``
     and ``POST /classify`` already produce)."""
     title = f"Feature attributions \u2014 alert {classification.alert_id}"
+    provenance = getattr(classification, "explanation_provenance", None)
+    if provenance is not None and not provenance.usable:
+        # A failed explanation is reported as a failure, never as evidence.
+        return render_attributions(
+            [],
+            narrative=f"Explanation unavailable ({provenance.explainer} failed: {provenance.failure_reason}).",
+            title=title,
+            color=color,
+            bar_width=bar_width,
+            width=width,
+        )
     return render_attributions(
         classification.feature_attributions,
         narrative=classification.explanation,
@@ -234,6 +245,15 @@ def print_explanation(
     Console, Panel, Text = _rich()
     title = f"Feature attributions \u2014 alert {classification.alert_id}"
     body = Text()
+    provenance = getattr(classification, "explanation_provenance", None)
+    if provenance is not None and not provenance.usable:
+        body.append(
+            f"Explanation unavailable ({provenance.explainer} failed: {provenance.failure_reason}).",
+            style="yellow",
+        )
+        panel = Panel(body, title=title, title_align="left", border_style="grey58", width=width)
+        Console(file=file, no_color=not color, width=width, highlight=False).print(panel)
+        return
     if classification.explanation:
         body.append(classification.explanation, style="bright_white")
         body.append("\n\n")

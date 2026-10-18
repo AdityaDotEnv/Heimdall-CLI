@@ -263,24 +263,40 @@ class InvestigationNodes:
         # Try new-shape detection dict first, fall back to classification
         raw = state.get("classification")
         detection = state.get("detection")
+        failures: list[str] = []
         if detection:
             # Prefer LSTM attributions (sequence-level), fall back to CNN.
-            # Attributions of a non-authoritative (partially mapped) result
-            # are withheld: they would reach the LLM as if they were evidence.
+            # A failed explanation is never lifted as evidence (issue #136), and
+            # attributions of a non-authoritative (partially mapped) result are
+            # withheld: they would reach the LLM as if they were evidence (#134).
             withheld = False
             for model_key in ("lstm", "cnn"):
                 sub = detection.get(model_key)
-                if sub and (sub.get("feature_attributions") or sub.get("explanation")):
+                if not sub:
+                    continue
+                provenance = sub.get("explanation_provenance") or {}
+                if provenance.get("status") == "failed":
+                    failures.append(f"{model_key}: {provenance.get('failure_reason')}")
+                    continue
+                if sub.get("feature_attributions") or sub.get("explanation"):
                     if not _authoritative(sub):
                         withheld = True
                         continue
                     raw = sub
                     break
+            if raw is state.get("classification") and failures:
+                raw = None
             if raw is None and withheld:
                 return skipped("attributions withheld: detector input was only partially mapped")
 
         if not raw:
+            if failures:
+                return skipped("explanation failed: " + "; ".join(failures))
             return skipped("nothing to explain; detection produced no classification")
+
+        provenance = raw.get("explanation_provenance") or {}
+        if provenance.get("status") == "failed":
+            return skipped(f"explanation failed: {provenance.get('failure_reason')}")
 
         attributions = raw.get("feature_attributions", [])
         narrative = raw.get("explanation")
@@ -288,6 +304,8 @@ class InvestigationNodes:
             return skipped("detection ran without explain=True; no attributions available")
 
         explanation = {"feature_attributions": attributions, "narrative": narrative}
+        if provenance:
+            explanation["provenance"] = provenance
         detail = f"{len(attributions)} attributions" + (" + narrative" if narrative else "")
         return {"explanation": explanation, "__detail__": detail}
 

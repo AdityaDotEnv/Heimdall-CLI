@@ -1,0 +1,80 @@
+{
+  "samples_by_stratum": {
+    "benign_correct": 2,
+    "benign_misclassified": 2,
+    "attack_correct": 2,
+    "attack_missed": 2,
+    "borderline": 2
+  },
+  "model_output_saturation": {
+    "threshold": 2.1135205315658823e-05,
+    "share_probability_ge_1_minus_1e-6": 0.09039044561061053,
+    "share_probability_le_1e-6": 0.7281520668015145,
+    "logit_percentiles": {
+      "1": -72.61325691223145,
+      "25": -53.24372863769531,
+      "50": -33.717247009277344,
+      "75": -11.854838609695435,
+      "99": 23.35598455429077
+    }
+  },
+  "perturbation_realism": {
+    "nonnegative_features_in_real_data": 75,
+    "integral_features_in_real_data": 55,
+    "old_smoke_flows_share_with_negative_value_in_nonnegative_feature": 1.0,
+    "synthetic_background_share_rows_with_negative_value_in_nonnegative_feature": 1.0,
+    "synthetic_background_share_values_negative_in_nonnegative_features": 0.4116666666666667
+  },
+  "variants": {
+    "synthetic_background_n200": {
+      "stability_mean_jaccard": 0.19221561634100331,
+      "deletion_gap_logit_mean_baseline": 8.326059353852273,
+      "insertion_gap_logit_mean_baseline": 1.1000817160963998,
+      "deletion_gap_probability_mean_baseline": 0.004413214846517505,
+      "deletion_gap_logit_background_baseline": 5.748924161836504,
+      "runtime_seconds_per_explanation": 0.17056533140012106,
+      "wall_seconds": 36.531142428999374
+    },
+    "real_background_n50": {
+      "stability_mean_jaccard": 0.2468636901454239,
+      "deletion_gap_logit_mean_baseline": -0.22852715537548107,
+      "insertion_gap_logit_mean_baseline": -0.2212571061491957,
+      "deletion_gap_probability_mean_baseline": -0.013487990252473775,
+      "deletion_gap_logit_background_baseline": 3.563210651925206,
+      "runtime_seconds_per_explanation": 0.04800663804000578,
+      "wall_seconds": 30.282991129999573
+    },
+    "real_background_n200": {
+      "stability_mean_jaccard": 0.30571152617592245,
+      "deletion_gap_logit_mean_baseline": -2.325710117316248,
+      "insertion_gap_logit_mean_baseline": 1.8551431541800514,
+      "deletion_gap_probability_mean_baseline": 0.0056206928060891425,
+      "deletion_gap_logit_background_baseline": 6.0411196677058925,
+      "runtime_seconds_per_explanation": 0.19478765421996286,
+      "wall_seconds": 37.29931945699991
+    },
+    "real_background_n1000": {
+      "stability_mean_jaccard": 0.43496289658054366,
+      "deletion_gap_logit_mean_baseline": -1.1853555428743376,
+      "insertion_gap_logit_mean_baseline": 5.493620761668682,
+      "deletion_gap_probability_mean_baseline": 0.006737935124463292,
+      "deletion_gap_logit_background_baseline": 9.061471843919156,
+      "runtime_seconds_per_explanation": 0.9486482821200661,
+      "wall_seconds": 76.9265684740003
+    }
+  },
+  "fixed_seed_reproducibility_max_abs_diff": 0.0,
+  "gradient_shap_additivity_abs_error": {
+    "mean": 0.13668130526983974,
+    "max": 0.4309204964507487,
+    "note": "GradientExplainer is an expected-gradients approximation; exact additivity is not guaranteed"
+  },
+  "deep_explainer": {
+    "status": "failed",
+    "failure_reason": "RuntimeError: The size of tensor a (19) must match the size of tensor b (128) at non-singleton dimension 2"
+  },
+  "checkpoint": {
+    "file": "cnn_cicids_best.pt",
+    "sha256": "daf4f3e9b6aa19cdc629c759a814f3ef6bc3116a511a946498638824f9a3e2db"
+  }
+}

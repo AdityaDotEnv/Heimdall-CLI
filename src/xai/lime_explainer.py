@@ -119,13 +119,18 @@ class LSTMExplainer:
         random_state: int = 42,
         n_training_samples: int = _DEFAULT_N_TRAINING,
         n_lime_samples: int = _DEFAULT_N_LIME_SAMPLES,
+        training_windows: np.ndarray | None = None,
     ) -> None:
         self.detector = detector
         self.random_state = random_state
         self.n_training_samples = n_training_samples
         self.n_lime_samples = n_lime_samples
+        # Optional real pre-processed training windows (n, 20, 41) used to fit
+        # LIME's sampling statistics instead of independent N(0, 1) cells.
+        self.training_windows = None if training_windows is None else np.asarray(training_windows, dtype=np.float32)
 
         self._explainer: Any = None  # lime.lime_tabular.LimeTabularExplainer
+        self.last_cell_weights: np.ndarray = np.zeros(_FLAT_SIZE, dtype=np.float64)
 
     # ------------------------------------------------------------------
     # Training data synthesis
@@ -148,10 +153,38 @@ class LSTMExplainer:
         This is NOT cached to disk.  It is synthesised once per process
         and held only in memory via ``self._explainer`` (which wraps it).
         """
+        if self.training_windows is not None:
+            flat = self.training_windows.reshape(self.training_windows.shape[0], -1)
+            if flat.shape[1] != _FLAT_SIZE:
+                raise ValueError(f"training_windows must flatten to {_FLAT_SIZE} columns, got {flat.shape[1]}")
+            return flat.astype(np.float32)
         rng = np.random.default_rng(self.random_state)
         return rng.standard_normal(
             size=(self.n_training_samples, _FLAT_SIZE)
         ).astype(np.float32)
+
+    def config(self) -> dict[str, Any]:
+        """Explainer configuration, for provenance records."""
+        return {
+            "random_state": self.random_state,
+            "n_lime_samples": self.n_lime_samples,
+            "training_data": "real_windows" if self.training_windows is not None else "synthetic_standard_normal",
+            "n_training_samples": int(self.training_windows.shape[0]) if self.training_windows is not None else self.n_training_samples,
+            "discretize_continuous": False,
+            "aggregation": "signed sum over 20 timesteps per base feature",
+        }
+
+    @staticmethod
+    def flat_index(timestep_idx: int, feature_idx: int) -> int:
+        """Index of (timestep, feature) in the flattened 820-vector (row-major)."""
+        return timestep_idx * N_FEATURES + feature_idx
+
+    @staticmethod
+    def unflatten_index(flat_idx: int) -> tuple[int, str, int]:
+        """``(timestep_idx, base_feature_name, offset)`` for a flat index;
+        offset is t-0 (newest) .. t-19 (oldest)."""
+        timestep_idx, feature_idx = divmod(int(flat_idx), N_FEATURES)
+        return timestep_idx, NSL_KDD_FEATURE_NAMES[feature_idx], (WINDOW_SIZE - 1) - timestep_idx
 
     # ------------------------------------------------------------------
     # Explainer initialisation
@@ -342,6 +375,7 @@ class LSTMExplainer:
 
         # LIME returns weights for the explained label (1 = anomaly).
         raw_local_exp = explanation.local_exp.get(1, [])
+        self.last_cell_weights = self._cell_weights(raw_local_exp)
 
         # Aggregate signed weights per base feature (up to 41 names).
         aggregated = self._aggregate_signed(raw_local_exp)
@@ -351,7 +385,16 @@ class LSTMExplainer:
         top_items = ranked[:top_n]
 
         # t-0 values: window[-1] is the most recent row (timestep index 19).
+        # Report the *raw* feature value (inverse of the detector's scaler) --
+        # FeatureAttribution.value is documented as the raw input value; the
+        # scaled value was reported before issue #136.
         t0_row = window[-1]  # shape (41,)
+        unscale = getattr(self.detector, "unscale_rows", None)
+        if callable(unscale):
+            try:
+                t0_row = np.asarray(unscale(window[-1:]))[0]
+            except Exception as exc:  # noqa: BLE001 - fall back to the scaled value, visibly
+                logger.debug("could not inverse-scale t-0 row: %s", exc)
         feat_index: dict[str, int] = {name: i for i, name in enumerate(NSL_KDD_FEATURE_NAMES)}
 
         attributions: list[FeatureAttribution] = []
@@ -369,6 +412,24 @@ class LSTMExplainer:
         narrative = _build_narrative(attributions, alert_id)
         return attributions, narrative
 
+
+
+    @staticmethod
+    def _cell_weights(local_exp: list[tuple[int | str, float]]) -> np.ndarray:
+        """LIME weights as a dense 820-vector in flattened-window order."""
+        weights = np.zeros(_FLAT_SIZE, dtype=np.float64)
+        for key, weight in local_exp:
+            if isinstance(key, (int, np.integer)) and 0 <= int(key) < _FLAT_SIZE:
+                weights[int(key)] = float(weight)
+        return weights
+
+    def explain_cells(self, window: np.ndarray) -> np.ndarray:
+        """Per-cell (timestep x feature) LIME weights for the anomaly output.
+
+        Used by the faithfulness evaluation, which perturbs the exact cells the
+        explanation ranks rather than the 41 aggregated features."""
+        self.explain_sequence(window, top_n=N_FEATURES)
+        return self.last_cell_weights.copy()
 
 
 # --------------------------------------------------------------------------- #
