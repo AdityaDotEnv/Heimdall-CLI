@@ -235,12 +235,19 @@ class ReportGenerator:
         memory_image_path: str | None = None,
         disk_image_path: str | None = None,
         volatility_plugins_run: Sequence[str] | None = None,
+        evidence_tier: str = "real-image",
+        finding_provenance: list[dict] | None = None,
     ) -> ForensicReport:
         """Build the report.
 
         ``llm_summary`` may be supplied by the caller. When it is omitted and
         an LLM client is configured, one is requested; if that fails the
         report is still returned, without prose.
+
+        ``evidence_tier`` labels how the evidence was obtained:
+        ``'synthetic-schema'``, ``'fixture-real-output'``, or ``'real-image'``.
+        Reports must never label synthetic output as a real forensic
+        observation.
         """
         started = datetime.now(timezone.utc)
         events = sorted(timeline, key=lambda event: event.timestamp)
@@ -262,6 +269,8 @@ class ReportGenerator:
             exec_summary=summary,
             recommendations=recommend(events, iocs),
             confidence_score=confidence_score(events, summary),
+            evidence_tier=evidence_tier,
+            finding_provenance=finding_provenance or [],
             created_at=started,
             completed_at=datetime.now(timezone.utc),
         )
@@ -298,11 +307,13 @@ class ReportGenerator:
         ordered = {
             "report_id": payload["report_id"],
             "alert_id": payload["alert_id"],
+            "evidence_tier": payload.get("evidence_tier", "real-image"),
             "exec_summary": payload["exec_summary"],
             "iocs": payload["iocs"],
             "timeline": payload["timeline"],
             "recommendations": payload["recommendations"],
             "confidence_score": payload["confidence_score"],
+            "finding_provenance": payload.get("finding_provenance", []),
         }
         ordered.update({key: value for key, value in payload.items() if key not in ordered})
         return json.dumps(ordered, indent=indent, default=str)

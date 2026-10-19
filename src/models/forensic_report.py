@@ -125,5 +125,18 @@ class ForensicReport(BaseModel):
         description="How well the evidence supports the summary: 0 = no corroboration, 1 = fully corroborated",
     )
 
+    # --- Evidence validation (Phase 1 / Phase 6) ---
+    evidence_tier: str = Field(
+        default="real-image",
+        description=(
+            "How the evidence was obtained: 'synthetic-schema', "
+            "'fixture-real-output', or 'real-image'"
+        ),
+    )
+    finding_provenance: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Per-finding provenance records (see src.forensics.evidence.FindingProvenance)",
+    )
+
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     completed_at: datetime | None = Field(default=None)

@@ -1,0 +1,10 @@
+[
+  {"Offset": "0xfffff80002c00000", "Base": "0xfffff80002c00000",
+   "Size": "0x6b000", "Name": "ntoskrnl.exe",
+   "Path": "\\SystemRoot\\system32\\ntoskrnl.exe",
+   "File output": "Disabled"},
+  {"Offset": "0xfffff88001200000", "Base": "0xfffff88001200000",
+   "Size": "0x5000", "Name": "suspicious.sys",
+   "Path": null,
+   "File output": "Disabled"}
+]

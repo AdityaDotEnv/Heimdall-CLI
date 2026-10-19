@@ -1,0 +1,7 @@
+[
+  {"PID": 2452, "Process": "evil.exe",
+   "Start VPN": "0x7ff60000", "End VPN": "0x7ff62000",
+   "Tag": "VadS", "Protection": "PAGE_EXECUTE_READWRITE",
+   "CommitCharge": 2, "PrivateMemory": 1,
+   "Hexdump": "4d 5a 90 00 03 00 00 00 04 00 00 00 ff ff 00 00"}
+]

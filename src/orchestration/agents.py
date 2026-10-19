@@ -230,21 +230,29 @@ class ForensicsAgent:
     ) -> tuple[dict[str, Any], list[str]]:
         """Gather evidence, returning ``(evidence, problems)``.
 
-        Problems are returned rather than raised so one unreadable image does
-        not cost the caller the evidence recovered from the other.
+        Problems are returned rather than raised so one unreadable image or one
+        failing plugin does not cost the caller the evidence recovered from the
+        others.  Each Volatility plugin is executed independently: a crash in
+        ``malfind`` does not discard the ``pslist``, ``netscan`` and ``modscan``
+        results already collected.
         """
         evidence: dict[str, Any] = {}
         problems: list[str] = []
 
         if memory_image_path and self.forensics_client is not None:
-            try:
-                evidence["volatility"] = {
-                    plugin: self.forensics_client.run_plugin(memory_image_path, plugin)
-                    for plugin in self.volatility_plugins
-                }
-                evidence["volatility_plugins_run"] = list(self.volatility_plugins)
-            except Exception as exc:
-                problems.append(f"memory: {type(exc).__name__}: {exc}")
+            plugin_results: dict[str, Any] = {}
+            plugins_run: list[str] = []
+            for plugin in self.volatility_plugins:
+                try:
+                    plugin_results[plugin] = self.forensics_client.run_plugin(
+                        memory_image_path, plugin
+                    )
+                    plugins_run.append(plugin)
+                except Exception as exc:
+                    problems.append(f"memory: {type(exc).__name__}: {exc}")
+            if plugin_results:
+                evidence["volatility"] = plugin_results
+                evidence["volatility_plugins_run"] = plugins_run
 
         if disk_image_path and self.disk_client is not None:
             try:

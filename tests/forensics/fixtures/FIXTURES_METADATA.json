@@ -1,0 +1,40 @@
+{
+  "evidence_tier": "synthetic-schema",
+  "description": "Generated records matching expected Volatility3 JSON renderer output. Used for fast regression tests that validate parsing and processing logic without requiring a real forensic tool or image.",
+  "volatility3_version": "N/A (synthetic)",
+  "image_source": "N/A (no real image)",
+  "image_hash": null,
+  "operating_system": "N/A",
+  "plugins": {
+    "pslist": {
+      "fixture": "pslist.json",
+      "row_count": 5,
+      "notes": "5 processes including System, smss.exe, csrss.exe, cmd.exe, evil.exe"
+    },
+    "netscan": {
+      "fixture": "netscan.json",
+      "row_count": 2,
+      "notes": "One suspicious outbound connection from evil.exe to 198.51.100.7:4444, one LISTENING socket"
+    },
+    "malfind": {
+      "fixture": "malfind.json",
+      "row_count": 1,
+      "notes": "One PAGE_EXECUTE_READWRITE region in evil.exe with MZ header (4d 5a 90 00)"
+    },
+    "modscan": {
+      "fixture": "modscan.json",
+      "row_count": 2,
+      "notes": "ntoskrnl.exe (normal, path-backed) and suspicious.sys (unbacked, null path)"
+    }
+  },
+  "expected_findings": {
+    "injected_sections": ["evil.exe (PID 2452)"],
+    "unbacked_modules": ["suspicious.sys"],
+    "suspicious_connections": ["evil.exe -> 198.51.100.7:4444"],
+    "process_tree": {
+      "cmd.exe (2016)": "child of explorer (1224)",
+      "evil.exe (2452)": "child of cmd.exe (2016)"
+    }
+  },
+  "real_image_validation": "PENDING — no real memory image is available in this CI environment. See docs/forensics_validation.md for instructions on running real-image tests."
+}

@@ -1,0 +1,10 @@
+[
+  {"Proto": "TCPv4", "LocalAddr": "10.0.0.5", "LocalPort": 49201,
+   "ForeignAddr": "198.51.100.7", "ForeignPort": 4444,
+   "State": "ESTABLISHED", "PID": 2452, "Owner": "evil.exe",
+   "Created": "2024-03-14T09:06:00+00:00"},
+  {"Proto": "TCPv4", "LocalAddr": "10.0.0.5", "LocalPort": 80,
+   "ForeignAddr": "0.0.0.0", "ForeignPort": 0,
+   "State": "LISTENING", "PID": 4, "Owner": "System",
+   "Created": "2024-03-14T09:00:05+00:00"}
+]
