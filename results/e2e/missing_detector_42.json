@@ -1,0 +1,288 @@
+{
+  "scenario": "missing_detector",
+  "scenario_version": "1.0.0",
+  "seed": 42,
+  "event_stream_hash": "7c1d0ae55500b2d8d461aad3afcf546fd0b408d60343e3e5a4f20c63c4e13a9b",
+  "component_modes": {
+    "ingestion": "real",
+    "detection": "unavailable",
+    "explainability": "unavailable",
+    "reasoning": "simulated",
+    "validation": "unavailable",
+    "forensics": "unavailable",
+    "reporting": "real"
+  },
+  "synthetic_evaluation_notice": "NOTICE: These results are from a synthetic evaluation scenario. Generated-scenario results constitute synthetic evaluation evidence and are NOT proof of real-world detection accuracy. Do not present these results as validation of production detection capability.",
+  "started_at": "2026-10-19T11:07:04.996819+00:00",
+  "completed_at": "2026-10-19T11:07:05.021923+00:00",
+  "wall_time_seconds": 0.025,
+  "node_timings": [
+    {
+      "node": "ingest",
+      "status": "ok",
+      "started_at": "2026-10-19T11:07:05.015474+00:00",
+      "duration_ms": 0.092,
+      "detail": "alert=0fcfd179-d8fc-4d1c-a5f8-e0b8560ae5da severity=high"
+    },
+    {
+      "node": "enrich",
+      "status": "skipped",
+      "started_at": "2026-10-19T11:07:05.016412+00:00",
+      "duration_ms": 0.004,
+      "detail": "no threat-intel client configured"
+    },
+    {
+      "node": "detect",
+      "status": "skipped",
+      "started_at": "2026-10-19T11:07:05.017198+00:00",
+      "duration_ms": 0.006,
+      "detail": "no detector configured"
+    },
+    {
+      "node": "explain",
+      "status": "skipped",
+      "started_at": "2026-10-19T11:07:05.017983+00:00",
+      "duration_ms": 0.003,
+      "detail": "no explainer configured"
+    },
+    {
+      "node": "reason",
+      "status": "ok",
+      "started_at": "2026-10-19T11:07:05.018652+00:00",
+      "duration_ms": 0.153,
+      "detail": "verdict=insufficient_data confidence=0.3 final=insufficient_data needs_review"
+    },
+    {
+      "node": "forensics",
+      "status": "skipped",
+      "started_at": "2026-10-19T11:07:05.020205+00:00",
+      "duration_ms": 0.003,
+      "detail": "no memory or disk image supplied"
+    },
+    {
+      "node": "report",
+      "status": "ok",
+      "started_at": "2026-10-19T11:07:05.020924+00:00",
+      "duration_ms": 0.442,
+      "detail": "events=1 iocs=1 confidence=0.1"
+    }
+  ],
+  "routing_decisions": [
+    "verdict=insufficient_data confidence=0.3",
+    "final_verdict=insufficient_data needs_review=True"
+  ],
+  "model_outputs": {
+    "triage": {
+      "verdict": "insufficient_data",
+      "confidence": 0.3,
+      "reasoning_steps": [
+        "[stub] deterministic evaluation verdict"
+      ],
+      "recommended_actions": [
+        "review synthetic evaluation results"
+      ],
+      "extracted_iocs": [],
+      "findings": [],
+      "assumptions": [],
+      "hypotheses": [],
+      "inferred_iocs": [],
+      "ioc_assessments": []
+    }
+  },
+  "validator_outputs": {
+    "triage_decision": {
+      "final_verdict": "insufficient_data",
+      "confidence": 0.3,
+      "llm_verdict": "insufficient_data",
+      "ml_says_malicious": null,
+      "needs_review": true,
+      "reasons": [
+        "LLM reported insufficient data"
+      ],
+      "failure": null,
+      "unsupported_iocs": 0,
+      "audit_persisted": null
+    }
+  },
+  "errors": [],
+  "retry_counts": {},
+  "evidence_references": [
+    "alert ingested successfully",
+    "ingest completed successfully",
+    "enrich skipped: no threat-intel client configured",
+    "detect skipped: no detector configured",
+    "explain skipped: no explainer configured",
+    "reason completed successfully",
+    "forensics skipped: no memory or disk image supplied",
+    "report completed successfully"
+  ],
+  "final_investigation_state": {
+    "alert": {
+      "id": "0fcfd179-d8fc-4d1c-a5f8-e0b8560ae5da",
+      "ts": "2026-10-19T11:07:04.997469Z",
+      "ingested_at": "2026-10-19T11:07:04.997752Z",
+      "severity": "high",
+      "severity_raw": 10,
+      "rule_id": "5503",
+      "rule_description": "Authentication failure: flopez4",
+      "agent_id": "002",
+      "agent_name": "auth-server-002",
+      "source_ip": "198.51.100.77",
+      "dest_ip": "10.2.0.11",
+      "user": "flopez4",
+      "decoder": "sshd",
+      "location": "/var/log/auth.log",
+      "mitre_tactics": [
+        "Credential Access"
+      ],
+      "mitre_techniques": [
+        "Brute Force"
+      ],
+      "raw_log": "sshd[42905]: Failed password for flopez4 from 198.51.100.77 port 8320 ssh2",
+      "full_log": null,
+      "source": "synthetic"
+    },
+    "investigation_id": "inv-02c5e24f9f77",
+    "triage": {
+      "verdict": "insufficient_data",
+      "confidence": 0.3,
+      "reasoning_steps": [
+        "[stub] deterministic evaluation verdict"
+      ],
+      "recommended_actions": [
+        "review synthetic evaluation results"
+      ],
+      "extracted_iocs": [],
+      "findings": [],
+      "assumptions": [],
+      "hypotheses": [],
+      "inferred_iocs": [],
+      "ioc_assessments": []
+    },
+    "triage_decision": {
+      "final_verdict": "insufficient_data",
+      "confidence": 0.3,
+      "llm_verdict": "insufficient_data",
+      "ml_says_malicious": null,
+      "needs_review": true,
+      "reasons": [
+        "LLM reported insufficient data"
+      ],
+      "failure": null,
+      "unsupported_iocs": 0,
+      "audit_persisted": null
+    },
+    "report": {
+      "report_id": "fr-c1ee745a2963",
+      "alert_id": "0fcfd179-d8fc-4d1c-a5f8-e0b8560ae5da",
+      "investigator": "heimdall-cli",
+      "status": "complete",
+      "memory_image_path": null,
+      "disk_image_path": null,
+      "volatility_plugins_run": [],
+      "findings": [],
+      "iocs": [
+        {
+          "ioc_type": "ip",
+          "value": "198.51.100.77",
+          "context": "wazuh: Authentication failure: flopez4"
+        }
+      ],
+      "timeline": [
+        {
+          "timestamp": "2026-10-19T11:07:04.997469Z",
+          "description": "Authentication failure: flopez4",
+          "source_tool": "wazuh",
+          "phase": "unknown",
+          "metadata": {
+            "alert_id": "0fcfd179-d8fc-4d1c-a5f8-e0b8560ae5da",
+            "rule_id": "5503",
+            "severity": "high",
+            "agent_name": "auth-server-002",
+            "source_ip": "198.51.100.77",
+            "mitre_tactics": [
+              "Credential Access"
+            ]
+          }
+        }
+      ],
+      "exec_summary": null,
+      "recommendations": [
+        "No attack phase could be attributed; review the raw evidence manually before closing."
+      ],
+      "confidence_score": 0.1,
+      "created_at": "2026-10-19T11:07:05.021076Z",
+      "completed_at": "2026-10-19T11:07:05.021173Z"
+    },
+    "memory_image_path": null,
+    "disk_image_path": null,
+    "timings": [
+      {
+        "node": "ingest",
+        "status": "ok",
+        "started_at": "2026-10-19T11:07:05.015474+00:00",
+        "duration_ms": 0.092,
+        "detail": "alert=0fcfd179-d8fc-4d1c-a5f8-e0b8560ae5da severity=high"
+      },
+      {
+        "node": "enrich",
+        "status": "skipped",
+        "started_at": "2026-10-19T11:07:05.016412+00:00",
+        "duration_ms": 0.004,
+        "detail": "no threat-intel client configured"
+      },
+      {
+        "node": "detect",
+        "status": "skipped",
+        "started_at": "2026-10-19T11:07:05.017198+00:00",
+        "duration_ms": 0.006,
+        "detail": "no detector configured"
+      },
+      {
+        "node": "explain",
+        "status": "skipped",
+        "started_at": "2026-10-19T11:07:05.017983+00:00",
+        "duration_ms": 0.003,
+        "detail": "no explainer configured"
+      },
+      {
+        "node": "reason",
+        "status": "ok",
+        "started_at": "2026-10-19T11:07:05.018652+00:00",
+        "duration_ms": 0.153,
+        "detail": "verdict=insufficient_data confidence=0.3 final=insufficient_data needs_review"
+      },
+      {
+        "node": "forensics",
+        "status": "skipped",
+        "started_at": "2026-10-19T11:07:05.020205+00:00",
+        "duration_ms": 0.003,
+        "detail": "no memory or disk image supplied"
+      },
+      {
+        "node": "report",
+        "status": "ok",
+        "started_at": "2026-10-19T11:07:05.020924+00:00",
+        "duration_ms": 0.442,
+        "detail": "events=1 iocs=1 confidence=0.1"
+      }
+    ],
+    "errors": [],
+    "skipped": [
+      "enrich: no threat-intel client configured",
+      "detect: no detector configured",
+      "explain: no explainer configured",
+      "forensics: no memory or disk image supplied"
+    ]
+  },
+  "report_completeness": {
+    "has_report_id": true,
+    "has_alert_id": true,
+    "has_status": true,
+    "has_timeline": true,
+    "has_iocs": true,
+    "has_confidence_score": true,
+    "has_exec_summary": false
+  },
+  "checkpoint_resume_status": "not_tested"
+}
