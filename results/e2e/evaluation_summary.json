@@ -1,0 +1,210 @@
+{
+  "evaluation_timestamp": "2026-10-19T11:07:05.384037+00:00",
+  "config_version": "1.0.0",
+  "synthetic_evaluation_notice": "NOTICE: These results are from a synthetic evaluation scenario. Generated-scenario results constitute synthetic evaluation evidence and are NOT proof of real-world detection accuracy. Do not present these results as validation of production detection capability.",
+  "total_scenarios": 10,
+  "passed": 10,
+  "failed": 0,
+  "suite_time_seconds": 3.604,
+  "scenarios": [
+    {
+      "name": "benign_only",
+      "seed": 42,
+      "event_stream_hash": "09ea9c17d8947de3ea030e0cfa585203dad21c6aa0eddc2737eca99b383664d1",
+      "wall_time_seconds": 3.008,
+      "component_modes": {
+        "ingestion": "real",
+        "detection": "real",
+        "explainability": "real",
+        "reasoning": "simulated",
+        "validation": "unavailable",
+        "forensics": "unavailable",
+        "reporting": "real"
+      },
+      "error_count": 0,
+      "routing_decisions": [
+        "verdict=benign confidence=0.95",
+        "final_verdict=benign needs_review=False"
+      ]
+    },
+    {
+      "name": "suspicious_escalation",
+      "seed": 123,
+      "event_stream_hash": "da9f32c03979faa924afa00c21c2631a126c087d57f588b1dbc5e9b0ad5355c4",
+      "wall_time_seconds": 0.07,
+      "component_modes": {
+        "ingestion": "real",
+        "detection": "real",
+        "explainability": "real",
+        "reasoning": "simulated",
+        "validation": "unavailable",
+        "forensics": "unavailable",
+        "reporting": "real"
+      },
+      "error_count": 0,
+      "routing_decisions": [
+        "verdict=escalate confidence=0.9",
+        "final_verdict=escalate needs_review=False"
+      ]
+    },
+    {
+      "name": "multi_stage_attack",
+      "seed": 7,
+      "event_stream_hash": "1f72c51e5c39fdf73e5083fc7f6889d4cdb325eac5aca74bc8cc737819a1b2eb",
+      "wall_time_seconds": 0.067,
+      "component_modes": {
+        "ingestion": "real",
+        "detection": "real",
+        "explainability": "real",
+        "reasoning": "simulated",
+        "validation": "unavailable",
+        "forensics": "unavailable",
+        "reporting": "real"
+      },
+      "error_count": 0,
+      "routing_decisions": [
+        "verdict=escalate confidence=0.9",
+        "final_verdict=escalate needs_review=False"
+      ]
+    },
+    {
+      "name": "ambiguous_evidence",
+      "seed": 99,
+      "event_stream_hash": "727dec4d5e695cb9cc3fcc4788a7dae6a5bad89c2aaea42eea3d23dfe00535a5",
+      "wall_time_seconds": 0.067,
+      "component_modes": {
+        "ingestion": "real",
+        "detection": "real",
+        "explainability": "real",
+        "reasoning": "simulated",
+        "validation": "unavailable",
+        "forensics": "unavailable",
+        "reporting": "real"
+      },
+      "error_count": 0,
+      "routing_decisions": [
+        "verdict=insufficient_data confidence=0.5",
+        "final_verdict=insufficient_data needs_review=True"
+      ]
+    },
+    {
+      "name": "missing_detector",
+      "seed": 42,
+      "event_stream_hash": "7c1d0ae55500b2d8d461aad3afcf546fd0b408d60343e3e5a4f20c63c4e13a9b",
+      "wall_time_seconds": 0.025,
+      "component_modes": {
+        "ingestion": "real",
+        "detection": "unavailable",
+        "explainability": "unavailable",
+        "reasoning": "simulated",
+        "validation": "unavailable",
+        "forensics": "unavailable",
+        "reporting": "real"
+      },
+      "error_count": 0,
+      "routing_decisions": [
+        "verdict=insufficient_data confidence=0.3",
+        "final_verdict=insufficient_data needs_review=True"
+      ]
+    },
+    {
+      "name": "malformed_alert",
+      "seed": 1,
+      "event_stream_hash": "cbe31f4813229a4f9ae2cc368fe8ed3857cd92a6682c0d684a8f12e68d63c38f",
+      "wall_time_seconds": 0.092,
+      "component_modes": {
+        "ingestion": "real",
+        "detection": "real",
+        "explainability": "real",
+        "reasoning": "simulated",
+        "validation": "unavailable",
+        "forensics": "unavailable",
+        "reporting": "real"
+      },
+      "error_count": 0,
+      "routing_decisions": [
+        "verdict=escalate confidence=0.9",
+        "final_verdict=escalate needs_review=False"
+      ]
+    },
+    {
+      "name": "llm_timeout",
+      "seed": 42,
+      "event_stream_hash": "7c1d0ae55500b2d8d461aad3afcf546fd0b408d60343e3e5a4f20c63c4e13a9b",
+      "wall_time_seconds": 0.072,
+      "component_modes": {
+        "ingestion": "real",
+        "detection": "real",
+        "explainability": "real",
+        "reasoning": "simulated",
+        "validation": "unavailable",
+        "forensics": "unavailable",
+        "reporting": "real"
+      },
+      "error_count": 0,
+      "routing_decisions": [
+        "final_verdict=insufficient_data needs_review=True"
+      ]
+    },
+    {
+      "name": "ml_llm_conflict",
+      "seed": 42,
+      "event_stream_hash": "7c1d0ae55500b2d8d461aad3afcf546fd0b408d60343e3e5a4f20c63c4e13a9b",
+      "wall_time_seconds": 0.062,
+      "component_modes": {
+        "ingestion": "real",
+        "detection": "real",
+        "explainability": "real",
+        "reasoning": "simulated",
+        "validation": "real",
+        "forensics": "unavailable",
+        "reporting": "real"
+      },
+      "error_count": 0,
+      "routing_decisions": [
+        "verdict=escalate confidence=0.9",
+        "final_verdict=escalate needs_review=False"
+      ]
+    },
+    {
+      "name": "missing_forensic_image",
+      "seed": 42,
+      "event_stream_hash": "7c1d0ae55500b2d8d461aad3afcf546fd0b408d60343e3e5a4f20c63c4e13a9b",
+      "wall_time_seconds": 0.066,
+      "component_modes": {
+        "ingestion": "real",
+        "detection": "real",
+        "explainability": "real",
+        "reasoning": "simulated",
+        "validation": "unavailable",
+        "forensics": "unavailable",
+        "reporting": "real"
+      },
+      "error_count": 0,
+      "routing_decisions": [
+        "verdict=escalate confidence=0.9",
+        "final_verdict=escalate needs_review=False"
+      ]
+    },
+    {
+      "name": "forensic_plugin_failure",
+      "seed": 42,
+      "event_stream_hash": "7c1d0ae55500b2d8d461aad3afcf546fd0b408d60343e3e5a4f20c63c4e13a9b",
+      "wall_time_seconds": 0.065,
+      "component_modes": {
+        "ingestion": "real",
+        "detection": "real",
+        "explainability": "real",
+        "reasoning": "simulated",
+        "validation": "unavailable",
+        "forensics": "real",
+        "reporting": "real"
+      },
+      "error_count": 0,
+      "routing_decisions": [
+        "verdict=escalate confidence=0.9",
+        "final_verdict=escalate needs_review=False"
+      ]
+    }
+  ]
+}

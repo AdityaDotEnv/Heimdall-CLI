@@ -1,0 +1,478 @@
+{
+  "scenario": "missing_forensic_image",
+  "scenario_version": "1.0.0",
+  "seed": 42,
+  "event_stream_hash": "7c1d0ae55500b2d8d461aad3afcf546fd0b408d60343e3e5a4f20c63c4e13a9b",
+  "component_modes": {
+    "ingestion": "real",
+    "detection": "real",
+    "explainability": "real",
+    "reasoning": "simulated",
+    "validation": "unavailable",
+    "forensics": "unavailable",
+    "reporting": "real"
+  },
+  "synthetic_evaluation_notice": "NOTICE: These results are from a synthetic evaluation scenario. Generated-scenario results constitute synthetic evaluation evidence and are NOT proof of real-world detection accuracy. Do not present these results as validation of production detection capability.",
+  "started_at": "2026-10-19T11:07:05.251559+00:00",
+  "completed_at": "2026-10-19T11:07:05.317615+00:00",
+  "wall_time_seconds": 0.066,
+  "node_timings": [
+    {
+      "node": "ingest",
+      "status": "ok",
+      "started_at": "2026-10-19T11:07:05.314376+00:00",
+      "duration_ms": 0.046,
+      "detail": "alert=8510e76c-1600-4ded-af07-4f48e81dd98b severity=high"
+    },
+    {
+      "node": "enrich",
+      "status": "skipped",
+      "started_at": "2026-10-19T11:07:05.314825+00:00",
+      "duration_ms": 0.002,
+      "detail": "no threat-intel client configured"
+    },
+    {
+      "node": "detect",
+      "status": "ok",
+      "started_at": "2026-10-19T11:07:05.315156+00:00",
+      "duration_ms": 0.295,
+      "detail": "status=insufficient_data buffer=0 -- lstm: unknown alerts are not NSL-KDD connection records; the LSTM needs connection-level telemetry (dataset replay, or tshark flows with a flow history)"
+    },
+    {
+      "node": "explain",
+      "status": "skipped",
+      "started_at": "2026-10-19T11:07:05.315799+00:00",
+      "duration_ms": 0.003,
+      "detail": "nothing to explain; detection produced no classification"
+    },
+    {
+      "node": "reason",
+      "status": "ok",
+      "started_at": "2026-10-19T11:07:05.316165+00:00",
+      "duration_ms": 0.088,
+      "detail": "verdict=escalate confidence=0.9"
+    },
+    {
+      "node": "forensics",
+      "status": "skipped",
+      "started_at": "2026-10-19T11:07:05.316828+00:00",
+      "duration_ms": 0.002,
+      "detail": "no memory or disk image supplied"
+    },
+    {
+      "node": "report",
+      "status": "ok",
+      "started_at": "2026-10-19T11:07:05.317179+00:00",
+      "duration_ms": 0.193,
+      "detail": "events=1 iocs=1 confidence=0.1"
+    }
+  ],
+  "routing_decisions": [
+    "verdict=escalate confidence=0.9",
+    "final_verdict=escalate needs_review=False"
+  ],
+  "model_outputs": {
+    "triage": {
+      "verdict": "escalate",
+      "confidence": 0.9,
+      "reasoning_steps": [
+        "[stub] deterministic evaluation verdict"
+      ],
+      "recommended_actions": [
+        "review synthetic evaluation results"
+      ],
+      "extracted_iocs": [],
+      "findings": [],
+      "assumptions": [],
+      "hypotheses": [],
+      "inferred_iocs": [],
+      "ioc_assessments": []
+    },
+    "detection": {
+      "lstm": null,
+      "cnn": null,
+      "status": "insufficient_data",
+      "buffer_depth": 0,
+      "sequence_key": "198.51.100.77",
+      "authoritative": false,
+      "lstm_mapping": {
+        "schema_id": "nslkdd_41",
+        "source": "unknown",
+        "adapter": "map_alert_to_nslkdd",
+        "adapter_version": "1.0.0",
+        "mapping_status": "unsupported",
+        "coverage": 0.0244,
+        "min_coverage": 0.9,
+        "missing_features": [
+          "duration",
+          "protocol_type",
+          "service",
+          "flag",
+          "src_bytes",
+          "dst_bytes",
+          "land",
+          "wrong_fragment",
+          "urgent",
+          "hot",
+          "num_failed_logins",
+          "logged_in",
+          "num_compromised",
+          "root_shell",
+          "su_attempted",
+          "num_root",
+          "num_file_creations",
+          "num_shells",
+          "num_access_files",
+          "is_host_login",
+          "is_guest_login",
+          "count",
+          "srv_count",
+          "serror_rate",
+          "srv_serror_rate",
+          "rerror_rate",
+          "srv_rerror_rate",
+          "same_srv_rate",
+          "diff_srv_rate",
+          "srv_diff_host_rate",
+          "dst_host_count",
+          "dst_host_srv_count",
+          "dst_host_same_srv_rate",
+          "dst_host_diff_srv_rate",
+          "dst_host_same_src_port_rate",
+          "dst_host_srv_diff_host_rate",
+          "dst_host_serror_rate",
+          "dst_host_srv_serror_rate",
+          "dst_host_rerror_rate",
+          "dst_host_srv_rerror_rate"
+        ],
+        "defaulted_features": [
+          "num_outbound_cmds"
+        ],
+        "approximated_features": [],
+        "invalid_features": {},
+        "required_failures": [
+          "duration",
+          "protocol_type",
+          "service",
+          "flag",
+          "src_bytes",
+          "dst_bytes",
+          "count",
+          "srv_count",
+          "serror_rate",
+          "srv_serror_rate",
+          "rerror_rate",
+          "srv_rerror_rate",
+          "same_srv_rate",
+          "diff_srv_rate",
+          "srv_diff_host_rate",
+          "dst_host_count",
+          "dst_host_srv_count",
+          "dst_host_same_srv_rate",
+          "dst_host_diff_srv_rate",
+          "dst_host_same_src_port_rate",
+          "dst_host_srv_diff_host_rate",
+          "dst_host_serror_rate",
+          "dst_host_srv_serror_rate",
+          "dst_host_rerror_rate",
+          "dst_host_srv_rerror_rate"
+        ],
+        "imputed_features": [],
+        "reason": "unknown alerts are not NSL-KDD connection records; the LSTM needs connection-level telemetry (dataset replay, or tshark flows with a flow history)",
+        "permitted": false
+      },
+      "cnn_mapping": null
+    }
+  },
+  "validator_outputs": {
+    "triage_decision": {
+      "final_verdict": "escalate",
+      "confidence": 0.9,
+      "llm_verdict": "escalate",
+      "ml_says_malicious": null,
+      "needs_review": false,
+      "reasons": [
+        "no ML result to corroborate the LLM verdict"
+      ],
+      "failure": null,
+      "unsupported_iocs": 0,
+      "audit_persisted": null
+    }
+  },
+  "errors": [],
+  "retry_counts": {},
+  "evidence_references": [
+    "alert ingested successfully",
+    "ingest completed successfully",
+    "enrich skipped: no threat-intel client configured",
+    "detect completed successfully",
+    "explain skipped: nothing to explain; detection produced no classification",
+    "reason completed successfully",
+    "forensics skipped: no memory or disk image supplied",
+    "report completed successfully"
+  ],
+  "final_investigation_state": {
+    "alert": {
+      "id": "8510e76c-1600-4ded-af07-4f48e81dd98b",
+      "ts": "2026-10-19T11:07:05.251887Z",
+      "ingested_at": "2026-10-19T11:07:05.252039Z",
+      "severity": "high",
+      "severity_raw": 10,
+      "rule_id": "5503",
+      "rule_description": "Authentication failure: flopez4",
+      "agent_id": "002",
+      "agent_name": "auth-server-002",
+      "source_ip": "198.51.100.77",
+      "dest_ip": "10.2.0.11",
+      "user": "flopez4",
+      "decoder": "sshd",
+      "location": "/var/log/auth.log",
+      "mitre_tactics": [
+        "Credential Access"
+      ],
+      "mitre_techniques": [
+        "Brute Force"
+      ],
+      "raw_log": "sshd[42905]: Failed password for flopez4 from 198.51.100.77 port 8320 ssh2",
+      "full_log": null,
+      "source": "synthetic"
+    },
+    "investigation_id": "inv-5ff260ff6f93",
+    "detection": {
+      "lstm": null,
+      "cnn": null,
+      "status": "insufficient_data",
+      "buffer_depth": 0,
+      "sequence_key": "198.51.100.77",
+      "authoritative": false,
+      "lstm_mapping": {
+        "schema_id": "nslkdd_41",
+        "source": "unknown",
+        "adapter": "map_alert_to_nslkdd",
+        "adapter_version": "1.0.0",
+        "mapping_status": "unsupported",
+        "coverage": 0.0244,
+        "min_coverage": 0.9,
+        "missing_features": [
+          "duration",
+          "protocol_type",
+          "service",
+          "flag",
+          "src_bytes",
+          "dst_bytes",
+          "land",
+          "wrong_fragment",
+          "urgent",
+          "hot",
+          "num_failed_logins",
+          "logged_in",
+          "num_compromised",
+          "root_shell",
+          "su_attempted",
+          "num_root",
+          "num_file_creations",
+          "num_shells",
+          "num_access_files",
+          "is_host_login",
+          "is_guest_login",
+          "count",
+          "srv_count",
+          "serror_rate",
+          "srv_serror_rate",
+          "rerror_rate",
+          "srv_rerror_rate",
+          "same_srv_rate",
+          "diff_srv_rate",
+          "srv_diff_host_rate",
+          "dst_host_count",
+          "dst_host_srv_count",
+          "dst_host_same_srv_rate",
+          "dst_host_diff_srv_rate",
+          "dst_host_same_src_port_rate",
+          "dst_host_srv_diff_host_rate",
+          "dst_host_serror_rate",
+          "dst_host_srv_serror_rate",
+          "dst_host_rerror_rate",
+          "dst_host_srv_rerror_rate"
+        ],
+        "defaulted_features": [
+          "num_outbound_cmds"
+        ],
+        "approximated_features": [],
+        "invalid_features": {},
+        "required_failures": [
+          "duration",
+          "protocol_type",
+          "service",
+          "flag",
+          "src_bytes",
+          "dst_bytes",
+          "count",
+          "srv_count",
+          "serror_rate",
+          "srv_serror_rate",
+          "rerror_rate",
+          "srv_rerror_rate",
+          "same_srv_rate",
+          "diff_srv_rate",
+          "srv_diff_host_rate",
+          "dst_host_count",
+          "dst_host_srv_count",
+          "dst_host_same_srv_rate",
+          "dst_host_diff_srv_rate",
+          "dst_host_same_src_port_rate",
+          "dst_host_srv_diff_host_rate",
+          "dst_host_serror_rate",
+          "dst_host_srv_serror_rate",
+          "dst_host_rerror_rate",
+          "dst_host_srv_rerror_rate"
+        ],
+        "imputed_features": [],
+        "reason": "unknown alerts are not NSL-KDD connection records; the LSTM needs connection-level telemetry (dataset replay, or tshark flows with a flow history)",
+        "permitted": false
+      },
+      "cnn_mapping": null
+    },
+    "classification": null,
+    "triage": {
+      "verdict": "escalate",
+      "confidence": 0.9,
+      "reasoning_steps": [
+        "[stub] deterministic evaluation verdict"
+      ],
+      "recommended_actions": [
+        "review synthetic evaluation results"
+      ],
+      "extracted_iocs": [],
+      "findings": [],
+      "assumptions": [],
+      "hypotheses": [],
+      "inferred_iocs": [],
+      "ioc_assessments": []
+    },
+    "triage_decision": {
+      "final_verdict": "escalate",
+      "confidence": 0.9,
+      "llm_verdict": "escalate",
+      "ml_says_malicious": null,
+      "needs_review": false,
+      "reasons": [
+        "no ML result to corroborate the LLM verdict"
+      ],
+      "failure": null,
+      "unsupported_iocs": 0,
+      "audit_persisted": null
+    },
+    "report": {
+      "report_id": "fr-1a64e859cac9",
+      "alert_id": "8510e76c-1600-4ded-af07-4f48e81dd98b",
+      "investigator": "heimdall-cli",
+      "status": "complete",
+      "memory_image_path": null,
+      "disk_image_path": null,
+      "volatility_plugins_run": [],
+      "findings": [],
+      "iocs": [
+        {
+          "ioc_type": "ip",
+          "value": "198.51.100.77",
+          "context": "wazuh: Authentication failure: flopez4"
+        }
+      ],
+      "timeline": [
+        {
+          "timestamp": "2026-10-19T11:07:05.251887Z",
+          "description": "Authentication failure: flopez4",
+          "source_tool": "wazuh",
+          "phase": "unknown",
+          "metadata": {
+            "alert_id": "8510e76c-1600-4ded-af07-4f48e81dd98b",
+            "rule_id": "5503",
+            "severity": "high",
+            "agent_name": "auth-server-002",
+            "source_ip": "198.51.100.77",
+            "mitre_tactics": [
+              "Credential Access"
+            ]
+          }
+        }
+      ],
+      "exec_summary": null,
+      "recommendations": [
+        "No attack phase could be attributed; review the raw evidence manually before closing."
+      ],
+      "confidence_score": 0.1,
+      "created_at": "2026-10-19T11:07:05.317246Z",
+      "completed_at": "2026-10-19T11:07:05.317297Z"
+    },
+    "memory_image_path": null,
+    "disk_image_path": null,
+    "timings": [
+      {
+        "node": "ingest",
+        "status": "ok",
+        "started_at": "2026-10-19T11:07:05.314376+00:00",
+        "duration_ms": 0.046,
+        "detail": "alert=8510e76c-1600-4ded-af07-4f48e81dd98b severity=high"
+      },
+      {
+        "node": "enrich",
+        "status": "skipped",
+        "started_at": "2026-10-19T11:07:05.314825+00:00",
+        "duration_ms": 0.002,
+        "detail": "no threat-intel client configured"
+      },
+      {
+        "node": "detect",
+        "status": "ok",
+        "started_at": "2026-10-19T11:07:05.315156+00:00",
+        "duration_ms": 0.295,
+        "detail": "status=insufficient_data buffer=0 -- lstm: unknown alerts are not NSL-KDD connection records; the LSTM needs connection-level telemetry (dataset replay, or tshark flows with a flow history)"
+      },
+      {
+        "node": "explain",
+        "status": "skipped",
+        "started_at": "2026-10-19T11:07:05.315799+00:00",
+        "duration_ms": 0.003,
+        "detail": "nothing to explain; detection produced no classification"
+      },
+      {
+        "node": "reason",
+        "status": "ok",
+        "started_at": "2026-10-19T11:07:05.316165+00:00",
+        "duration_ms": 0.088,
+        "detail": "verdict=escalate confidence=0.9"
+      },
+      {
+        "node": "forensics",
+        "status": "skipped",
+        "started_at": "2026-10-19T11:07:05.316828+00:00",
+        "duration_ms": 0.002,
+        "detail": "no memory or disk image supplied"
+      },
+      {
+        "node": "report",
+        "status": "ok",
+        "started_at": "2026-10-19T11:07:05.317179+00:00",
+        "duration_ms": 0.193,
+        "detail": "events=1 iocs=1 confidence=0.1"
+      }
+    ],
+    "errors": [],
+    "skipped": [
+      "enrich: no threat-intel client configured",
+      "explain: nothing to explain; detection produced no classification",
+      "forensics: no memory or disk image supplied"
+    ]
+  },
+  "report_completeness": {
+    "has_report_id": true,
+    "has_alert_id": true,
+    "has_status": true,
+    "has_timeline": true,
+    "has_iocs": true,
+    "has_confidence_score": true,
+    "has_exec_summary": false
+  },
+  "checkpoint_resume_status": "not_tested"
+}

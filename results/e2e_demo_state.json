@@ -1,8 +1,8 @@
 {
   "alert": {
-    "id": "eval-ben-12",
-    "ts": "2026-07-01T08:42:00Z",
-    "ingested_at": "2026-10-10T15:23:19.514031Z",
+    "id": "eval-ben-20",
+    "ts": "2026-07-01T08:50:00Z",
+    "ingested_at": "2026-10-19T11:05:15.596471Z",
     "severity": "low",
     "severity_raw": null,
     "rule_id": "5501",
@@ -20,35 +20,297 @@
     "full_log": null,
     "source": "wazuh"
   },
-  "investigation_id": "inv-79572c7f41b7",
+  "investigation_id": "inv-8cf85ee993d8",
+  "detection": {
+    "lstm": null,
+    "cnn": null,
+    "status": "insufficient_data",
+    "buffer_depth": 0,
+    "sequence_key": "10.0.0.50",
+    "authoritative": false,
+    "lstm_mapping": {
+      "schema_id": "nslkdd_41",
+      "source": "wazuh_alert",
+      "adapter": "map_alert_to_nslkdd",
+      "adapter_version": "1.0.0",
+      "mapping_status": "unsupported",
+      "coverage": 0.0244,
+      "min_coverage": 0.9,
+      "missing_features": [
+        "duration",
+        "protocol_type",
+        "service",
+        "flag",
+        "src_bytes",
+        "dst_bytes",
+        "land",
+        "wrong_fragment",
+        "urgent",
+        "hot",
+        "num_failed_logins",
+        "logged_in",
+        "num_compromised",
+        "root_shell",
+        "su_attempted",
+        "num_root",
+        "num_file_creations",
+        "num_shells",
+        "num_access_files",
+        "is_host_login",
+        "is_guest_login",
+        "count",
+        "srv_count",
+        "serror_rate",
+        "srv_serror_rate",
+        "rerror_rate",
+        "srv_rerror_rate",
+        "same_srv_rate",
+        "diff_srv_rate",
+        "srv_diff_host_rate",
+        "dst_host_count",
+        "dst_host_srv_count",
+        "dst_host_same_srv_rate",
+        "dst_host_diff_srv_rate",
+        "dst_host_same_src_port_rate",
+        "dst_host_srv_diff_host_rate",
+        "dst_host_serror_rate",
+        "dst_host_srv_serror_rate",
+        "dst_host_rerror_rate",
+        "dst_host_srv_rerror_rate"
+      ],
+      "defaulted_features": [
+        "num_outbound_cmds"
+      ],
+      "approximated_features": [],
+      "invalid_features": {},
+      "required_failures": [
+        "duration",
+        "protocol_type",
+        "service",
+        "flag",
+        "src_bytes",
+        "dst_bytes",
+        "count",
+        "srv_count",
+        "serror_rate",
+        "srv_serror_rate",
+        "rerror_rate",
+        "srv_rerror_rate",
+        "same_srv_rate",
+        "diff_srv_rate",
+        "srv_diff_host_rate",
+        "dst_host_count",
+        "dst_host_srv_count",
+        "dst_host_same_srv_rate",
+        "dst_host_diff_srv_rate",
+        "dst_host_same_src_port_rate",
+        "dst_host_srv_diff_host_rate",
+        "dst_host_serror_rate",
+        "dst_host_srv_serror_rate",
+        "dst_host_rerror_rate",
+        "dst_host_srv_rerror_rate"
+      ],
+      "imputed_features": [],
+      "reason": "wazuh_alert alerts are not NSL-KDD connection records; the LSTM needs connection-level telemetry (dataset replay, or tshark flows with a flow history)",
+      "permitted": false
+    },
+    "cnn_mapping": {
+      "schema_id": "cicids2017_78",
+      "source": "wazuh_alert",
+      "adapter": "map_alert_to_cicids",
+      "adapter_version": "1.0.0",
+      "mapping_status": "unsupported",
+      "coverage": 0.1026,
+      "min_coverage": 0.9,
+      "missing_features": [
+        "Destination Port",
+        "Flow Duration",
+        "Total Fwd Packets",
+        "Total Backward Packets",
+        "Total Length of Fwd Packets",
+        "Total Length of Bwd Packets",
+        "Fwd Packet Length Max",
+        "Fwd Packet Length Min",
+        "Fwd Packet Length Mean",
+        "Fwd Packet Length Std",
+        "Bwd Packet Length Max",
+        "Bwd Packet Length Min",
+        "Bwd Packet Length Mean",
+        "Bwd Packet Length Std",
+        "Flow Bytes/s",
+        "Flow Packets/s",
+        "Flow IAT Mean",
+        "Flow IAT Std",
+        "Flow IAT Max",
+        "Flow IAT Min",
+        "Fwd IAT Total",
+        "Fwd IAT Mean",
+        "Fwd IAT Std",
+        "Fwd IAT Max",
+        "Fwd IAT Min",
+        "Bwd IAT Total",
+        "Bwd IAT Mean",
+        "Bwd IAT Std",
+        "Bwd IAT Max",
+        "Bwd IAT Min",
+        "Fwd PSH Flags",
+        "Fwd URG Flags",
+        "Fwd Header Length",
+        "Bwd Header Length",
+        "Fwd Packets/s",
+        "Bwd Packets/s",
+        "Min Packet Length",
+        "Max Packet Length",
+        "Packet Length Mean",
+        "Packet Length Std",
+        "Packet Length Variance",
+        "FIN Flag Count",
+        "SYN Flag Count",
+        "RST Flag Count",
+        "PSH Flag Count",
+        "ACK Flag Count",
+        "URG Flag Count",
+        "CWE Flag Count",
+        "ECE Flag Count",
+        "Down/Up Ratio",
+        "Average Packet Size",
+        "Avg Fwd Segment Size",
+        "Avg Bwd Segment Size",
+        "Fwd Header Length.1",
+        "Subflow Fwd Packets",
+        "Subflow Fwd Bytes",
+        "Subflow Bwd Packets",
+        "Subflow Bwd Bytes",
+        "Init_Win_bytes_forward",
+        "Init_Win_bytes_backward",
+        "act_data_pkt_fwd",
+        "min_seg_size_forward",
+        "Active Mean",
+        "Active Std",
+        "Active Max",
+        "Active Min",
+        "Idle Mean",
+        "Idle Std",
+        "Idle Max",
+        "Idle Min"
+      ],
+      "defaulted_features": [
+        "Bwd PSH Flags",
+        "Bwd URG Flags",
+        "Fwd Avg Bytes/Bulk",
+        "Fwd Avg Packets/Bulk",
+        "Fwd Avg Bulk Rate",
+        "Bwd Avg Bytes/Bulk",
+        "Bwd Avg Packets/Bulk",
+        "Bwd Avg Bulk Rate"
+      ],
+      "approximated_features": [],
+      "invalid_features": {},
+      "required_failures": [
+        "Destination Port",
+        "Flow Duration",
+        "Total Fwd Packets",
+        "Total Backward Packets",
+        "Total Length of Fwd Packets",
+        "Total Length of Bwd Packets"
+      ],
+      "imputed_features": [],
+      "reason": "wazuh_alert alerts carry no packet-level flow statistics; the CNN needs CICFlowMeter-style flows (dataset replay or tshark NetworkFlow)",
+      "permitted": false
+    }
+  },
+  "classification": null,
   "triage": {
     "verdict": "escalate",
     "confidence": 0.9,
     "reasoning_steps": [
       "Alert involves a privileged account.",
-      "Source IP is present in the supplied IOC data.",
-      "No historical context provided, but the alert's severity is inherently critical."
+      "No prior related alerts indicating routine activity.",
+      "No supporting log entries to corroborate or refute the alert."
     ],
     "recommended_actions": [
-      "Investigate the incident involving IP 10.0.0.50.",
-      "Determine the nature of the activity on host db-01."
+      "Investigate the session opened by the root user on the host 'db-01'.",
+      "Check for any suspicious activities or changes on the host.",
+      "Review recent system changes, logins, and processes that might indicate compromised credentials."
     ],
     "extracted_iocs": [
       {
-        "ioc_type": "ip",
+        "ioc_type": "IP address",
         "value": "10.0.0.50",
-        "context": "Source IP"
+        "context": "Source IP",
+        "basis": "observed",
+        "support": "supported",
+        "evidence_refs": [
+          "alert.source_ip"
+        ]
       },
       {
-        "ioc_type": "ip",
+        "ioc_type": "IP address",
         "value": "10.0.0.5",
-        "context": "Destination IP"
+        "context": "Destination IP",
+        "basis": "observed",
+        "support": "supported",
+        "evidence_refs": [
+          "alert.dest_ip"
+        ]
+      }
+    ],
+    "findings": [
+      {
+        "statement": "No prior related alerts indicating routine activity.",
+        "evidence_refs": [
+          "context.related_alerts"
+        ]
+      }
+    ],
+    "assumptions": [
+      "Alert involves a privileged account. (no supplied evidence referenced)",
+      "No supporting log entries to corroborate or refute the alert. (no supplied evidence referenced)"
+    ],
+    "hypotheses": [
+      "Possible compromise of root account credentials used to open the session.",
+      "Potential unauthorized access or privilege escalation."
+    ],
+    "inferred_iocs": [],
+    "ioc_assessments": [
+      {
+        "ioc_type": "IP address",
+        "value": "10.0.0.50",
+        "context": "Source IP",
+        "basis": "observed",
+        "support": "supported",
+        "evidence_refs": [
+          "alert.source_ip"
+        ]
+      },
+      {
+        "ioc_type": "IP address",
+        "value": "10.0.0.5",
+        "context": "Destination IP",
+        "basis": "observed",
+        "support": "supported",
+        "evidence_refs": [
+          "alert.dest_ip"
+        ]
       }
     ]
   },
+  "triage_decision": {
+    "final_verdict": "escalate",
+    "confidence": 0.9,
+    "llm_verdict": "escalate",
+    "ml_says_malicious": null,
+    "needs_review": false,
+    "reasons": [
+      "no ML result to corroborate the LLM verdict"
+    ],
+    "failure": null,
+    "unsupported_iocs": 0,
+    "audit_persisted": null
+  },
   "report": {
-    "report_id": "fr-d9686cf34437",
-    "alert_id": "eval-ben-12",
+    "report_id": "fr-3f72a64d7fe6",
+    "alert_id": "eval-ben-20",
     "investigator": "heimdall-cli",
     "status": "complete",
     "memory_image_path": null,
@@ -58,12 +320,12 @@
     "iocs": [],
     "timeline": [
       {
-        "timestamp": "2026-07-01T08:42:00Z",
+        "timestamp": "2026-07-01T08:50:00Z",
         "description": "pam: session opened for user root",
         "source_tool": "wazuh",
         "phase": "unknown",
         "metadata": {
-          "alert_id": "eval-ben-12",
+          "alert_id": "eval-ben-20",
           "rule_id": "5501",
           "severity": "low",
           "agent_name": null,
@@ -77,8 +339,8 @@
       "No attack phase could be attributed; review the raw evidence manually before closing."
     ],
     "confidence_score": 0.1,
-    "created_at": "2026-10-10T15:25:03.061457Z",
-    "completed_at": "2026-10-10T15:25:03.061516Z"
+    "created_at": "2026-10-19T11:05:50.676858Z",
+    "completed_at": "2026-10-19T11:05:50.676912Z"
   },
   "memory_image_path": null,
   "disk_image_path": null,
@@ -86,50 +348,66 @@
     {
       "node": "ingest",
       "status": "ok",
-      "started_at": "2026-10-10T15:23:26.954656+00:00",
-      "duration_ms": 0.07,
-      "detail": "alert=eval-ben-12 severity=low"
+      "started_at": "2026-10-19T11:05:20.069680+00:00",
+      "duration_ms": 0.047,
+      "detail": "alert=eval-ben-20 severity=low"
+    },
+    {
+      "node": "enrich",
+      "status": "skipped",
+      "started_at": "2026-10-19T11:05:20.070287+00:00",
+      "duration_ms": 0.004,
+      "detail": "no threat-intel client configured"
     },
     {
       "node": "detect",
-      "status": "skipped",
-      "started_at": "2026-10-10T15:23:26.955577+00:00",
-      "duration_ms": 0.215,
-      "detail": "detection returned no result"
+      "status": "ok",
+      "started_at": "2026-10-19T11:05:20.070643+00:00",
+      "duration_ms": 0.597,
+      "detail": "status=insufficient_data buffer=0 -- lstm: wazuh_alert alerts are not NSL-KDD connection records; the LSTM needs connection-level telemetry (dataset replay, or tshark flows with a flow history); cnn: wazuh_alert alerts carry no packet-level flow statistics; the CNN needs CICFlowMeter-style flows (dataset replay or tshark NetworkFlow)"
     },
     {
       "node": "explain",
       "status": "skipped",
-      "started_at": "2026-10-10T15:23:26.956423+00:00",
-      "duration_ms": 0.004,
+      "started_at": "2026-10-19T11:05:20.071589+00:00",
+      "duration_ms": 0.003,
       "detail": "nothing to explain; detection produced no classification"
     },
     {
       "node": "reason",
       "status": "ok",
-      "started_at": "2026-10-10T15:23:26.956926+00:00",
-      "duration_ms": 96102.88,
+      "started_at": "2026-10-19T11:05:20.071892+00:00",
+      "duration_ms": 30603.577,
       "detail": "verdict=escalate confidence=0.9"
     },
     {
       "node": "forensics",
       "status": "skipped",
-      "started_at": "2026-10-10T15:25:03.060816+00:00",
-      "duration_ms": 0.004,
+      "started_at": "2026-10-19T11:05:50.676330+00:00",
+      "duration_ms": 0.003,
       "detail": "no memory or disk image supplied"
     },
     {
       "node": "report",
       "status": "ok",
-      "started_at": "2026-10-10T15:25:03.061335+00:00",
-      "duration_ms": 0.292,
+      "started_at": "2026-10-19T11:05:50.676761+00:00",
+      "duration_ms": 0.257,
       "detail": "events=1 iocs=0 confidence=0.1"
     }
   ],
   "errors": [],
   "skipped": [
-    "detect: detection returned no result",
+    "enrich: no threat-intel client configured",
     "explain: nothing to explain; detection produced no classification",
     "forensics: no memory or disk image supplied"
-  ]
+  ],
+  "component_modes": {
+    "ingestion": "real",
+    "detection": "real",
+    "explainability": "real",
+    "reasoning": "real",
+    "validation": "unavailable",
+    "forensics": "unavailable",
+    "reporting": "real"
+  }
 }

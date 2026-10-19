@@ -34,7 +34,7 @@ httpx>=0.27,<1
 
 # Dataset preprocessing (issue 11)
 pandas>=2.2,<3
-pyarrow>=17.0,<18
+pyarrow>=18.0,<20
 
 # Raw dataset download (scripts/download_datasets.sh pulls the datasets from their
 # Kaggle mirrors). Needs a ~/.kaggle/kaggle.json API token at runtime.

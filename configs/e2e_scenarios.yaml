@@ -1,0 +1,330 @@
+# E2E Scenario Registry — Heimdall-CLI Evaluation
+#
+# Each scenario defines a reproducible evaluation case for the investigation
+# pipeline.  Scenarios are executed by scripts/run_e2e_eval.py and validated
+# by tests/orchestration/test_e2e_scenarios.py.
+#
+# Version: 1.0.0
+
+version: "1.0.0"
+
+scenarios:
+  # ──────────────────────────────────────────────────────────────────────────
+  # 1. Pure-benign activity
+  # ──────────────────────────────────────────────────────────────────────────
+  benign_only:
+    name: "Pure-benign activity"
+    description: >
+      Normal enterprise traffic with no malicious indicators.
+      The pipeline should classify as benign and skip forensics.
+    generator: "benign_only"
+    seed: 42
+    event_count: 10
+    expected_stage_outcomes:
+      ingestion: "ok"
+      detection: "ok_or_skipped"
+      explainability: "ok_or_skipped"
+      reasoning: "ok_or_skipped"
+      forensics: "skipped"
+      reporting: "ok"
+    expected_routing: "benign_fast_path"
+    required_evidence:
+      - "alert ingested successfully"
+    allowed_mocks:
+      - "detection"
+      - "explainability"
+      - "reasoning"
+      - "validation"
+      - "forensics"
+    expected_report_fields:
+      - "report_id"
+      - "alert_id"
+      - "status"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # 2. Suspicious activity requiring escalation
+  # ──────────────────────────────────────────────────────────────────────────
+  suspicious_escalation:
+    name: "Suspicious activity requiring escalation"
+    description: >
+      A brute-force SSH attack that should trigger escalation
+      and route into forensics.
+    generator: "brute_force"
+    seed: 123
+    event_count: 25
+    expected_stage_outcomes:
+      ingestion: "ok"
+      detection: "ok_or_skipped"
+      explainability: "ok_or_skipped"
+      reasoning: "ok_or_skipped"
+      forensics: "ok_or_skipped"
+      reporting: "ok"
+    expected_routing: "escalation"
+    required_evidence:
+      - "alert ingested successfully"
+    allowed_mocks:
+      - "detection"
+      - "explainability"
+      - "reasoning"
+      - "validation"
+      - "forensics"
+    expected_report_fields:
+      - "report_id"
+      - "alert_id"
+      - "status"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # 3. Multi-stage attack (APT intrusion)
+  # ──────────────────────────────────────────────────────────────────────────
+  multi_stage_attack:
+    name: "Multi-stage APT intrusion"
+    description: >
+      Full APT lifecycle: brute-force entry, privilege escalation,
+      lateral movement, data exfiltration.
+    generator: "apt_intrusion"
+    seed: 7
+    event_count: null   # determined by the scenario generator
+    expected_stage_outcomes:
+      ingestion: "ok"
+      detection: "ok_or_skipped"
+      explainability: "ok_or_skipped"
+      reasoning: "ok_or_skipped"
+      forensics: "ok_or_skipped"
+      reporting: "ok"
+    expected_routing: "escalation"
+    required_evidence:
+      - "alert ingested successfully"
+      - "multi-phase attack progression"
+    allowed_mocks:
+      - "detection"
+      - "explainability"
+      - "reasoning"
+      - "validation"
+      - "forensics"
+    expected_report_fields:
+      - "report_id"
+      - "alert_id"
+      - "status"
+      - "iocs"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # 4. Ambiguous / insufficient evidence
+  # ──────────────────────────────────────────────────────────────────────────
+  ambiguous_evidence:
+    name: "Ambiguous or insufficient evidence"
+    description: >
+      A policy-violation alert with low severity and no clear indicators.
+      Should produce an insufficient_data or monitor verdict, not benign.
+    generator: "policy_violation"
+    seed: 99
+    event_count: 1
+    expected_stage_outcomes:
+      ingestion: "ok"
+      detection: "ok_or_skipped"
+      explainability: "ok_or_skipped"
+      reasoning: "ok_or_skipped"
+      forensics: "ok_or_skipped"
+      reporting: "ok"
+    expected_routing: "insufficient_data"
+    required_evidence:
+      - "alert ingested successfully"
+    allowed_mocks:
+      - "detection"
+      - "explainability"
+      - "reasoning"
+      - "validation"
+      - "forensics"
+    expected_report_fields:
+      - "report_id"
+      - "alert_id"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # 5. Missing detector
+  # ──────────────────────────────────────────────────────────────────────────
+  missing_detector:
+    name: "Missing detector"
+    description: >
+      Run with no detection service configured.
+      Detection should be skipped; the investigation still completes.
+    generator: "brute_force"
+    seed: 42
+    event_count: 5
+    force_missing:
+      - "detection"
+    expected_stage_outcomes:
+      ingestion: "ok"
+      detection: "skipped"
+      explainability: "skipped"
+      reasoning: "ok_or_skipped"
+      forensics: "ok_or_skipped"
+      reporting: "ok"
+    expected_routing: "missing_verdict"
+    required_evidence:
+      - "alert ingested successfully"
+      - "detection skipped"
+    allowed_mocks:
+      - "reasoning"
+      - "validation"
+      - "forensics"
+    expected_report_fields:
+      - "report_id"
+      - "alert_id"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # 6. Malformed alert
+  # ──────────────────────────────────────────────────────────────────────────
+  malformed_alert:
+    name: "Malformed alert"
+    description: >
+      An alert with missing required fields or invalid data.
+      Ingestion should fail gracefully and report the error.
+    generator: "malformed"
+    seed: 1
+    event_count: 1
+    expected_stage_outcomes:
+      ingestion: "error"
+      detection: "skipped"
+      explainability: "skipped"
+      reasoning: "skipped"
+      forensics: "skipped"
+      reporting: "skipped"
+    expected_routing: "error_halt"
+    required_evidence:
+      - "ingestion error recorded"
+    allowed_mocks: []
+    expected_report_fields: []
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # 7. LLM timeout
+  # ──────────────────────────────────────────────────────────────────────────
+  llm_timeout:
+    name: "LLM timeout"
+    description: >
+      Simulate an LLM that takes too long to respond.
+      Reasoning should fail, but the investigation continues
+      with a fail-safe insufficient_data verdict.
+    generator: "brute_force"
+    seed: 42
+    event_count: 5
+    inject_failure:
+      component: "reasoning"
+      failure_type: "timeout"
+    expected_stage_outcomes:
+      ingestion: "ok"
+      detection: "ok_or_skipped"
+      explainability: "ok_or_skipped"
+      reasoning: "error_or_skipped"
+      forensics: "ok_or_skipped"
+      reporting: "ok"
+    expected_routing: "escalation"
+    required_evidence:
+      - "alert ingested successfully"
+      - "reasoning failure recorded"
+    allowed_mocks:
+      - "detection"
+      - "explainability"
+      - "validation"
+      - "forensics"
+    expected_report_fields:
+      - "report_id"
+      - "alert_id"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # 8. Conflicting ML and LLM results
+  # ──────────────────────────────────────────────────────────────────────────
+  ml_llm_conflict:
+    name: "Conflicting ML and LLM results"
+    description: >
+      ML detector says benign, LLM says escalate (or vice versa).
+      The hallucination guard should flag the conflict and the
+      triage decision should escalate or require review.
+    generator: "brute_force"
+    seed: 42
+    event_count: 5
+    inject_failure:
+      component: "validation"
+      failure_type: "conflict"
+    expected_stage_outcomes:
+      ingestion: "ok"
+      detection: "ok"
+      explainability: "ok_or_skipped"
+      reasoning: "ok"
+      forensics: "ok_or_skipped"
+      reporting: "ok"
+    expected_routing: "conflict_escalation"
+    required_evidence:
+      - "alert ingested successfully"
+      - "conflict detected"
+    allowed_mocks:
+      - "forensics"
+    expected_report_fields:
+      - "report_id"
+      - "alert_id"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # 9. Missing forensic image
+  # ──────────────────────────────────────────────────────────────────────────
+  missing_forensic_image:
+    name: "Missing forensic image"
+    description: >
+      Investigation runs with no memory or disk image supplied.
+      Forensics should be skipped; the report is still produced.
+    generator: "brute_force"
+    seed: 42
+    event_count: 5
+    force_missing:
+      - "forensics_image"
+    expected_stage_outcomes:
+      ingestion: "ok"
+      detection: "ok_or_skipped"
+      explainability: "ok_or_skipped"
+      reasoning: "ok_or_skipped"
+      forensics: "skipped"
+      reporting: "ok"
+    expected_routing: "escalation"
+    required_evidence:
+      - "alert ingested successfully"
+      - "forensics skipped: no image"
+    allowed_mocks:
+      - "detection"
+      - "explainability"
+      - "reasoning"
+      - "validation"
+    expected_report_fields:
+      - "report_id"
+      - "alert_id"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # 10. Forensic plugin failure
+  # ──────────────────────────────────────────────────────────────────────────
+  forensic_plugin_failure:
+    name: "Forensic plugin failure"
+    description: >
+      Volatility or disk analysis raises an exception.
+      The error should be recorded but the report still generated
+      with whatever evidence was gathered from other sources.
+    generator: "brute_force"
+    seed: 42
+    event_count: 5
+    inject_failure:
+      component: "forensics"
+      failure_type: "plugin_crash"
+    expected_stage_outcomes:
+      ingestion: "ok"
+      detection: "ok_or_skipped"
+      explainability: "ok_or_skipped"
+      reasoning: "ok_or_skipped"
+      forensics: "error"
+      reporting: "ok"
+    expected_routing: "escalation"
+    required_evidence:
+      - "alert ingested successfully"
+      - "forensics error recorded"
+    allowed_mocks:
+      - "detection"
+      - "explainability"
+      - "reasoning"
+      - "validation"
+    expected_report_fields:
+      - "report_id"
+      - "alert_id"
