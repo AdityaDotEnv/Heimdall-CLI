@@ -10,15 +10,29 @@ Every other public name is imported eagerly; they carry no heavy native deps.
 """
 
 from .client import ForensicsClient, detect_fileless_indicators, parse_malfind
+from .evidence import (
+    ConfidenceClass,
+    EvidenceTier,
+    FindingProvenance,
+    ForensicStatus,
+    ForensicStatusCode,
+    classify_error,
+)
 from .report import ReportGenerator, extract_iocs, recommend
 from .timeline import Epoch, build_timeline, normalize_timestamp, to_html, to_json
 
 __all__ = [
+    "ConfidenceClass",
     "DiskForensicsClient",
     "Epoch",
+    "EvidenceTier",
+    "FindingProvenance",
+    "ForensicStatus",
+    "ForensicStatusCode",
     "ForensicsClient",
     "ReportGenerator",
     "build_timeline",
+    "classify_error",
     "extract_iocs",
     "detect_fileless_indicators",
     "normalize_timestamp",

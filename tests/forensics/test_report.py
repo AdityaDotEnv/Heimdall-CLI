@@ -218,8 +218,9 @@ def test_json_leads_with_the_fields_the_schema_names(alert, timeline):
     generator = ReportGenerator()
     payload = json.loads(generator.to_json(generator.generate(alert, timeline, llm_summary="s")))
 
-    assert list(payload)[:7] == [
-        "report_id", "alert_id", "exec_summary", "iocs", "timeline", "recommendations", "confidence_score",
+    assert list(payload)[:8] == [
+        "report_id", "alert_id", "evidence_tier", "exec_summary", "iocs",
+        "timeline", "recommendations", "confidence_score",
     ]
     # Pydantic spells UTC as "...Z" while timeline.to_json uses "...+00:00".
     # Both are valid ISO-8601 UTC, so assert the property that matters rather
