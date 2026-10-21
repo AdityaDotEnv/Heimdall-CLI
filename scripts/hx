@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""scripts/hx — Canonical command surface for evaluation, testing, and evidence generation."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# Detect and prioritize .venv/bin/python3 if available so subprocesses match runtime
+VENV_PY = ROOT / ".venv" / "bin" / "python3"
+if VENV_PY.is_file() and os.access(VENV_PY, os.X_OK):
+    PYTHON = str(VENV_PY)
+else:
+    PYTHON = sys.executable
+
+# Environment override for portable test suite
+ENV = dict(os.environ)
+
+# Isolate PYTHONPATH strictly to the project root and current virtual environment.
+# Never leak foreign Python (e.g. Python 3.11) site-packages into Python 3.12,
+# which causes C-extension ABI conflicts (e.g., pydantic_core, torch._C, numpy).
+py_ver_major_minor = f"{sys.version_info.major}.{sys.version_info.minor}"
+venv_paths = [
+    str(ROOT),
+    str(ROOT / f".venv/lib/python{py_ver_major_minor}/site-packages"),
+]
+existing_paths = [p for p in venv_paths if Path(p).is_dir()]
+ENV["PYTHONPATH"] = ":".join(existing_paths)
+ENV["XDG_STATE_HOME"] = str(ROOT / ".local" / "state")
+
+COMMANDS = {
+    "test-unit": {
+        "description": "Portable unit & consistency tests (fixtures only; no external downloads/GPU)",
+        "prerequisites": ["Python test dependencies"],
+        "fn": lambda args: run_test_unit(args),
+    },
+    "test-integration": {
+        "description": "Integration test suite requiring checkpoints and external dependencies",
+        "prerequisites": ["Local model weights (models/)", "System dependencies"],
+        "fn": lambda args: run_test_integration(args),
+    },
+    "eval-lstm": {
+        "description": "LSTM benchmark evaluation on NSL-KDD test set",
+        "prerequisites": ["data/raw/nslkdd/KDDTest+.txt", "models/lstm/lstm_threat_model.keras"],
+        "fn": lambda args: run_eval_lstm(args),
+    },
+    "eval-cnn": {
+        "description": "CNN evaluation on CICIDS2017 with classical baselines",
+        "prerequisites": ["data/processed/cicids2017/", "models/cnn/cnn_cicids.pt"],
+        "fn": lambda args: run_eval_cnn(args),
+    },
+    "eval-triage": {
+        "description": "LLM triage baseline evaluation",
+        "prerequisites": ["Ollama running locally with phi4-mini pulled"],
+        "fn": lambda args: run_eval_triage(args),
+    },
+    "eval-xai": {
+        "description": "SHAP and LIME explanation quality evaluation",
+        "prerequisites": ["Held-out evaluation datasets", "Checkpoints"],
+        "fn": lambda args: run_eval_xai(args),
+    },
+    "e2e": {
+        "description": "End-to-end investigation scenario evaluation",
+        "prerequisites": ["Scenario configurations in configs/e2e_scenarios.yaml"],
+        "fn": lambda args: run_e2e(args),
+    },
+    "release-check": {
+        "description": "Release evidence roll-up, provenance manifest generation, and gate consistency checks",
+        "prerequisites": ["Pre-computed evaluation artifacts in results/"],
+        "fn": lambda args: run_release_check(args),
+    },
+    "clean-env-report": {
+        "description": "Run clean-environment validation and generate documentation report",
+        "prerequisites": ["venv/virtualenv capability"],
+        "fn": lambda args: run_clean_env_report(args),
+    },
+}
+
+
+def print_list():
+    print("\nHeimdall-CLI Evaluation & Evidence Runner (`scripts/hx`)\n")
+    print(f"{'Command':<18} | {'Description'}")
+    print("-" * 75)
+    for name, meta in COMMANDS.items():
+        print(f"{name:<18} | {meta['description']}")
+        print(f"{'':<18} | Prerequisites: {', '.join(meta['prerequisites'])}\n")
+
+
+def run_test_unit(args) -> int:
+    print("[hx] Running portable unit & consistency tests...")
+    test_files = [
+        "tests/evaluation/test_schema.py",
+        "tests/evaluation/test_consistency.py",
+        "tests/evaluation/test_ci_gates.py",
+        "tests/orchestration/test_checkpoint_path.py",
+        "tests/security/test_log_redaction.py",
+    ]
+    cmd = [
+        PYTHON,
+        "-m",
+        "pytest",
+        *test_files,
+        "-v",
+    ]
+    return subprocess.run(cmd, cwd=ROOT, env=ENV).returncode
+
+
+def run_test_integration(args) -> int:
+    print("[hx] Running integration tests (requires checkpoints and platform libraries)...")
+    cmd = [
+        PYTHON,
+        "-m",
+        "pytest",
+        "tests/",
+        "-m",
+        "lstm_model or cnn_model or launcher_integration",
+        "-v",
+    ]
+    return subprocess.run(cmd, cwd=ROOT, env=ENV).returncode
+
+
+def run_eval_lstm(args) -> int:
+    print("[hx] Running authoritative LSTM evaluation...")
+    cmd = [PYTHON, "scripts/eval_lstm.py", "--config", "configs/lstm_eval.yaml"]
+    return subprocess.run(cmd, cwd=ROOT, env=ENV).returncode
+
+
+def run_eval_cnn(args) -> int:
+    print("[hx] Running CNN evaluation...")
+    cmd = [PYTHON, "scripts/evaluate_cnn.py"]
+    return subprocess.run(cmd, cwd=ROOT, env=ENV).returncode
+
+
+def run_eval_triage(args) -> int:
+    print("[hx] Running Triage evaluation baseline...")
+    cmd = [PYTHON, "scripts/eval_triage.py"]
+    return subprocess.run(cmd, cwd=ROOT, env=ENV).returncode
+
+
+def run_eval_xai(args) -> int:
+    print("[hx] Running XAI explanation quality evaluation...")
+    cmd = [PYTHON, "scripts/eval_xai_v2.py", "--mode", "all", "--data-root", "data"]
+    return subprocess.run(cmd, cwd=ROOT, env=ENV).returncode
+
+
+def run_e2e(args) -> int:
+    print("[hx] Running E2E scenario evaluations...")
+    cmd = [PYTHON, "scripts/run_e2e_eval.py"]
+    return subprocess.run(cmd, cwd=ROOT, env=ENV).returncode
+
+
+def run_release_check(args) -> int:
+    print("[hx] Running release check: unified roll-up, provenance manifest, and consistency gates...")
+    strict = getattr(args, "strict", False)
+
+    # 1. Generate fresh provenance manifest
+    print("\n--- Step 1: Generating Provenance Manifest ---")
+    gen_cmd = [PYTHON, "scripts/generate_provenance_manifest.py"]
+    res1 = subprocess.run(gen_cmd, cwd=ROOT, env=ENV)
+    if res1.returncode != 0:
+        print("[hx] ERROR: Failed to generate provenance manifest.")
+        return res1.returncode
+
+    # 2. Run Release Validation Roll-up
+    print("\n--- Step 2: Executing Release Validation Roll-up ---")
+    val_cmd = [PYTHON, "scripts/run_release_validation.py"]
+    res2 = subprocess.run(val_cmd, cwd=ROOT, env=ENV)
+    if res2.returncode != 0:
+        print("[hx] ERROR: Release validation roll-up encountered errors.")
+        if strict:
+            return res2.returncode
+
+    # 3. Run Consistency Gates
+    print("\n--- Step 3: Executing Consistency Gates ---")
+    gate_cmd = [PYTHON, "-m", "pytest", "tests/evaluation/test_ci_gates.py", "-v"]
+    res3 = subprocess.run(gate_cmd, cwd=ROOT, env=ENV)
+    if res3.returncode != 0:
+        print("[hx] ERROR: Consistency gates failed.")
+        return res3.returncode
+
+    print("\n[hx] ✓ Release-check completed successfully.")
+    return 0
+
+
+def run_clean_env_report(args) -> int:
+    print("[hx] Running clean-environment testing and generating report...")
+    cmd = [PYTHON, "scripts/run_clean_env_report.py"]
+    return subprocess.run(cmd, cwd=ROOT, env=ENV).returncode
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Heimdall-CLI Canonical Evaluation Runner")
+    parser.add_argument("command", nargs="?", choices=list(COMMANDS.keys()), help="Command to run")
+    parser.add_argument("--list", action="store_true", help="List available commands and exit")
+    parser.add_argument("--strict", action="store_true", help="Fail if any release prerequisite or check fails")
+    parser.add_argument("--config", type=Path, default=None, help="Custom configuration path")
+    
+    args, unknown = parser.parse_known_args()
+
+    if args.list or not args.command:
+        print_list()
+        return 0
+
+    return COMMANDS[args.command]["fn"](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

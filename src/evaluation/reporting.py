@@ -26,6 +26,7 @@ ARTIFACT_SCHEMA_V3: dict[str, Any] = {
         "artifact_schema_version",
         "generated_at_utc",
         "artifact_status",
+        "evidence_tier",
         "metadata",
         "metrics",
     ],
@@ -33,9 +34,16 @@ ARTIFACT_SCHEMA_V3: dict[str, Any] = {
         "artifact_schema_version": {"type": "integer", "const": 3},
         "generated_at_utc": {"type": "string", "format": "date-time"},
         "artifact_status": {"type": "string", "enum": ["authoritative", "draft", "superseded"]},
+        "evaluation_id": {"type": ["string", "null"]},
+        "evidence_tier": {
+            "type": "string",
+            "enum": ["real_telemetry", "benchmark", "synthetic", "mocked", "assumed"],
+        },
         "evaluation_mode": {"type": "string"},
         "claim_scope": {"type": "string"},
         "claim_statement": {"type": "string"},
+        "known_limitations": {"type": ["array", "null"], "items": {"type": "string"}},
+        "provenance_manifest_path": {"type": ["string", "null"]},
         "metadata": {
             "type": "object",
             "required": [

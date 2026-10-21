@@ -146,3 +146,7 @@ artifacts_incoming/
 /alerts.db
 /conflicts.db
 /ti_cache.db
+
+# Provenance manifests generated per commit
+provenance/*.json
+!provenance/.gitkeep
