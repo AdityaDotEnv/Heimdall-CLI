@@ -1,0 +1,120 @@
+{
+  "report_schema_version": 1,
+  "generated_at_utc": "2026-10-21T10:54:41.872076+00:00",
+  "overall_claim_status": "limited_evidence_no_deployment_claims",
+  "metadata": {
+    "config_path": "configs/release_validation.yaml",
+    "config_sha256": "447d1a5784fe7c2d05a3fc186c1ffe3fa27a3a6c5de24afffa9b353e7f53c4bd",
+    "random_seed": 42,
+    "library_versions": {
+      "python": "3.12.3",
+      "numpy": "2.5.4",
+      "pandas": "unavailable",
+      "tensorflow": "unavailable",
+      "torch": "unavailable",
+      "shap": "unavailable",
+      "lime": "unavailable",
+      "scikit_learn": "unavailable",
+      "PyYAML": "6.0.3"
+    },
+    "dataset_sha256": {
+      "fixtures/datasets/nslkdd/sample.txt": "8cf0328ed14652d71d17adb2caef94405d858e596b659543b0a52c5cc5fffe8e",
+      "fixtures/datasets/cicids2017/sample.csv": "c4c6ce39785a9af4a364fdecc745532012ce2f116a342becfc586be417854d4a",
+      "fixtures/datasets/triage_eval_100.json": "c080f77738d3e0c1d57fca27ec270f25832f74e6714e036cdf6afcc043e5882c"
+    },
+    "checkpoint_sha256": {
+      "models/lstm/lstm_threat_model.keras": "584f49afd9c9fd471ba7e511e2545f559f5e5807f8e3255212b5ef6a26e77012",
+      "models/cnn/cnn_cicids.pt": "c643dc3ca968e3fbf04a0803f9d67b375477b9ebfa6730649d85e9e23eea6bd9"
+    }
+  },
+  "modules": {
+    "lstm": {
+      "status": "unavailable",
+      "reason": "Traceback (most recent call last):\n  File \"/home/aditya/Projects/Heimdall-CLI/scripts/eval_lstm.py\", line 45, in <module>\n    import pandas as pd\nModuleNotFoundError: No module named 'pandas'\n",
+      "runner_wall_seconds": 0.3546742090002226,
+      "evidence_tier": "benchmark"
+    },
+    "triage": {
+      "status": "not_evaluable",
+      "reason": "Only constructed/synthetic triage labels exist; verified independent ground truth required by config.",
+      "example_count": 100,
+      "class_distribution": {
+        "benign": 30,
+        "insufficient_data": 20,
+        "escalate": 30,
+        "monitor": 20
+      },
+      "missing_classes": null,
+      "underrepresented_classes": null,
+      "label_provenance": "SYNTHETIC \u2014 constructed from realistic CVE/attack patterns and known Wazuh decoders. Ground truth is derived from manual assignment against standard SOC playbooks.",
+      "production_metrics": null,
+      "source_sha256": "c080f77738d3e0c1d57fca27ec270f25832f74e6714e036cdf6afcc043e5882c",
+      "evidence_tier": "synthetic"
+    },
+    "xai": {
+      "status": "unavailable",
+      "reason": "ModuleNotFoundError: No module named 'pandas'",
+      "limitations": [
+        "No XAI quality metric is asserted when computation fails."
+      ],
+      "evidence_tier": "synthetic"
+    },
+    "end_to_end": {
+      "status": "unavailable",
+      "reason": "ModuleNotFoundError: No module named 'joblib'",
+      "limitations": [
+        "No complete-pipeline runtime claim is asserted."
+      ],
+      "evidence_tier": "mocked"
+    },
+    "analyst_workflow": {
+      "status": "assumption_driven_simulation",
+      "scenario_count": 100,
+      "label_provenance": "SYNTHETIC \u2014 constructed from realistic CVE/attack patterns and known Wazuh decoders. Ground truth is derived from manual assignment against standard SOC playbooks.",
+      "manual_total_assumed_seconds": 13500.0,
+      "assisted_total_assumed_seconds": 5700.0,
+      "simulated_median_assisted_minutes_per_alert": 1.0,
+      "claimed_maximum_minutes": 3.0,
+      "simulation_below_claimed_limit": true,
+      "claim_verified": false,
+      "observed_human_measurements": false,
+      "assumptions_seconds": {
+        "manual": {
+          "escalate": 180,
+          "monitor": 120,
+          "benign": 90,
+          "insufficient_data": 150
+        },
+        "assisted": {
+          "escalate": 90,
+          "monitor": 45,
+          "benign": 20,
+          "insufficient_data": 75
+        }
+      },
+      "limitations": [
+        "Durations are configured assumptions, not instrumented analyst observations.",
+        "Input verdict labels are synthetic and unsuitable for production workload claims."
+      ],
+      "evidence_tier": "assumed"
+    }
+  },
+  "claim_policy": {
+    "verified_deployment_generalization": false,
+    "verified_triage_accuracy": false,
+    "verified_human_workload": false,
+    "verified_full_pipeline_runtime": false
+  },
+  "evidence_tiers_present": [
+    "benchmark",
+    "synthetic",
+    "mocked",
+    "assumed"
+  ],
+  "aggregation_note": "Measurements from different evidence tiers (benchmark, synthetic, mocked, assumed) are reported separately and cannot be collapsed into a single scalar score.",
+  "limitations": [
+    "NSL-KDD benchmark rows do not carry timestamps; LSTM score is benchmark-only.",
+    "Triage fixture labels explicitly identify themselves as synthetic.",
+    "Analyst workload durations are assumptions, not human observations."
+  ]
+}

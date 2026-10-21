@@ -24,9 +24,12 @@ def _build_valid_artifact() -> dict:
         "artifact_schema_version": 3,
         "generated_at_utc": "2026-10-12T12:00:00Z",
         "artifact_status": "draft",
+        "evidence_tier": "benchmark",
+        "evaluation_id": "test-eval-123",
         "evaluation_mode": "nsl_kdd_benchmark",
         "claim_scope": "benchmark_only",
         "claim_statement": "Held-out test set benchmark score.",
+        "known_limitations": ["Benchmark only"],
         "metadata": {
             "dataset_name": "NSL-KDD",
             "dataset_sha256": "fa46b0935342616aa83b7c2578db355b6a7aaabbc492248172c7a1e8b7ab8f84",

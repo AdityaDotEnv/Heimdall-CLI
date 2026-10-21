@@ -492,17 +492,19 @@ def main() -> int:
         "modules": {},
         "claim_policy": {"verified_deployment_generalization": False, "verified_triage_accuracy": False,
                          "verified_human_workload": False, "verified_full_pipeline_runtime": False},
+        "evidence_tiers_present": ["benchmark", "synthetic", "mocked", "assumed"],
+        "aggregation_note": "Measurements from different evidence tiers (benchmark, synthetic, mocked, assumed) are reported separately and cannot be collapsed into a single scalar score.",
         "limitations": [
             "NSL-KDD benchmark rows do not carry timestamps; LSTM score is benchmark-only.",
             "Triage fixture labels explicitly identify themselves as synthetic.",
             "Analyst workload durations are assumptions, not human observations.",
         ],
     }
-    report["modules"]["lstm"] = run_lstm(config)
-    report["modules"]["triage"] = run_triage(config)
-    report["modules"]["xai"] = run_xai(config)
-    report["modules"]["end_to_end"] = run_e2e(config)
-    report["modules"]["analyst_workflow"] = run_analyst_simulation(config)
+    report["modules"]["lstm"] = dict(run_lstm(config), evidence_tier="benchmark")
+    report["modules"]["triage"] = dict(run_triage(config), evidence_tier="synthetic")
+    report["modules"]["xai"] = dict(run_xai(config), evidence_tier="synthetic")
+    report["modules"]["end_to_end"] = dict(run_e2e(config), evidence_tier="mocked")
+    report["modules"]["analyst_workflow"] = dict(run_analyst_simulation(config), evidence_tier="assumed")
     paths = config["paths"]
     output_path = resolve(paths["report_json"])
     output_path.parent.mkdir(parents=True, exist_ok=True)

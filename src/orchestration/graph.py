@@ -70,7 +70,11 @@ def default_checkpoint_path() -> Path:
         xdg_state = os.environ.get("XDG_STATE_HOME") or (Path.home() / ".local" / "state")
         base = Path(xdg_state) / "heimdall"
 
-    base.mkdir(parents=True, exist_ok=True)
+    try:
+        base.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        # Fallback if host environment/sandbox has read-only root or user home
+        pass
     return base / "investigations.db"
 
 NODE_SEQUENCE = ("ingest", "enrich", "detect", "explain", "reason", "forensics", "report")

@@ -1,0 +1,61 @@
+# configs/doc_claim_registry.yaml — Machine-readable documentation claim mappings.
+# Maps explicit claims in documentation to their authoritative result artifacts.
+
+version: 1
+
+claims:
+  - id: LSTM-BENCHMARK-ACC
+    doc: docs/evaluation.md
+    claim_summary: "LSTM benchmark accuracy on KDDTest+"
+    artifact: results/lstm/authoritative_result.json
+    metric_path: metrics.accuracy
+    expected_value: 0.569322974472808
+    tolerance: 0.001
+    evidence_tier: benchmark
+    status: verified
+
+  - id: LSTM-FPR-REFUTED
+    doc: docs/evaluation.md
+    claim_summary: "LSTM false positive rate at shipped threshold (100% / 1.0)"
+    artifact: results/lstm/authoritative_result.json
+    metric_path: metrics.false_positive_rate
+    expected_value: 1.0
+    tolerance: 0.0001
+    evidence_tier: benchmark
+    status: verified
+    qualification: "FPR below 9.5% was refuted; measured FPR is 1.0 at threshold 0.01."
+
+  - id: CNN-FLOW-ACC
+    doc: docs/evaluation.md
+    claim_summary: "CNN flow classification accuracy on CICIDS2017 single split"
+    artifact: models/cnn/test_metrics.csv
+    metric_path: accuracy
+    format: csv
+    expected_value: 0.9980
+    tolerance: 0.005
+    evidence_tier: benchmark
+    status: partial
+    qualification: "Single random split; comparison against majority-class baseline required."
+
+  - id: TRIAGE-PRECISION-BASELINE
+    doc: docs/evaluation.md
+    claim_summary: "Triage LLM baseline precision on synthetic CVE alerts"
+    artifact: results/triage_eval_baseline.json
+    metric_path: metrics.precision
+    expected_value: 0.375
+    tolerance: 0.005
+    evidence_tier: synthetic
+    status: partial
+    qualification: "Evaluated strictly on synthetic labels; production accuracy is unverified."
+
+  - id: XAI-SHAP-STABILITY
+    doc: docs/evaluation.md
+    claim_summary: "SHAP explanation stability mean Jaccard vs 0.70 threshold"
+    artifact: results/xai/20261017-issue136/summary.json
+    metric_path: observed.cnn_shap_authoritative.stability_mean_jaccard
+    expected_value: 0.346
+    tolerance: 0.05
+    evidence_tier: benchmark
+    status: verified
+    qualification: "Fails target threshold of 0.70; explanations exhibit high sampling variance."
+
