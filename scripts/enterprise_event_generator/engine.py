@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from .events import BENIGN_GENERATORS, MALICIOUS_GENERATORS
+from .events import BENIGN_GENERATORS, GROUND_TRUTH_KEY, MALICIOUS_GENERATORS
 from .network import EnterpriseNetwork
 from .scenarios import SCENARIOS, ScenarioResult
 from .writers import EventWriter
@@ -220,7 +220,18 @@ class EventEngine:
         logger.info("Scenario '%s': %d events, phases=%s",
                      result.name, len(result.events), result.attack_phases)
         written = self.writer.write_batch(result.events)
-        self.stats.record_batch(len(result.events), written, len(result.events))
+        # Count malicious events from the ground-truth labels rather than
+        # assuming every event in a scenario is an attack. The
+        # phishing-credential scenario deliberately mixes in benign
+        # lookalikes, and counting those as malicious would report a
+        # malicious_ratio of 1.0 for a stream that is nothing of the sort --
+        # which is precisely the number a false-alarm evaluation depends on.
+        # Scenarios without labels keep the old all-malicious assumption.
+        malicious = sum(
+            1 for event in result.events
+            if event.get(GROUND_TRUTH_KEY, {"malicious": True}).get("malicious", True)
+        )
+        self.stats.record_batch(len(result.events), written, malicious)
         with self.stats._lock:
             self.stats.scenarios_executed += 1
         return result

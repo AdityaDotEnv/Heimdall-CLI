@@ -97,9 +97,60 @@ All events carry:
 | `ransomware` | Malware delivery → C2 callback → SMB spread → mass file encryption | ~12-20 |
 | `insider-threat` | After-hours login → sensitive DB query → DNS tunneling | ~20-45 |
 | `supply-chain` | Trojanised npm package → post-install C2 beacon → internal recon | ~12-15 |
+| `phishing-credential` | Phish delivered → link opened → credentials harvested → impossible-travel login → priv use → lateral movement → staging → exfil | ~17-29 |
 
 Scenarios produce **correlated** events: the same attacker IP, user, and host appear
 across phases, enabling campaign correlation in Heimdall's analysis pipeline.
+
+### Ground truth (`phishing-credential`)
+
+This scenario is built to be **scored**, so every event carries an evaluation
+label under `_ground_truth`:
+
+```json
+{"malicious": true, "stage": "credential-access", "scenario": "phishing-credential"}
+```
+
+The key is underscore-prefixed because it is *not* part of the Wazuh alert
+schema — a consumer reading it as a SIEM field would be reading the answer
+sheet. `strip_ground_truth(event)` returns a copy without it, for feeding a
+detector fairly.
+
+`ScenarioResult` exposes `.labels` (aligned with `.events` by index),
+`.malicious_count` and `.benign_count`.
+
+#### Benign lookalikes
+
+The scenario deliberately mixes in **three events that look suspicious and are
+not**:
+
+| Event | Why it is benign |
+|---|---|
+| Marketing newsletter with an external link | Has a link, but no credential prompt |
+| Login from a new country | Approved travel; key-based auth, no preceding phish |
+| Self-service password change | Scheduled 90-day rotation, no attacker context |
+
+Each carries a `note` justifying the label, so a reviewer can check the
+labelling rather than take it on trust, and none carries an ATT&CK tag — a
+benign event tagged with a technique would poison the evaluation.
+
+**This is what makes a false-alarm rate measurable.** A scenario whose events
+are all malicious cannot produce one; it can only report how often the system
+agrees with itself.
+
+```bash
+# Scenario mode, reproducible
+python -m scripts.enterprise_event_generator \
+    --mode scenario --scenarios phishing-credential --seed 42 \
+    --output-type file --output-path /tmp/phish.json
+
+# Burst mode
+python -m scripts.enterprise_event_generator \
+    --mode burst --burst-size 500 --seed 42 --output-type stdout
+```
+
+The same `--seed` reproduces the same run. Stage *order* is stable across
+seeds; the number of exfiltration events varies.
 
 ### Output Writers (`writers.py`)
 
