@@ -139,6 +139,37 @@ def compare_verdicts(
     return status, llm_says_malicious, ml_says_malicious
 
 
+def _prune_invalid_techniques(triage_result: TriageResult) -> list[str]:
+    """Drop ATT&CK technique IDs the model invented, keeping a record.
+
+    Returns the rejected IDs. The mapping on the result is rewritten in place
+    so that nothing downstream -- the report, the response recommendation --
+    can act on an ID that did not survive validation.
+    """
+    from src.mitre.mapping import validate_techniques
+    from src.models.mitre import MappingBasis
+
+    mapping = getattr(triage_result, "mitre", None)
+    if mapping is None or not mapping.techniques:
+        return []
+
+    valid, invalid = validate_techniques(mapping.techniques)
+    if not invalid:
+        return []
+
+    logger.warning(
+        "triage_mitre_rejected alert_verdict=%s rejected=%s",
+        triage_result.verdict.value,
+        ",".join(invalid),
+    )
+    mapping.techniques = valid
+    mapping.rejected_techniques = [*mapping.rejected_techniques, *invalid]
+    if not valid and mapping.basis is MappingBasis.MODEL_CITED:
+        mapping.basis = MappingBasis.UNMAPPABLE
+        mapping.reason = "every technique the model cited failed validation"
+    return invalid
+
+
 class HallucinationGuard:
     """Coordinates the verdict cross-check, IOC grounding check, secondary
     validation, and audit logging for one triage result."""
@@ -187,7 +218,19 @@ class HallucinationGuard:
         hallucinated_iocs = find_hallucinated_iocs(candidates, input_text)
         status, llm_says_malicious, ml_says_malicious = compare_verdicts(triage_result, ml_classification)
 
-        needs_review = status == ConflictStatus.CONFLICT or bool(hallucinated_iocs)
+        # ATT&CK IDs the model cited are checked the same way its IOCs are: a
+        # well-formed but non-existent technique (T1021.999) is exactly what a
+        # language model invents when asked to cite one, and it is more
+        # convincing than a malformed string. Rejected IDs are moved to
+        # `rejected_techniques` rather than deleted -- a model fabricating
+        # ATT&CK references is a hallucination signal worth measuring.
+        invalid_techniques = _prune_invalid_techniques(triage_result)
+
+        needs_review = (
+            status == ConflictStatus.CONFLICT
+            or bool(hallucinated_iocs)
+            or bool(invalid_techniques)
+        )
 
         secondary_validation: Optional[SecondaryValidation] = None
         antares_validation: Optional[SecondaryValidation] = None

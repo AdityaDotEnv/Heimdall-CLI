@@ -12,6 +12,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import Literal, Optional
 
+from src.models.mitre import MitreMapping
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -128,6 +129,16 @@ class TriageResult(BaseModel):
         ...,
         description="Recommended next steps for the SOC analyst",
     )
+    mitre: "MitreMapping" = Field(
+        default_factory=lambda: MitreMapping(reason="no ATT&CK mapping attempted"),
+        description=(
+            "ATT&CK mapping for this verdict. Technique IDs the model cited "
+            "are validated before they land here; rejected ones are kept in "
+            "`mitre.rejected_techniques` rather than dropped, because a model "
+            "inventing ATT&CK IDs is a measurable hallucination signal."
+        ),
+    )
+
     extracted_iocs: list[ExtractedIOC] = Field(
         default_factory=list,
         description=(
