@@ -77,7 +77,7 @@ def default_checkpoint_path() -> Path:
         pass
     return base / "investigations.db"
 
-NODE_SEQUENCE = ("ingest", "enrich", "detect", "explain", "reason", "forensics", "report")
+NODE_SEQUENCE = ("ingest", "enrich", "detect", "explain", "reason", "forensics", "respond", "report")
 
 # How sure the reasoning layer must be before an alert is cheap-pathed past
 # forensics. Set high on purpose: the cost of skipping a real incident is far
@@ -177,6 +177,7 @@ def build_graph(
     graph.add_node("explain", nodes.explain)
     graph.add_node("reason", nodes.reason)
     graph.add_node("forensics", nodes.forensics)
+    graph.add_node("respond", nodes.respond)
     graph.add_node("report", nodes.report)
 
     graph.add_edge(START, "ingest")
@@ -187,9 +188,15 @@ def build_graph(
     graph.add_conditional_edges(
         "reason",
         lambda state: route_after_reason(state, benign_skip_confidence),
-        {"forensics": "forensics", "report": "report"},
+        # The benign branch goes to respond, not straight to report. The node
+        # skips itself when no containment is warranted, so routing through it
+        # costs nothing -- and it means "every escalation passes the response
+        # gate" is guaranteed by the graph's shape rather than by this
+        # routing function staying correct.
+        {"forensics": "forensics", "report": "respond"},
     )
-    graph.add_edge("forensics", "report")
+    graph.add_edge("forensics", "respond")
+    graph.add_edge("respond", "report")
     graph.add_edge("report", END)
 
     return graph.compile(

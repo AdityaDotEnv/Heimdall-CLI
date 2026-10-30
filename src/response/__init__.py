@@ -13,6 +13,14 @@ real system unless a deployment explicitly configures a backend that does.
 """
 
 from src.response.actions import ResponseExecutor, risk_tier_for
+from src.response.approval import (
+    ApprovalError,
+    ApprovalGate,
+    ApprovalStore,
+    GateOutcome,
+    summarise_pending,
+)
+from src.response.audit import AuditLog, AuditVerification
 from src.response.allowlist import AssetAllowlist, ProtectionVerdict
 from src.response.backend import (
     BackendError,
@@ -22,7 +30,13 @@ from src.response.backend import (
 from src.response.recommend import LOW_CONFIDENCE_THRESHOLD, recommend_actions
 
 __all__ = [
+    "ApprovalError",
+    "ApprovalGate",
+    "ApprovalStore",
     "AssetAllowlist",
+    "AuditLog",
+    "AuditVerification",
+    "GateOutcome",
     "BackendError",
     "LOW_CONFIDENCE_THRESHOLD",
     "ProtectionVerdict",
@@ -30,5 +44,6 @@ __all__ = [
     "ResponseExecutor",
     "SimulatedBackend",
     "recommend_actions",
+    "summarise_pending",
     "risk_tier_for",
 ]
