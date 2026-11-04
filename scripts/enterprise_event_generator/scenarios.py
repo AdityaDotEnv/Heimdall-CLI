@@ -27,6 +27,19 @@ from .events import (
 from .network import EnterpriseNetwork, HostRole
 
 
+def _mark(events: list[dict], *, scenario: str, stage: str, malicious: bool = True) -> list[dict]:
+    """Label every event in `events` and return the list.
+
+    Scenarios have to be labelled to be scored: an unlabelled event reads as
+    benign to an evaluator, so a scenario that forgets to label itself reports
+    a recall of zero and looks like a detection failure rather than a missing
+    label (issue #119).
+    """
+    for event in events:
+        label(event, malicious=malicious, stage=stage, scenario=scenario)
+    return events
+
+
 @dataclass
 class ScenarioResult:
     name: str
@@ -62,14 +75,17 @@ def scenario_apt_intrusion(net: EnterpriseNetwork, rng: random.Random) -> Scenar
     events = []
 
     # Phase 1: Brute force (initial access).
-    events.extend(brute_force(net, rng, num_attempts=30, ts=now))
+    events.extend(_mark(
+        brute_force(net, rng, num_attempts=30, ts=now),
+        scenario="apt-intrusion", stage="initial-access",
+    ))
     now += timedelta(seconds=rng.randint(60, 300))
 
     # Phase 2: Successful login after brute force.
     target = net.random_host(HostRole.AUTH_SERVER)
     attacker = net.random_external(malicious=True)
     user = net.random_user()
-    events.append(_base_alert(
+    events.append(label(_base_alert(
         host=target,
         rule_id="5501",
         rule_level=5,
@@ -80,19 +96,29 @@ def scenario_apt_intrusion(net: EnterpriseNetwork, rng: random.Random) -> Scenar
         decoder_name="sshd",
         location="/var/log/auth.log",
         ts=now,
-    ))
+    ), malicious=True, stage="initial-access", scenario="apt-intrusion",
+       note="successful login with brute-forced credentials"))
     now += timedelta(seconds=rng.randint(30, 120))
 
     # Phase 3: Privilege escalation.
-    events.extend(privilege_escalation(net, rng, ts=now))
+    events.extend(_mark(
+        privilege_escalation(net, rng, ts=now),
+        scenario="apt-intrusion", stage="privilege-escalation",
+    ))
     now += timedelta(seconds=rng.randint(60, 300))
 
     # Phase 4: Lateral movement.
-    events.extend(lateral_movement(net, rng, ts=now))
+    events.extend(_mark(
+        lateral_movement(net, rng, ts=now),
+        scenario="apt-intrusion", stage="lateral-movement",
+    ))
     now += timedelta(seconds=rng.randint(120, 600))
 
     # Phase 5: Data exfiltration.
-    events.extend(data_exfiltration(net, rng, ts=now))
+    events.extend(_mark(
+        data_exfiltration(net, rng, ts=now),
+        scenario="apt-intrusion", stage="exfiltration",
+    ))
 
     return ScenarioResult(
         name="apt-intrusion",
@@ -108,18 +134,24 @@ def scenario_ransomware(net: EnterpriseNetwork, rng: random.Random) -> ScenarioR
     events = []
 
     # Phase 1: Malware delivery + execution.
-    events.extend(malware_execution(net, rng, ts=now))
+    events.extend(_mark(
+        malware_execution(net, rng, ts=now),
+        scenario="ransomware", stage="execution",
+    ))
     now += timedelta(seconds=rng.randint(10, 60))
 
     # Phase 2: C2 callback.
-    events.append(suspicious_outbound(net, rng, ts=now))
+    events.append(label(
+        suspicious_outbound(net, rng, ts=now),
+        malicious=True, stage="command-and-control", scenario="ransomware",
+    ))
     now += timedelta(seconds=rng.randint(30, 120))
 
     # Phase 3: Lateral spread via internal SMB.
     file_server = net.random_host(HostRole.FILE_SERVER)
     compromised = net.random_host(HostRole.WORKSTATION)
     for target in rng.sample(net.endpoints(), k=min(4, len(net.endpoints()))):
-        events.append(_base_alert(
+        events.append(label(_base_alert(
             host=target,
             rule_id="5760",
             rule_level=10,
@@ -130,11 +162,11 @@ def scenario_ransomware(net: EnterpriseNetwork, rng: random.Random) -> ScenarioR
             decoder_name="iptables",
             location="/var/log/firewall.log",
             ts=now,
-        ))
+        ), malicious=True, stage="lateral-movement", scenario="ransomware"))
         now += timedelta(seconds=rng.randint(2, 10))
 
     # Phase 4: Mass file encryption indicator.
-    events.append(_base_alert(
+    events.append(label(_base_alert(
         host=file_server,
         rule_id="5761",
         rule_level=14,
@@ -147,7 +179,7 @@ def scenario_ransomware(net: EnterpriseNetwork, rng: random.Random) -> ScenarioR
         decoder_name="audit",
         location="/var/log/audit/audit.log",
         ts=now,
-    ))
+    ), malicious=True, stage="impact", scenario="ransomware"))
 
     return ScenarioResult(
         name="ransomware",
@@ -165,7 +197,7 @@ def scenario_insider_threat(net: EnterpriseNetwork, rng: random.Random) -> Scena
 
     # Phase 1: After-hours login.
     host = net.random_host(HostRole.WORKSTATION)
-    events.append(_base_alert(
+    events.append(label(_base_alert(
         host=host,
         rule_id="5805",
         rule_level=7,
@@ -177,12 +209,12 @@ def scenario_insider_threat(net: EnterpriseNetwork, rng: random.Random) -> Scena
         decoder_name="pam",
         location="/var/log/auth.log",
         ts=now,
-    ))
+    ), malicious=True, stage="after-hours-access", scenario="insider-threat"))
     now += timedelta(minutes=rng.randint(5, 20))
 
     # Phase 2: Access to sensitive DB.
     db = net.random_host(HostRole.DB_SERVER)
-    events.append(_base_alert(
+    events.append(label(_base_alert(
         host=db,
         rule_id="5810",
         rule_level=9,
@@ -193,11 +225,14 @@ def scenario_insider_threat(net: EnterpriseNetwork, rng: random.Random) -> Scena
         decoder_name="postgresql",
         location="/var/log/postgresql/postgresql.log",
         ts=now,
-    ))
+    ), malicious=True, stage="collection", scenario="insider-threat"))
     now += timedelta(minutes=rng.randint(10, 30))
 
     # Phase 3: DNS exfiltration.
-    events.extend(dns_tunneling(net, rng, ts=now))
+    events.extend(_mark(
+        dns_tunneling(net, rng, ts=now),
+        scenario="insider-threat", stage="exfiltration",
+    ))
 
     return ScenarioResult(
         name="insider-threat",
@@ -216,7 +251,7 @@ def scenario_supply_chain(net: EnterpriseNetwork, rng: random.Random) -> Scenari
     c2 = net.random_external(malicious=True)
 
     # Phase 1: Legitimate-looking package update (actually trojanised).
-    events.append(_base_alert(
+    events.append(label(_base_alert(
         host=app_server,
         rule_id="5770",
         rule_level=5,
@@ -227,11 +262,12 @@ def scenario_supply_chain(net: EnterpriseNetwork, rng: random.Random) -> Scenari
         decoder_name="npm",
         location="/var/log/deploy.log",
         ts=now,
-    ))
+    ), malicious=True, stage="initial-access", scenario="supply-chain",
+       note="trojanised package; indistinguishable from a routine update at this point"))
     now += timedelta(seconds=rng.randint(5, 30))
 
     # Phase 2: Post-install script triggers C2.
-    events.append(_base_alert(
+    events.append(label(_base_alert(
         host=app_server,
         rule_id="5771",
         rule_level=10,
@@ -243,13 +279,13 @@ def scenario_supply_chain(net: EnterpriseNetwork, rng: random.Random) -> Scenari
         decoder_name="sysmon",
         location="/var/log/syslog",
         ts=now,
-    ))
+    ), malicious=True, stage="execution", scenario="supply-chain"))
     now += timedelta(seconds=rng.randint(30, 120))
 
     # Phase 3: Internal reconnaissance.
     targets = rng.sample(net.hosts, k=min(8, len(net.hosts)))
     for t in targets:
-        events.append(_base_alert(
+        events.append(label(_base_alert(
             host=t,
             rule_id="5772",
             rule_level=7,
@@ -260,7 +296,7 @@ def scenario_supply_chain(net: EnterpriseNetwork, rng: random.Random) -> Scenari
             decoder_name="iptables",
             location="/var/log/firewall.log",
             ts=now,
-        ))
+        ), malicious=True, stage="discovery", scenario="supply-chain"))
     return ScenarioResult(
         name="supply-chain",
         description="Supply-chain compromise: trojanised npm package, C2 beacon, internal recon",

@@ -1,0 +1,5209 @@
+{
+  "schema": "heimdall.comparison.v1",
+  "generated_at_utc": "2026-11-04T06:48:57.460367+00:00",
+  "data_provenance": {
+    "synthetic": true,
+    "source": "scripts/enterprise_event_generator",
+    "note": "Synthetic-data results only. Not production accuracy, not measured against real traffic, a real adversary or a real analyst."
+  },
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "triage_oracle": {
+    "name": "stub",
+    "measures_detection_quality": false,
+    "detail": "deterministic stand-in; configured miss and false-alarm rates, not a measurement of the LLM reasoning path"
+  },
+  "assumptions": {
+    "analyst_response_seconds": 300.0,
+    "baseline_triage_seconds_per_alert": 240.0,
+    "heimdall_triage_seconds": 20.0,
+    "execution_seconds": 5.0,
+    "rollback_seconds": 30.0,
+    "baseline_analysts": 1,
+    "notes": [
+      "All values are modelled, not observed. No human was timed.",
+      "The baseline pays manual triage per alert because it does not correlate; tickets are worked first-in-first-out by the configured number of analysts.",
+      "Both arms pay the same analyst_response_seconds for an approval, so any MTTR difference comes from how many approvals each arm needs, not from a cheaper human.",
+      "Heimdall auto-approves LOW risk-tier containment only; HIGH tier waits for a human in both arms."
+    ]
+  },
+  "normalisations": [
+    "All stream timestamps re-based so the first event is 2026-01-05T09:00:00+00:00, preserving event spacing, so the baseline's off-hours rule does not depend on what time the harness ran.",
+    "The baseline is given the simulated network's known-malicious addresses as a threat-intel feed, modelling a reputation subscription. This strengthens the control arm.",
+    "300 background benign events are mixed into each scenario stream, so a false-positive rate is measured against realistic traffic rather than against an all-attack stream.",
+    "Approval turnaround is a fixed delay in both arms rather than a second queue. This favours the baseline, which needs far more approvals.",
+    "Alert ids are reassigned deterministically from the stream name, seed and event position, because the generator mints them with an unseeded uuid4(). Without this, the same seed would produce different ids and a different set of modelled triage misses on every run.",
+    "The baseline's triage queue starts empty, so the first malicious ticket is worked immediately and its MTTD is one triage interval. A real queue carries a backlog, which would raise baseline MTTD; the empty queue is the conservative choice and is kept deliberately."
+  ],
+  "baseline_rules": [
+    {
+      "name": "severity-threshold",
+      "summary": "Escalate any alert whose Wazuh rule level is >= the configured threshold (default 10).",
+      "rationale": "The default posture of almost every Wazuh deployment. It catches loud attacks immediately and says nothing about quiet ones, and it fires once per alert, so a noisy multi-stage attack arrives as a pile of separate tickets."
+    },
+    {
+      "name": "failed-login-burst",
+      "summary": "Escalate when one source IP produces >= N failed-authentication alerts within a sliding window (default 5 in 300s).",
+      "rationale": "The canonical hand-written SOC rule. It is a count, not a correlation: it links failed logins to each other but not to whatever the attacker does after one succeeds."
+    },
+    {
+      "name": "known-bad-ip",
+      "summary": "Escalate when the source or destination IP appears in the configured threat-intel feed.",
+      "rationale": "Models a SOC subscribing to an IP reputation feed. Strong on known infrastructure and blind to anything not already on a list, which is the usual failure mode."
+    },
+    {
+      "name": "off-hours-login",
+      "summary": "Escalate successful authentication outside configured business hours (default 08:00-18:00 UTC, Monday to Friday).",
+      "rationale": "A cheap proxy for 'this looks unusual'. It is also the baseline's main source of false positives, because legitimate out-of-hours work looks identical to it."
+    }
+  ],
+  "baseline_config": {
+    "level_threshold": 10,
+    "failed_login_threshold": 5,
+    "failed_login_window_seconds": 300,
+    "business_hours": "08:00:00-18:00:00 UTC, Monday to Friday",
+    "isolation_level": 12,
+    "threat_intel_feed": "simulated network's known-malicious externals"
+  },
+  "repo": {
+    "commit": "4d3d76af87e5df3c2d1e105cdb6e2fa960a7ba85",
+    "branch": "feat/tg4-baseline-metrics",
+    "describe": "v1.0.0-114-g4d3d76a",
+    "worktree_dirty": false
+  },
+  "library_versions": {
+    "numpy": "2.4.6",
+    "pandas": "2.3.3",
+    "scikit-learn": "1.6.1",
+    "tensorflow": "not installed",
+    "torch": "2.14.0+cpu",
+    "keras": "3.15.1",
+    "pyarrow": "19.0.1"
+  },
+  "audit_chains_verified": 24,
+  "streams": {
+    "apt-intrusion": {
+      "per_seed": [
+        {
+          "seed": 1,
+          "baseline": {
+            "arm": "baseline",
+            "triage_oracle": "rules",
+            "measures_detection_quality": true,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 40,
+                "fp": 0,
+                "tn": 300,
+                "fn": 4
+              },
+              "accuracy": 0.9883720930232558,
+              "precision": 1.0,
+              "recall": 0.9090909090909091,
+              "f1": 0.9523809523809523,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.0,
+              "fnr": 0.09090909090909091,
+              "support": {
+                "total": 344,
+                "positive": 44,
+                "negative": 300
+              },
+              "degenerate_classifier": false
+            },
+            "incident_level": {
+              "ground_truth_incidents": 1,
+              "cases_opened": 40,
+              "true_positive_cases": 40,
+              "false_positive_cases": 0,
+              "missed_incidents": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "false_case_rate": 0.0
+            },
+            "workload": {
+              "alerts_in_stream": 344,
+              "alerts_escalated": 40,
+              "cases_presented": 40,
+              "alerts_per_case": 1.0
+            },
+            "latency": {
+              "mttd_seconds": 240.0,
+              "mttr_seconds": 305.0,
+              "time_to_recovery_seconds": 9695.0,
+              "incidents_with_detection": 1,
+              "incidents_with_containment": 1
+            },
+            "effort": {
+              "case_reviews": 40,
+              "manual_triage_steps": 40,
+              "approval_decisions": 8,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 8,
+              "total_analyst_steps": 56,
+              "steps_per_incident": 56.0
+            },
+            "actions": {
+              "recommended": 73,
+              "by_risk_tier": {
+                "high": 73
+              },
+              "deduplicated_noops": 65,
+              "auto_approved": 0,
+              "human_approved": 8,
+              "share_requiring_human": 1.0
+            },
+            "audit": {
+              "records": 210,
+              "chain_ok": true,
+              "records_checked": 210,
+              "problems": []
+            }
+          },
+          "heimdall": {
+            "arm": "heimdall",
+            "triage_oracle": "stub",
+            "measures_detection_quality": false,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 40,
+                "fp": 4,
+                "tn": 296,
+                "fn": 4
+              },
+              "accuracy": 0.9767441860465116,
+              "precision": 0.9090909090909091,
+              "recall": 0.9090909090909091,
+              "f1": 0.9090909090909091,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.013333333333333334,
+              "fnr": 0.09090909090909091,
+              "support": {
+                "total": 344,
+                "positive": 44,
+                "negative": 300
+              },
+              "degenerate_classifier": false
+            },
+            "incident_level": {
+              "ground_truth_incidents": 1,
+              "cases_opened": 6,
+              "true_positive_cases": 3,
+              "false_positive_cases": 3,
+              "missed_incidents": 0,
+              "precision": 0.5,
+              "recall": 1.0,
+              "f1": 0.6666666666666666,
+              "false_case_rate": 0.5
+            },
+            "workload": {
+              "alerts_in_stream": 344,
+              "alerts_escalated": 44,
+              "cases_presented": 6,
+              "alerts_per_case": 7.333333333333333
+            },
+            "latency": {
+              "mttd_seconds": 20.0,
+              "mttr_seconds": 305.0,
+              "time_to_recovery_seconds": 1402.0,
+              "incidents_with_detection": 1,
+              "incidents_with_containment": 1
+            },
+            "effort": {
+              "case_reviews": 6,
+              "manual_triage_steps": 0,
+              "approval_decisions": 12,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 12,
+              "total_analyst_steps": 30,
+              "steps_per_incident": 30.0
+            },
+            "actions": {
+              "recommended": 85,
+              "by_risk_tier": {
+                "high": 85
+              },
+              "deduplicated_noops": 73,
+              "auto_approved": 0,
+              "human_approved": 12,
+              "share_requiring_human": 1.0
+            },
+            "audit": {
+              "records": 212,
+              "chain_ok": true,
+              "records_checked": 212,
+              "problems": []
+            }
+          },
+          "comparison": {
+            "alert_reduction_ratio": 0.85,
+            "analyst_step_reduction_ratio": 0.4642857142857143,
+            "mttd_speedup": 12.0,
+            "mttr_speedup": 1.0,
+            "mttd_seconds_saved": 220.0,
+            "mttr_seconds_saved": 0.0,
+            "false_case_rate_delta": 0.5
+          }
+        },
+        {
+          "seed": 2,
+          "baseline": {
+            "arm": "baseline",
+            "triage_oracle": "rules",
+            "measures_detection_quality": true,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 52,
+                "fp": 0,
+                "tn": 300,
+                "fn": 4
+              },
+              "accuracy": 0.9887640449438202,
+              "precision": 1.0,
+              "recall": 0.9285714285714286,
+              "f1": 0.962962962962963,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.0,
+              "fnr": 0.07142857142857142,
+              "support": {
+                "total": 356,
+                "positive": 56,
+                "negative": 300
+              },
+              "degenerate_classifier": false
+            },
+            "incident_level": {
+              "ground_truth_incidents": 1,
+              "cases_opened": 52,
+              "true_positive_cases": 52,
+              "false_positive_cases": 0,
+              "missed_incidents": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "false_case_rate": 0.0
+            },
+            "workload": {
+              "alerts_in_stream": 356,
+              "alerts_escalated": 52,
+              "cases_presented": 52,
+              "alerts_per_case": 1.0
+            },
+            "latency": {
+              "mttd_seconds": 240.0,
+              "mttr_seconds": 305.0,
+              "time_to_recovery_seconds": 12575.0,
+              "incidents_with_detection": 1,
+              "incidents_with_containment": 1
+            },
+            "effort": {
+              "case_reviews": 52,
+              "manual_triage_steps": 52,
+              "approval_decisions": 8,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 8,
+              "total_analyst_steps": 68,
+              "steps_per_incident": 68.0
+            },
+            "actions": {
+              "recommended": 85,
+              "by_risk_tier": {
+                "high": 85
+              },
+              "deduplicated_noops": 77,
+              "auto_approved": 0,
+              "human_approved": 8,
+              "share_requiring_human": 1.0
+            },
+            "audit": {
+              "records": 246,
+              "chain_ok": true,
+              "records_checked": 246,
+              "problems": []
+            }
+          },
+          "heimdall": {
+            "arm": "heimdall",
+            "triage_oracle": "stub",
+            "measures_detection_quality": false,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 50,
+                "fp": 7,
+                "tn": 293,
+                "fn": 6
+              },
+              "accuracy": 0.9634831460674157,
+              "precision": 0.8771929824561403,
+              "recall": 0.8928571428571429,
+              "f1": 0.8849557522123894,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.023333333333333334,
+              "fnr": 0.10714285714285714,
+              "support": {
+                "total": 356,
+                "positive": 56,
+                "negative": 300
+              },
+              "degenerate_classifier": false
+            },
+            "incident_level": {
+              "ground_truth_incidents": 1,
+              "cases_opened": 7,
+              "true_positive_cases": 4,
+              "false_positive_cases": 3,
+              "missed_incidents": 0,
+              "precision": 0.5714285714285714,
+              "recall": 1.0,
+              "f1": 0.7272727272727273,
+              "false_case_rate": 0.42857142857142855
+            },
+            "workload": {
+              "alerts_in_stream": 356,
+              "alerts_escalated": 57,
+              "cases_presented": 7,
+              "alerts_per_case": 8.142857142857142
+            },
+            "latency": {
+              "mttd_seconds": 20.0,
+              "mttr_seconds": 305.0,
+              "time_to_recovery_seconds": 1091.0,
+              "incidents_with_detection": 1,
+              "incidents_with_containment": 1
+            },
+            "effort": {
+              "case_reviews": 7,
+              "manual_triage_steps": 0,
+              "approval_decisions": 14,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 14,
+              "total_analyst_steps": 35,
+              "steps_per_incident": 35.0
+            },
+            "actions": {
+              "recommended": 104,
+              "by_risk_tier": {
+                "high": 104
+              },
+              "deduplicated_noops": 90,
+              "auto_approved": 0,
+              "human_approved": 14,
+              "share_requiring_human": 1.0
+            },
+            "audit": {
+              "records": 257,
+              "chain_ok": true,
+              "records_checked": 257,
+              "problems": []
+            }
+          },
+          "comparison": {
+            "alert_reduction_ratio": 0.8653846153846154,
+            "analyst_step_reduction_ratio": 0.4852941176470589,
+            "mttd_speedup": 12.0,
+            "mttr_speedup": 1.0,
+            "mttd_seconds_saved": 220.0,
+            "mttr_seconds_saved": 0.0,
+            "false_case_rate_delta": 0.42857142857142855
+          }
+        },
+        {
+          "seed": 3,
+          "baseline": {
+            "arm": "baseline",
+            "triage_oracle": "rules",
+            "measures_detection_quality": true,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 45,
+                "fp": 0,
+                "tn": 300,
+                "fn": 4
+              },
+              "accuracy": 0.9885386819484241,
+              "precision": 1.0,
+              "recall": 0.9183673469387755,
+              "f1": 0.9574468085106383,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.0,
+              "fnr": 0.08163265306122448,
+              "support": {
+                "total": 349,
+                "positive": 49,
+                "negative": 300
+              },
+              "degenerate_classifier": false
+            },
+            "incident_level": {
+              "ground_truth_incidents": 1,
+              "cases_opened": 45,
+              "true_positive_cases": 45,
+              "false_positive_cases": 0,
+              "missed_incidents": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "false_case_rate": 0.0
+            },
+            "workload": {
+              "alerts_in_stream": 349,
+              "alerts_escalated": 45,
+              "cases_presented": 45,
+              "alerts_per_case": 1.0
+            },
+            "latency": {
+              "mttd_seconds": 240.0,
+              "mttr_seconds": 305.0,
+              "time_to_recovery_seconds": 10895.0,
+              "incidents_with_detection": 1,
+              "incidents_with_containment": 1
+            },
+            "effort": {
+              "case_reviews": 45,
+              "manual_triage_steps": 45,
+              "approval_decisions": 8,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 8,
+              "total_analyst_steps": 61,
+              "steps_per_incident": 61.0
+            },
+            "actions": {
+              "recommended": 78,
+              "by_risk_tier": {
+                "high": 78
+              },
+              "deduplicated_noops": 70,
+              "auto_approved": 0,
+              "human_approved": 8,
+              "share_requiring_human": 1.0
+            },
+            "audit": {
+              "records": 225,
+              "chain_ok": true,
+              "records_checked": 225,
+              "problems": []
+            }
+          },
+          "heimdall": {
+            "arm": "heimdall",
+            "triage_oracle": "stub",
+            "measures_detection_quality": false,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 45,
+                "fp": 9,
+                "tn": 291,
+                "fn": 4
+              },
+              "accuracy": 0.9627507163323782,
+              "precision": 0.8333333333333334,
+              "recall": 0.9183673469387755,
+              "f1": 0.8737864077669903,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.03,
+              "fnr": 0.08163265306122448,
+              "support": {
+                "total": 349,
+                "positive": 49,
+                "negative": 300
+              },
+              "degenerate_classifier": false
+            },
+            "incident_level": {
+              "ground_truth_incidents": 1,
+              "cases_opened": 9,
+              "true_positive_cases": 4,
+              "false_positive_cases": 5,
+              "missed_incidents": 0,
+              "precision": 0.4444444444444444,
+              "recall": 1.0,
+              "f1": 0.6153846153846153,
+              "false_case_rate": 0.5555555555555556
+            },
+            "workload": {
+              "alerts_in_stream": 349,
+              "alerts_escalated": 54,
+              "cases_presented": 9,
+              "alerts_per_case": 6.0
+            },
+            "latency": {
+              "mttd_seconds": 20.0,
+              "mttr_seconds": 305.0,
+              "time_to_recovery_seconds": 1367.0,
+              "incidents_with_detection": 1,
+              "incidents_with_containment": 1
+            },
+            "effort": {
+              "case_reviews": 9,
+              "manual_triage_steps": 0,
+              "approval_decisions": 19,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 19,
+              "total_analyst_steps": 47,
+              "steps_per_incident": 47.0
+            },
+            "actions": {
+              "recommended": 97,
+              "by_risk_tier": {
+                "high": 97
+              },
+              "deduplicated_noops": 78,
+              "auto_approved": 0,
+              "human_approved": 19,
+              "share_requiring_human": 1.0
+            },
+            "audit": {
+              "records": 260,
+              "chain_ok": true,
+              "records_checked": 260,
+              "problems": []
+            }
+          },
+          "comparison": {
+            "alert_reduction_ratio": 0.8,
+            "analyst_step_reduction_ratio": 0.2295081967213115,
+            "mttd_speedup": 12.0,
+            "mttr_speedup": 1.0,
+            "mttd_seconds_saved": 220.0,
+            "mttr_seconds_saved": 0.0,
+            "false_case_rate_delta": 0.5555555555555556
+          }
+        }
+      ],
+      "aggregate": {
+        "baseline": {
+          "arm": "baseline",
+          "triage_oracle": "rules",
+          "measures_detection_quality": true,
+          "alert_level": {
+            "confusion_matrix": {
+              "tp": {
+                "mean": 45.666666666666664,
+                "std": 6.027713773341708,
+                "min": 40.0,
+                "max": 52.0,
+                "n": 3
+              },
+              "fp": {
+                "mean": 0.0,
+                "std": 0.0,
+                "min": 0.0,
+                "max": 0.0,
+                "n": 3
+              },
+              "tn": {
+                "mean": 300.0,
+                "std": 0.0,
+                "min": 300.0,
+                "max": 300.0,
+                "n": 3
+              },
+              "fn": {
+                "mean": 4.0,
+                "std": 0.0,
+                "min": 4.0,
+                "max": 4.0,
+                "n": 3
+              }
+            },
+            "accuracy": {
+              "mean": 0.9885582733051667,
+              "std": 0.00019670903119275724,
+              "min": 0.9883720930232558,
+              "max": 0.9887640449438202,
+              "n": 3
+            },
+            "precision": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "recall": {
+              "mean": 0.9186765615337045,
+              "std": 0.009743940171050576,
+              "min": 0.9090909090909091,
+              "max": 0.9285714285714286,
+              "n": 3
+            },
+            "f1": {
+              "mean": 0.957596907951518,
+              "std": 0.005292601852686525,
+              "min": 0.9523809523809523,
+              "max": 0.962962962962963,
+              "n": 3
+            },
+            "roc_auc": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "pr_auc": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "fpr": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "fnr": {
+              "mean": 0.0813234384662956,
+              "std": 0.009743940171050548,
+              "min": 0.07142857142857142,
+              "max": 0.09090909090909091,
+              "n": 3
+            },
+            "support": {
+              "total": {
+                "mean": 349.6666666666667,
+                "std": 6.027713773341708,
+                "min": 344.0,
+                "max": 356.0,
+                "n": 3
+              },
+              "positive": {
+                "mean": 49.666666666666664,
+                "std": 6.027713773341708,
+                "min": 44.0,
+                "max": 56.0,
+                "n": 3
+              },
+              "negative": {
+                "mean": 300.0,
+                "std": 0.0,
+                "min": 300.0,
+                "max": 300.0,
+                "n": 3
+              }
+            },
+            "degenerate_classifier": false
+          },
+          "incident_level": {
+            "ground_truth_incidents": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "cases_opened": {
+              "mean": 45.666666666666664,
+              "std": 6.027713773341708,
+              "min": 40.0,
+              "max": 52.0,
+              "n": 3
+            },
+            "true_positive_cases": {
+              "mean": 45.666666666666664,
+              "std": 6.027713773341708,
+              "min": 40.0,
+              "max": 52.0,
+              "n": 3
+            },
+            "false_positive_cases": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "missed_incidents": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "precision": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "recall": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "f1": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "false_case_rate": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            }
+          },
+          "workload": {
+            "alerts_in_stream": {
+              "mean": 349.6666666666667,
+              "std": 6.027713773341708,
+              "min": 344.0,
+              "max": 356.0,
+              "n": 3
+            },
+            "alerts_escalated": {
+              "mean": 45.666666666666664,
+              "std": 6.027713773341708,
+              "min": 40.0,
+              "max": 52.0,
+              "n": 3
+            },
+            "cases_presented": {
+              "mean": 45.666666666666664,
+              "std": 6.027713773341708,
+              "min": 40.0,
+              "max": 52.0,
+              "n": 3
+            },
+            "alerts_per_case": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            }
+          },
+          "latency": {
+            "mttd_seconds": {
+              "mean": 240.0,
+              "std": 0.0,
+              "min": 240.0,
+              "max": 240.0,
+              "n": 3
+            },
+            "mttr_seconds": {
+              "mean": 305.0,
+              "std": 0.0,
+              "min": 305.0,
+              "max": 305.0,
+              "n": 3
+            },
+            "time_to_recovery_seconds": {
+              "mean": 11055.0,
+              "std": 1446.6513056020099,
+              "min": 9695.0,
+              "max": 12575.0,
+              "n": 3
+            },
+            "incidents_with_detection": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "incidents_with_containment": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            }
+          },
+          "effort": {
+            "case_reviews": {
+              "mean": 45.666666666666664,
+              "std": 6.027713773341708,
+              "min": 40.0,
+              "max": 52.0,
+              "n": 3
+            },
+            "manual_triage_steps": {
+              "mean": 45.666666666666664,
+              "std": 6.027713773341708,
+              "min": 40.0,
+              "max": 52.0,
+              "n": 3
+            },
+            "approval_decisions": {
+              "mean": 8.0,
+              "std": 0.0,
+              "min": 8.0,
+              "max": 8.0,
+              "n": 3
+            },
+            "auto_approved_actions": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "recovery_decisions": {
+              "mean": 8.0,
+              "std": 0.0,
+              "min": 8.0,
+              "max": 8.0,
+              "n": 3
+            },
+            "total_analyst_steps": {
+              "mean": 61.666666666666664,
+              "std": 6.027713773341708,
+              "min": 56.0,
+              "max": 68.0,
+              "n": 3
+            },
+            "steps_per_incident": {
+              "mean": 61.666666666666664,
+              "std": 6.027713773341708,
+              "min": 56.0,
+              "max": 68.0,
+              "n": 3
+            }
+          },
+          "actions": {
+            "recommended": {
+              "mean": 78.66666666666667,
+              "std": 6.027713773341708,
+              "min": 73.0,
+              "max": 85.0,
+              "n": 3
+            },
+            "by_risk_tier": {
+              "high": {
+                "mean": 78.66666666666667,
+                "std": 6.027713773341708,
+                "min": 73.0,
+                "max": 85.0,
+                "n": 3
+              }
+            },
+            "deduplicated_noops": {
+              "mean": 70.66666666666667,
+              "std": 6.027713773341708,
+              "min": 65.0,
+              "max": 77.0,
+              "n": 3
+            },
+            "auto_approved": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "human_approved": {
+              "mean": 8.0,
+              "std": 0.0,
+              "min": 8.0,
+              "max": 8.0,
+              "n": 3
+            },
+            "share_requiring_human": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            }
+          },
+          "audit": {
+            "records": {
+              "mean": 227.0,
+              "std": 18.083141320025124,
+              "min": 210.0,
+              "max": 246.0,
+              "n": 3
+            },
+            "chain_ok": true,
+            "records_checked": {
+              "mean": 227.0,
+              "std": 18.083141320025124,
+              "min": 210.0,
+              "max": 246.0,
+              "n": 3
+            },
+            "problems": []
+          }
+        },
+        "heimdall": {
+          "arm": "heimdall",
+          "triage_oracle": "stub",
+          "measures_detection_quality": false,
+          "alert_level": {
+            "confusion_matrix": {
+              "tp": {
+                "mean": 45.0,
+                "std": 5.0,
+                "min": 40.0,
+                "max": 50.0,
+                "n": 3
+              },
+              "fp": {
+                "mean": 6.666666666666667,
+                "std": 2.516611478423583,
+                "min": 4.0,
+                "max": 9.0,
+                "n": 3
+              },
+              "tn": {
+                "mean": 293.3333333333333,
+                "std": 2.516611478423583,
+                "min": 291.0,
+                "max": 296.0,
+                "n": 3
+              },
+              "fn": {
+                "mean": 4.666666666666667,
+                "std": 1.1547005383792515,
+                "min": 4.0,
+                "max": 6.0,
+                "n": 3
+              }
+            },
+            "accuracy": {
+              "mean": 0.9676593494821019,
+              "std": 0.00787621767606249,
+              "min": 0.9627507163323782,
+              "max": 0.9767441860465116,
+              "n": 3
+            },
+            "precision": {
+              "mean": 0.8732057416267942,
+              "std": 0.03803585332603448,
+              "min": 0.8333333333333334,
+              "max": 0.9090909090909091,
+              "n": 3
+            },
+            "recall": {
+              "mean": 0.9067717996289425,
+              "std": 0.01291225501583955,
+              "min": 0.8928571428571429,
+              "max": 0.9183673469387755,
+              "n": 3
+            },
+            "f1": {
+              "mean": 0.8892776896900964,
+              "std": 0.01804470313148847,
+              "min": 0.8737864077669903,
+              "max": 0.9090909090909091,
+              "n": 3
+            },
+            "roc_auc": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "pr_auc": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "fpr": {
+              "mean": 0.022222222222222223,
+              "std": 0.008388704928078609,
+              "min": 0.013333333333333334,
+              "max": 0.03,
+              "n": 3
+            },
+            "fnr": {
+              "mean": 0.0932282003710575,
+              "std": 0.012912255015839568,
+              "min": 0.08163265306122448,
+              "max": 0.10714285714285714,
+              "n": 3
+            },
+            "support": {
+              "total": {
+                "mean": 349.6666666666667,
+                "std": 6.027713773341708,
+                "min": 344.0,
+                "max": 356.0,
+                "n": 3
+              },
+              "positive": {
+                "mean": 49.666666666666664,
+                "std": 6.027713773341708,
+                "min": 44.0,
+                "max": 56.0,
+                "n": 3
+              },
+              "negative": {
+                "mean": 300.0,
+                "std": 0.0,
+                "min": 300.0,
+                "max": 300.0,
+                "n": 3
+              }
+            },
+            "degenerate_classifier": false
+          },
+          "incident_level": {
+            "ground_truth_incidents": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "cases_opened": {
+              "mean": 7.333333333333333,
+              "std": 1.5275252316519468,
+              "min": 6.0,
+              "max": 9.0,
+              "n": 3
+            },
+            "true_positive_cases": {
+              "mean": 3.6666666666666665,
+              "std": 0.5773502691896257,
+              "min": 3.0,
+              "max": 4.0,
+              "n": 3
+            },
+            "false_positive_cases": {
+              "mean": 3.6666666666666665,
+              "std": 1.1547005383792515,
+              "min": 3.0,
+              "max": 5.0,
+              "n": 3
+            },
+            "missed_incidents": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "precision": {
+              "mean": 0.5052910052910052,
+              "std": 0.06365719267468764,
+              "min": 0.4444444444444444,
+              "max": 0.5714285714285714,
+              "n": 3
+            },
+            "recall": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "f1": {
+              "mean": 0.6697746697746698,
+              "std": 0.05600876858101046,
+              "min": 0.6153846153846153,
+              "max": 0.7272727272727273,
+              "n": 3
+            },
+            "false_case_rate": {
+              "mean": 0.4947089947089947,
+              "std": 0.06365719267468767,
+              "min": 0.42857142857142855,
+              "max": 0.5555555555555556,
+              "n": 3
+            }
+          },
+          "workload": {
+            "alerts_in_stream": {
+              "mean": 349.6666666666667,
+              "std": 6.027713773341708,
+              "min": 344.0,
+              "max": 356.0,
+              "n": 3
+            },
+            "alerts_escalated": {
+              "mean": 51.666666666666664,
+              "std": 6.8068592855540455,
+              "min": 44.0,
+              "max": 57.0,
+              "n": 3
+            },
+            "cases_presented": {
+              "mean": 7.333333333333333,
+              "std": 1.5275252316519468,
+              "min": 6.0,
+              "max": 9.0,
+              "n": 3
+            },
+            "alerts_per_case": {
+              "mean": 7.158730158730158,
+              "std": 1.0820461566447148,
+              "min": 6.0,
+              "max": 8.142857142857142,
+              "n": 3
+            }
+          },
+          "latency": {
+            "mttd_seconds": {
+              "mean": 20.0,
+              "std": 0.0,
+              "min": 20.0,
+              "max": 20.0,
+              "n": 3
+            },
+            "mttr_seconds": {
+              "mean": 305.0,
+              "std": 0.0,
+              "min": 305.0,
+              "max": 305.0,
+              "n": 3
+            },
+            "time_to_recovery_seconds": {
+              "mean": 1286.6666666666667,
+              "std": 170.35355392046662,
+              "min": 1091.0,
+              "max": 1402.0,
+              "n": 3
+            },
+            "incidents_with_detection": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "incidents_with_containment": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            }
+          },
+          "effort": {
+            "case_reviews": {
+              "mean": 7.333333333333333,
+              "std": 1.5275252316519468,
+              "min": 6.0,
+              "max": 9.0,
+              "n": 3
+            },
+            "manual_triage_steps": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "approval_decisions": {
+              "mean": 15.0,
+              "std": 3.605551275463989,
+              "min": 12.0,
+              "max": 19.0,
+              "n": 3
+            },
+            "auto_approved_actions": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "recovery_decisions": {
+              "mean": 15.0,
+              "std": 3.605551275463989,
+              "min": 12.0,
+              "max": 19.0,
+              "n": 3
+            },
+            "total_analyst_steps": {
+              "mean": 37.333333333333336,
+              "std": 8.736894948054104,
+              "min": 30.0,
+              "max": 47.0,
+              "n": 3
+            },
+            "steps_per_incident": {
+              "mean": 37.333333333333336,
+              "std": 8.736894948054104,
+              "min": 30.0,
+              "max": 47.0,
+              "n": 3
+            }
+          },
+          "actions": {
+            "recommended": {
+              "mean": 95.33333333333333,
+              "std": 9.60902353693305,
+              "min": 85.0,
+              "max": 104.0,
+              "n": 3
+            },
+            "by_risk_tier": {
+              "high": {
+                "mean": 95.33333333333333,
+                "std": 9.60902353693305,
+                "min": 85.0,
+                "max": 104.0,
+                "n": 3
+              }
+            },
+            "deduplicated_noops": {
+              "mean": 80.33333333333333,
+              "std": 8.736894948054104,
+              "min": 73.0,
+              "max": 90.0,
+              "n": 3
+            },
+            "auto_approved": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "human_approved": {
+              "mean": 15.0,
+              "std": 3.605551275463989,
+              "min": 12.0,
+              "max": 19.0,
+              "n": 3
+            },
+            "share_requiring_human": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            }
+          },
+          "audit": {
+            "records": {
+              "mean": 243.0,
+              "std": 26.888659319497503,
+              "min": 212.0,
+              "max": 260.0,
+              "n": 3
+            },
+            "chain_ok": true,
+            "records_checked": {
+              "mean": 243.0,
+              "std": 26.888659319497503,
+              "min": 212.0,
+              "max": 260.0,
+              "n": 3
+            },
+            "problems": []
+          }
+        },
+        "comparison": {
+          "alert_reduction_ratio": {
+            "mean": 0.8384615384615385,
+            "std": 0.03418536314352148,
+            "min": 0.8,
+            "max": 0.8653846153846154,
+            "n": 3
+          },
+          "analyst_step_reduction_ratio": {
+            "mean": 0.3930293428846949,
+            "std": 0.14200250767112596,
+            "min": 0.2295081967213115,
+            "max": 0.4852941176470589,
+            "n": 3
+          },
+          "mttd_speedup": {
+            "mean": 12.0,
+            "std": 0.0,
+            "min": 12.0,
+            "max": 12.0,
+            "n": 3
+          },
+          "mttr_speedup": {
+            "mean": 1.0,
+            "std": 0.0,
+            "min": 1.0,
+            "max": 1.0,
+            "n": 3
+          },
+          "mttd_seconds_saved": {
+            "mean": 220.0,
+            "std": 0.0,
+            "min": 220.0,
+            "max": 220.0,
+            "n": 3
+          },
+          "mttr_seconds_saved": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "n": 3
+          },
+          "false_case_rate_delta": {
+            "mean": 0.4947089947089947,
+            "std": 0.06365719267468767,
+            "min": 0.42857142857142855,
+            "max": 0.5555555555555556,
+            "n": 3
+          }
+        }
+      }
+    },
+    "phishing-credential": {
+      "per_seed": [
+        {
+          "seed": 1,
+          "baseline": {
+            "arm": "baseline",
+            "triage_oracle": "rules",
+            "measures_detection_quality": true,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 18,
+                "fp": 0,
+                "tn": 303,
+                "fn": 0
+              },
+              "accuracy": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.0,
+              "fnr": 0.0,
+              "support": {
+                "total": 321,
+                "positive": 18,
+                "negative": 303
+              },
+              "degenerate_classifier": false
+            },
+            "incident_level": {
+              "ground_truth_incidents": 1,
+              "cases_opened": 18,
+              "true_positive_cases": 18,
+              "false_positive_cases": 0,
+              "missed_incidents": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "false_case_rate": 0.0
+            },
+            "workload": {
+              "alerts_in_stream": 321,
+              "alerts_escalated": 18,
+              "cases_presented": 18,
+              "alerts_per_case": 1.0
+            },
+            "latency": {
+              "mttd_seconds": 240.0,
+              "mttr_seconds": 305.0,
+              "time_to_recovery_seconds": 5212.0,
+              "incidents_with_detection": 1,
+              "incidents_with_containment": 1
+            },
+            "effort": {
+              "case_reviews": 18,
+              "manual_triage_steps": 18,
+              "approval_decisions": 6,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 6,
+              "total_analyst_steps": 30,
+              "steps_per_incident": 30.0
+            },
+            "actions": {
+              "recommended": 27,
+              "by_risk_tier": {
+                "high": 27
+              },
+              "deduplicated_noops": 21,
+              "auto_approved": 0,
+              "human_approved": 6,
+              "share_requiring_human": 1.0
+            },
+            "audit": {
+              "records": 90,
+              "chain_ok": true,
+              "records_checked": 90,
+              "problems": []
+            }
+          },
+          "heimdall": {
+            "arm": "heimdall",
+            "triage_oracle": "stub",
+            "measures_detection_quality": false,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 12,
+                "fp": 6,
+                "tn": 297,
+                "fn": 6
+              },
+              "accuracy": 0.9626168224299065,
+              "precision": 0.6666666666666666,
+              "recall": 0.6666666666666666,
+              "f1": 0.6666666666666666,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.019801980198019802,
+              "fnr": 0.3333333333333333,
+              "support": {
+                "total": 321,
+                "positive": 18,
+                "negative": 303
+              },
+              "degenerate_classifier": false
+            },
+            "incident_level": {
+              "ground_truth_incidents": 1,
+              "cases_opened": 3,
+              "true_positive_cases": 2,
+              "false_positive_cases": 1,
+              "missed_incidents": 0,
+              "precision": 0.6666666666666666,
+              "recall": 1.0,
+              "f1": 0.8,
+              "false_case_rate": 0.3333333333333333
+            },
+            "workload": {
+              "alerts_in_stream": 321,
+              "alerts_escalated": 18,
+              "cases_presented": 3,
+              "alerts_per_case": 6.0
+            },
+            "latency": {
+              "mttd_seconds": 479.398552,
+              "mttr_seconds": 683.61867,
+              "time_to_recovery_seconds": 2105.601448,
+              "incidents_with_detection": 1,
+              "incidents_with_containment": 1
+            },
+            "effort": {
+              "case_reviews": 3,
+              "manual_triage_steps": 0,
+              "approval_decisions": 8,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 8,
+              "total_analyst_steps": 19,
+              "steps_per_incident": 19.0
+            },
+            "actions": {
+              "recommended": 28,
+              "by_risk_tier": {
+                "high": 28
+              },
+              "deduplicated_noops": 20,
+              "auto_approved": 0,
+              "human_approved": 8,
+              "share_requiring_human": 1.0
+            },
+            "audit": {
+              "records": 83,
+              "chain_ok": true,
+              "records_checked": 83,
+              "problems": []
+            }
+          },
+          "comparison": {
+            "alert_reduction_ratio": 0.8333333333333334,
+            "analyst_step_reduction_ratio": 0.3666666666666667,
+            "mttd_speedup": 0.5006272943436008,
+            "mttr_speedup": 0.44615516425260887,
+            "mttd_seconds_saved": -239.398552,
+            "mttr_seconds_saved": -378.61866999999995,
+            "false_case_rate_delta": 0.3333333333333333
+          }
+        },
+        {
+          "seed": 2,
+          "baseline": {
+            "arm": "baseline",
+            "triage_oracle": "rules",
+            "measures_detection_quality": true,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 13,
+                "fp": 0,
+                "tn": 303,
+                "fn": 0
+              },
+              "accuracy": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.0,
+              "fnr": 0.0,
+              "support": {
+                "total": 316,
+                "positive": 13,
+                "negative": 303
+              },
+              "degenerate_classifier": false
+            },
+            "incident_level": {
+              "ground_truth_incidents": 1,
+              "cases_opened": 13,
+              "true_positive_cases": 13,
+              "false_positive_cases": 0,
+              "missed_incidents": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "false_case_rate": 0.0
+            },
+            "workload": {
+              "alerts_in_stream": 316,
+              "alerts_escalated": 13,
+              "cases_presented": 13,
+              "alerts_per_case": 1.0
+            },
+            "latency": {
+              "mttd_seconds": 240.0,
+              "mttr_seconds": 305.0,
+              "time_to_recovery_seconds": 3548.0,
+              "incidents_with_detection": 1,
+              "incidents_with_containment": 1
+            },
+            "effort": {
+              "case_reviews": 13,
+              "manual_triage_steps": 13,
+              "approval_decisions": 6,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 6,
+              "total_analyst_steps": 25,
+              "steps_per_incident": 25.0
+            },
+            "actions": {
+              "recommended": 22,
+              "by_risk_tier": {
+                "high": 22
+              },
+              "deduplicated_noops": 16,
+              "auto_approved": 0,
+              "human_approved": 6,
+              "share_requiring_human": 1.0
+            },
+            "audit": {
+              "records": 75,
+              "chain_ok": true,
+              "records_checked": 75,
+              "problems": []
+            }
+          },
+          "heimdall": {
+            "arm": "heimdall",
+            "triage_oracle": "stub",
+            "measures_detection_quality": false,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 8,
+                "fp": 4,
+                "tn": 299,
+                "fn": 5
+              },
+              "accuracy": 0.9715189873417721,
+              "precision": 0.6666666666666666,
+              "recall": 0.6153846153846154,
+              "f1": 0.64,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.013201320132013201,
+              "fnr": 0.38461538461538464,
+              "support": {
+                "total": 316,
+                "positive": 13,
+                "negative": 303
+              },
+              "degenerate_classifier": false
+            },
+            "incident_level": {
+              "ground_truth_incidents": 1,
+              "cases_opened": 5,
+              "true_positive_cases": 2,
+              "false_positive_cases": 3,
+              "missed_incidents": 0,
+              "precision": 0.4,
+              "recall": 1.0,
+              "f1": 0.5714285714285715,
+              "false_case_rate": 0.6
+            },
+            "workload": {
+              "alerts_in_stream": 316,
+              "alerts_escalated": 12,
+              "cases_presented": 5,
+              "alerts_per_case": 2.4
+            },
+            "latency": {
+              "mttd_seconds": 185.0,
+              "mttr_seconds": 305.0,
+              "time_to_recovery_seconds": 1991.0,
+              "incidents_with_detection": 1,
+              "incidents_with_containment": 1
+            },
+            "effort": {
+              "case_reviews": 5,
+              "manual_triage_steps": 0,
+              "approval_decisions": 9,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 9,
+              "total_analyst_steps": 23,
+              "steps_per_incident": 23.0
+            },
+            "actions": {
+              "recommended": 19,
+              "by_risk_tier": {
+                "high": 19
+              },
+              "deduplicated_noops": 10,
+              "auto_approved": 0,
+              "human_approved": 9,
+              "share_requiring_human": 1.0
+            },
+            "audit": {
+              "records": 70,
+              "chain_ok": true,
+              "records_checked": 70,
+              "problems": []
+            }
+          },
+          "comparison": {
+            "alert_reduction_ratio": 0.6153846153846154,
+            "analyst_step_reduction_ratio": 0.07999999999999996,
+            "mttd_speedup": 1.2972972972972974,
+            "mttr_speedup": 1.0,
+            "mttd_seconds_saved": 55.0,
+            "mttr_seconds_saved": 0.0,
+            "false_case_rate_delta": 0.6
+          }
+        },
+        {
+          "seed": 3,
+          "baseline": {
+            "arm": "baseline",
+            "triage_oracle": "rules",
+            "measures_detection_quality": true,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 15,
+                "fp": 0,
+                "tn": 303,
+                "fn": 0
+              },
+              "accuracy": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.0,
+              "fnr": 0.0,
+              "support": {
+                "total": 318,
+                "positive": 15,
+                "negative": 303
+              },
+              "degenerate_classifier": false
+            },
+            "incident_level": {
+              "ground_truth_incidents": 1,
+              "cases_opened": 15,
+              "true_positive_cases": 15,
+              "false_positive_cases": 0,
+              "missed_incidents": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "false_case_rate": 0.0
+            },
+            "workload": {
+              "alerts_in_stream": 318,
+              "alerts_escalated": 15,
+              "cases_presented": 15,
+              "alerts_per_case": 1.0
+            },
+            "latency": {
+              "mttd_seconds": 240.0,
+              "mttr_seconds": 305.0,
+              "time_to_recovery_seconds": 5989.0,
+              "incidents_with_detection": 1,
+              "incidents_with_containment": 1
+            },
+            "effort": {
+              "case_reviews": 15,
+              "manual_triage_steps": 15,
+              "approval_decisions": 6,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 6,
+              "total_analyst_steps": 27,
+              "steps_per_incident": 27.0
+            },
+            "actions": {
+              "recommended": 24,
+              "by_risk_tier": {
+                "high": 24
+              },
+              "deduplicated_noops": 18,
+              "auto_approved": 0,
+              "human_approved": 6,
+              "share_requiring_human": 1.0
+            },
+            "audit": {
+              "records": 81,
+              "chain_ok": true,
+              "records_checked": 81,
+              "problems": []
+            }
+          },
+          "heimdall": {
+            "arm": "heimdall",
+            "triage_oracle": "stub",
+            "measures_detection_quality": false,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 11,
+                "fp": 6,
+                "tn": 297,
+                "fn": 4
+              },
+              "accuracy": 0.9685534591194969,
+              "precision": 0.6470588235294118,
+              "recall": 0.7333333333333333,
+              "f1": 0.6875,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.019801980198019802,
+              "fnr": 0.26666666666666666,
+              "support": {
+                "total": 318,
+                "positive": 15,
+                "negative": 303
+              },
+              "degenerate_classifier": false
+            },
+            "incident_level": {
+              "ground_truth_incidents": 1,
+              "cases_opened": 6,
+              "true_positive_cases": 1,
+              "false_positive_cases": 5,
+              "missed_incidents": 0,
+              "precision": 0.16666666666666666,
+              "recall": 1.0,
+              "f1": 0.2857142857142857,
+              "false_case_rate": 0.8333333333333334
+            },
+            "workload": {
+              "alerts_in_stream": 318,
+              "alerts_escalated": 17,
+              "cases_presented": 6,
+              "alerts_per_case": 2.8333333333333335
+            },
+            "latency": {
+              "mttd_seconds": 667.0,
+              "mttr_seconds": 305.0,
+              "time_to_recovery_seconds": 3539.0,
+              "incidents_with_detection": 1,
+              "incidents_with_containment": 1
+            },
+            "effort": {
+              "case_reviews": 6,
+              "manual_triage_steps": 0,
+              "approval_decisions": 9,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 9,
+              "total_analyst_steps": 24,
+              "steps_per_incident": 24.0
+            },
+            "actions": {
+              "recommended": 25,
+              "by_risk_tier": {
+                "high": 25
+              },
+              "deduplicated_noops": 16,
+              "auto_approved": 0,
+              "human_approved": 9,
+              "share_requiring_human": 1.0
+            },
+            "audit": {
+              "records": 83,
+              "chain_ok": true,
+              "records_checked": 83,
+              "problems": []
+            }
+          },
+          "comparison": {
+            "alert_reduction_ratio": 0.6,
+            "analyst_step_reduction_ratio": 0.11111111111111116,
+            "mttd_speedup": 0.3598200899550225,
+            "mttr_speedup": 1.0,
+            "mttd_seconds_saved": -427.0,
+            "mttr_seconds_saved": 0.0,
+            "false_case_rate_delta": 0.8333333333333334
+          }
+        }
+      ],
+      "aggregate": {
+        "baseline": {
+          "arm": "baseline",
+          "triage_oracle": "rules",
+          "measures_detection_quality": true,
+          "alert_level": {
+            "confusion_matrix": {
+              "tp": {
+                "mean": 15.333333333333334,
+                "std": 2.516611478423583,
+                "min": 13.0,
+                "max": 18.0,
+                "n": 3
+              },
+              "fp": {
+                "mean": 0.0,
+                "std": 0.0,
+                "min": 0.0,
+                "max": 0.0,
+                "n": 3
+              },
+              "tn": {
+                "mean": 303.0,
+                "std": 0.0,
+                "min": 303.0,
+                "max": 303.0,
+                "n": 3
+              },
+              "fn": {
+                "mean": 0.0,
+                "std": 0.0,
+                "min": 0.0,
+                "max": 0.0,
+                "n": 3
+              }
+            },
+            "accuracy": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "precision": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "recall": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "f1": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "roc_auc": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "pr_auc": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "fpr": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "fnr": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "support": {
+              "total": {
+                "mean": 318.3333333333333,
+                "std": 2.516611478423583,
+                "min": 316.0,
+                "max": 321.0,
+                "n": 3
+              },
+              "positive": {
+                "mean": 15.333333333333334,
+                "std": 2.516611478423583,
+                "min": 13.0,
+                "max": 18.0,
+                "n": 3
+              },
+              "negative": {
+                "mean": 303.0,
+                "std": 0.0,
+                "min": 303.0,
+                "max": 303.0,
+                "n": 3
+              }
+            },
+            "degenerate_classifier": false
+          },
+          "incident_level": {
+            "ground_truth_incidents": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "cases_opened": {
+              "mean": 15.333333333333334,
+              "std": 2.516611478423583,
+              "min": 13.0,
+              "max": 18.0,
+              "n": 3
+            },
+            "true_positive_cases": {
+              "mean": 15.333333333333334,
+              "std": 2.516611478423583,
+              "min": 13.0,
+              "max": 18.0,
+              "n": 3
+            },
+            "false_positive_cases": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "missed_incidents": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "precision": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "recall": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "f1": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "false_case_rate": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            }
+          },
+          "workload": {
+            "alerts_in_stream": {
+              "mean": 318.3333333333333,
+              "std": 2.516611478423583,
+              "min": 316.0,
+              "max": 321.0,
+              "n": 3
+            },
+            "alerts_escalated": {
+              "mean": 15.333333333333334,
+              "std": 2.516611478423583,
+              "min": 13.0,
+              "max": 18.0,
+              "n": 3
+            },
+            "cases_presented": {
+              "mean": 15.333333333333334,
+              "std": 2.516611478423583,
+              "min": 13.0,
+              "max": 18.0,
+              "n": 3
+            },
+            "alerts_per_case": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            }
+          },
+          "latency": {
+            "mttd_seconds": {
+              "mean": 240.0,
+              "std": 0.0,
+              "min": 240.0,
+              "max": 240.0,
+              "n": 3
+            },
+            "mttr_seconds": {
+              "mean": 305.0,
+              "std": 0.0,
+              "min": 305.0,
+              "max": 305.0,
+              "n": 3
+            },
+            "time_to_recovery_seconds": {
+              "mean": 4916.333333333333,
+              "std": 1247.070300076677,
+              "min": 3548.0,
+              "max": 5989.0,
+              "n": 3
+            },
+            "incidents_with_detection": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "incidents_with_containment": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            }
+          },
+          "effort": {
+            "case_reviews": {
+              "mean": 15.333333333333334,
+              "std": 2.516611478423583,
+              "min": 13.0,
+              "max": 18.0,
+              "n": 3
+            },
+            "manual_triage_steps": {
+              "mean": 15.333333333333334,
+              "std": 2.516611478423583,
+              "min": 13.0,
+              "max": 18.0,
+              "n": 3
+            },
+            "approval_decisions": {
+              "mean": 6.0,
+              "std": 0.0,
+              "min": 6.0,
+              "max": 6.0,
+              "n": 3
+            },
+            "auto_approved_actions": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "recovery_decisions": {
+              "mean": 6.0,
+              "std": 0.0,
+              "min": 6.0,
+              "max": 6.0,
+              "n": 3
+            },
+            "total_analyst_steps": {
+              "mean": 27.333333333333332,
+              "std": 2.516611478423583,
+              "min": 25.0,
+              "max": 30.0,
+              "n": 3
+            },
+            "steps_per_incident": {
+              "mean": 27.333333333333332,
+              "std": 2.516611478423583,
+              "min": 25.0,
+              "max": 30.0,
+              "n": 3
+            }
+          },
+          "actions": {
+            "recommended": {
+              "mean": 24.333333333333332,
+              "std": 2.516611478423583,
+              "min": 22.0,
+              "max": 27.0,
+              "n": 3
+            },
+            "by_risk_tier": {
+              "high": {
+                "mean": 24.333333333333332,
+                "std": 2.516611478423583,
+                "min": 22.0,
+                "max": 27.0,
+                "n": 3
+              }
+            },
+            "deduplicated_noops": {
+              "mean": 18.333333333333332,
+              "std": 2.516611478423583,
+              "min": 16.0,
+              "max": 21.0,
+              "n": 3
+            },
+            "auto_approved": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "human_approved": {
+              "mean": 6.0,
+              "std": 0.0,
+              "min": 6.0,
+              "max": 6.0,
+              "n": 3
+            },
+            "share_requiring_human": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            }
+          },
+          "audit": {
+            "records": {
+              "mean": 82.0,
+              "std": 7.54983443527075,
+              "min": 75.0,
+              "max": 90.0,
+              "n": 3
+            },
+            "chain_ok": true,
+            "records_checked": {
+              "mean": 82.0,
+              "std": 7.54983443527075,
+              "min": 75.0,
+              "max": 90.0,
+              "n": 3
+            },
+            "problems": []
+          }
+        },
+        "heimdall": {
+          "arm": "heimdall",
+          "triage_oracle": "stub",
+          "measures_detection_quality": false,
+          "alert_level": {
+            "confusion_matrix": {
+              "tp": {
+                "mean": 10.333333333333334,
+                "std": 2.0816659994661326,
+                "min": 8.0,
+                "max": 12.0,
+                "n": 3
+              },
+              "fp": {
+                "mean": 5.333333333333333,
+                "std": 1.1547005383792515,
+                "min": 4.0,
+                "max": 6.0,
+                "n": 3
+              },
+              "tn": {
+                "mean": 297.6666666666667,
+                "std": 1.1547005383792515,
+                "min": 297.0,
+                "max": 299.0,
+                "n": 3
+              },
+              "fn": {
+                "mean": 5.0,
+                "std": 1.0,
+                "min": 4.0,
+                "max": 6.0,
+                "n": 3
+              }
+            },
+            "accuracy": {
+              "mean": 0.9675630896303918,
+              "std": 0.0045329635806197754,
+              "min": 0.9626168224299065,
+              "max": 0.9715189873417721,
+              "n": 3
+            },
+            "precision": {
+              "mean": 0.6601307189542484,
+              "std": 0.011320593513522034,
+              "min": 0.6470588235294118,
+              "max": 0.6666666666666666,
+              "n": 3
+            },
+            "recall": {
+              "mean": 0.6717948717948717,
+              "std": 0.05914134663933737,
+              "min": 0.6153846153846154,
+              "max": 0.7333333333333333,
+              "n": 3
+            },
+            "f1": {
+              "mean": 0.6647222222222222,
+              "std": 0.023809623015666328,
+              "min": 0.64,
+              "max": 0.6875,
+              "n": 3
+            },
+            "roc_auc": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "pr_auc": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "fpr": {
+              "mean": 0.0176017601760176,
+              "std": 0.003810892865938124,
+              "min": 0.013201320132013201,
+              "max": 0.019801980198019802,
+              "n": 3
+            },
+            "fnr": {
+              "mean": 0.3282051282051282,
+              "std": 0.05914134663933743,
+              "min": 0.26666666666666666,
+              "max": 0.38461538461538464,
+              "n": 3
+            },
+            "support": {
+              "total": {
+                "mean": 318.3333333333333,
+                "std": 2.516611478423583,
+                "min": 316.0,
+                "max": 321.0,
+                "n": 3
+              },
+              "positive": {
+                "mean": 15.333333333333334,
+                "std": 2.516611478423583,
+                "min": 13.0,
+                "max": 18.0,
+                "n": 3
+              },
+              "negative": {
+                "mean": 303.0,
+                "std": 0.0,
+                "min": 303.0,
+                "max": 303.0,
+                "n": 3
+              }
+            },
+            "degenerate_classifier": false
+          },
+          "incident_level": {
+            "ground_truth_incidents": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "cases_opened": {
+              "mean": 4.666666666666667,
+              "std": 1.5275252316519468,
+              "min": 3.0,
+              "max": 6.0,
+              "n": 3
+            },
+            "true_positive_cases": {
+              "mean": 1.6666666666666667,
+              "std": 0.5773502691896257,
+              "min": 1.0,
+              "max": 2.0,
+              "n": 3
+            },
+            "false_positive_cases": {
+              "mean": 3.0,
+              "std": 2.0,
+              "min": 1.0,
+              "max": 5.0,
+              "n": 3
+            },
+            "missed_incidents": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "precision": {
+              "mean": 0.41111111111111115,
+              "std": 0.2501851166488378,
+              "min": 0.16666666666666666,
+              "max": 0.6666666666666666,
+              "n": 3
+            },
+            "recall": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "f1": {
+              "mean": 0.5523809523809524,
+              "std": 0.2576714144470226,
+              "min": 0.2857142857142857,
+              "max": 0.8,
+              "n": 3
+            },
+            "false_case_rate": {
+              "mean": 0.5888888888888889,
+              "std": 0.25018511664883786,
+              "min": 0.3333333333333333,
+              "max": 0.8333333333333334,
+              "n": 3
+            }
+          },
+          "workload": {
+            "alerts_in_stream": {
+              "mean": 318.3333333333333,
+              "std": 2.516611478423583,
+              "min": 316.0,
+              "max": 321.0,
+              "n": 3
+            },
+            "alerts_escalated": {
+              "mean": 15.666666666666666,
+              "std": 3.2145502536643185,
+              "min": 12.0,
+              "max": 18.0,
+              "n": 3
+            },
+            "cases_presented": {
+              "mean": 4.666666666666667,
+              "std": 1.5275252316519468,
+              "min": 3.0,
+              "max": 6.0,
+              "n": 3
+            },
+            "alerts_per_case": {
+              "mean": 3.744444444444445,
+              "std": 1.9653479571293713,
+              "min": 2.4,
+              "max": 6.0,
+              "n": 3
+            }
+          },
+          "latency": {
+            "mttd_seconds": {
+              "mean": 443.79951733333337,
+              "std": 242.96392417784764,
+              "min": 185.0,
+              "max": 667.0,
+              "n": 3
+            },
+            "mttr_seconds": {
+              "mean": 431.2062233333333,
+              "std": 218.59559104471805,
+              "min": 305.0,
+              "max": 683.61867,
+              "n": 3
+            },
+            "time_to_recovery_seconds": {
+              "mean": 2545.2004826666666,
+              "std": 862.5610027469935,
+              "min": 1991.0,
+              "max": 3539.0,
+              "n": 3
+            },
+            "incidents_with_detection": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "incidents_with_containment": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            }
+          },
+          "effort": {
+            "case_reviews": {
+              "mean": 4.666666666666667,
+              "std": 1.5275252316519468,
+              "min": 3.0,
+              "max": 6.0,
+              "n": 3
+            },
+            "manual_triage_steps": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "approval_decisions": {
+              "mean": 8.666666666666666,
+              "std": 0.5773502691896257,
+              "min": 8.0,
+              "max": 9.0,
+              "n": 3
+            },
+            "auto_approved_actions": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "recovery_decisions": {
+              "mean": 8.666666666666666,
+              "std": 0.5773502691896257,
+              "min": 8.0,
+              "max": 9.0,
+              "n": 3
+            },
+            "total_analyst_steps": {
+              "mean": 22.0,
+              "std": 2.6457513110645907,
+              "min": 19.0,
+              "max": 24.0,
+              "n": 3
+            },
+            "steps_per_incident": {
+              "mean": 22.0,
+              "std": 2.6457513110645907,
+              "min": 19.0,
+              "max": 24.0,
+              "n": 3
+            }
+          },
+          "actions": {
+            "recommended": {
+              "mean": 24.0,
+              "std": 4.58257569495584,
+              "min": 19.0,
+              "max": 28.0,
+              "n": 3
+            },
+            "by_risk_tier": {
+              "high": {
+                "mean": 24.0,
+                "std": 4.58257569495584,
+                "min": 19.0,
+                "max": 28.0,
+                "n": 3
+              }
+            },
+            "deduplicated_noops": {
+              "mean": 15.333333333333334,
+              "std": 5.033222956847166,
+              "min": 10.0,
+              "max": 20.0,
+              "n": 3
+            },
+            "auto_approved": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "human_approved": {
+              "mean": 8.666666666666666,
+              "std": 0.5773502691896257,
+              "min": 8.0,
+              "max": 9.0,
+              "n": 3
+            },
+            "share_requiring_human": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            }
+          },
+          "audit": {
+            "records": {
+              "mean": 78.66666666666667,
+              "std": 7.505553499465135,
+              "min": 70.0,
+              "max": 83.0,
+              "n": 3
+            },
+            "chain_ok": true,
+            "records_checked": {
+              "mean": 78.66666666666667,
+              "std": 7.505553499465135,
+              "min": 70.0,
+              "max": 83.0,
+              "n": 3
+            },
+            "problems": []
+          }
+        },
+        "comparison": {
+          "alert_reduction_ratio": {
+            "mean": 0.6829059829059828,
+            "std": 0.1305008138483351,
+            "min": 0.6,
+            "max": 0.8333333333333334,
+            "n": 3
+          },
+          "analyst_step_reduction_ratio": {
+            "mean": 0.18592592592592594,
+            "std": 0.1572971291259816,
+            "min": 0.07999999999999996,
+            "max": 0.3666666666666667,
+            "n": 3
+          },
+          "mttd_speedup": {
+            "mean": 0.7192482271986402,
+            "std": 0.5055316140296009,
+            "min": 0.3598200899550225,
+            "max": 1.2972972972972974,
+            "n": 3
+          },
+          "mttr_speedup": {
+            "mean": 0.8153850547508696,
+            "std": 0.31976246500804034,
+            "min": 0.44615516425260887,
+            "max": 1.0,
+            "n": 3
+          },
+          "mttd_seconds_saved": {
+            "mean": -203.79951733333334,
+            "std": 242.96392417784764,
+            "min": -427.0,
+            "max": 55.0,
+            "n": 3
+          },
+          "mttr_seconds_saved": {
+            "mean": -126.20622333333331,
+            "std": 218.59559104471805,
+            "min": -378.61866999999995,
+            "max": 0.0,
+            "n": 3
+          },
+          "false_case_rate_delta": {
+            "mean": 0.5888888888888889,
+            "std": 0.25018511664883786,
+            "min": 0.3333333333333333,
+            "max": 0.8333333333333334,
+            "n": 3
+          }
+        }
+      }
+    },
+    "ransomware": {
+      "per_seed": [
+        {
+          "seed": 1,
+          "baseline": {
+            "arm": "baseline",
+            "triage_oracle": "rules",
+            "measures_detection_quality": true,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 9,
+                "fp": 0,
+                "tn": 300,
+                "fn": 0
+              },
+              "accuracy": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.0,
+              "fnr": 0.0,
+              "support": {
+                "total": 309,
+                "positive": 9,
+                "negative": 300
+              },
+              "degenerate_classifier": false
+            },
+            "incident_level": {
+              "ground_truth_incidents": 1,
+              "cases_opened": 9,
+              "true_positive_cases": 9,
+              "false_positive_cases": 0,
+              "missed_incidents": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "false_case_rate": 0.0
+            },
+            "workload": {
+              "alerts_in_stream": 309,
+              "alerts_escalated": 9,
+              "cases_presented": 9,
+              "alerts_per_case": 1.0
+            },
+            "latency": {
+              "mttd_seconds": 240.0,
+              "mttr_seconds": 305.0,
+              "time_to_recovery_seconds": 2255.0,
+              "incidents_with_detection": 1,
+              "incidents_with_containment": 1
+            },
+            "effort": {
+              "case_reviews": 9,
+              "manual_triage_steps": 9,
+              "approval_decisions": 5,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 5,
+              "total_analyst_steps": 19,
+              "steps_per_incident": 19.0
+            },
+            "actions": {
+              "recommended": 10,
+              "by_risk_tier": {
+                "high": 10
+              },
+              "deduplicated_noops": 5,
+              "auto_approved": 0,
+              "human_approved": 5,
+              "share_requiring_human": 1.0
+            },
+            "audit": {
+              "records": 44,
+              "chain_ok": true,
+              "records_checked": 44,
+              "problems": []
+            }
+          },
+          "heimdall": {
+            "arm": "heimdall",
+            "triage_oracle": "stub",
+            "measures_detection_quality": false,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 5,
+                "fp": 10,
+                "tn": 290,
+                "fn": 4
+              },
+              "accuracy": 0.9546925566343042,
+              "precision": 0.3333333333333333,
+              "recall": 0.5555555555555556,
+              "f1": 0.4166666666666667,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.03333333333333333,
+              "fnr": 0.4444444444444444,
+              "support": {
+                "total": 309,
+                "positive": 9,
+                "negative": 300
+              },
+              "degenerate_classifier": false
+            },
+            "incident_level": {
+              "ground_truth_incidents": 1,
+              "cases_opened": 9,
+              "true_positive_cases": 1,
+              "false_positive_cases": 8,
+              "missed_incidents": 0,
+              "precision": 0.1111111111111111,
+              "recall": 1.0,
+              "f1": 0.19999999999999998,
+              "false_case_rate": 0.8888888888888888
+            },
+            "workload": {
+              "alerts_in_stream": 309,
+              "alerts_escalated": 15,
+              "cases_presented": 9,
+              "alerts_per_case": 1.6666666666666667
+            },
+            "latency": {
+              "mttd_seconds": 42.0,
+              "mttr_seconds": 305.0,
+              "time_to_recovery_seconds": 418.0,
+              "incidents_with_detection": 1,
+              "incidents_with_containment": 1
+            },
+            "effort": {
+              "case_reviews": 9,
+              "manual_triage_steps": 0,
+              "approval_decisions": 12,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 12,
+              "total_analyst_steps": 33,
+              "steps_per_incident": 33.0
+            },
+            "actions": {
+              "recommended": 17,
+              "by_risk_tier": {
+                "high": 17
+              },
+              "deduplicated_noops": 5,
+              "auto_approved": 0,
+              "human_approved": 12,
+              "share_requiring_human": 1.0
+            },
+            "audit": {
+              "records": 79,
+              "chain_ok": true,
+              "records_checked": 79,
+              "problems": []
+            }
+          },
+          "comparison": {
+            "alert_reduction_ratio": 0.0,
+            "analyst_step_reduction_ratio": -0.736842105263158,
+            "mttd_speedup": 5.714285714285714,
+            "mttr_speedup": 1.0,
+            "mttd_seconds_saved": 198.0,
+            "mttr_seconds_saved": 0.0,
+            "false_case_rate_delta": 0.8888888888888888
+          }
+        },
+        {
+          "seed": 2,
+          "baseline": {
+            "arm": "baseline",
+            "triage_oracle": "rules",
+            "measures_detection_quality": true,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 9,
+                "fp": 0,
+                "tn": 300,
+                "fn": 0
+              },
+              "accuracy": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.0,
+              "fnr": 0.0,
+              "support": {
+                "total": 309,
+                "positive": 9,
+                "negative": 300
+              },
+              "degenerate_classifier": false
+            },
+            "incident_level": {
+              "ground_truth_incidents": 1,
+              "cases_opened": 9,
+              "true_positive_cases": 9,
+              "false_positive_cases": 0,
+              "missed_incidents": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "false_case_rate": 0.0
+            },
+            "workload": {
+              "alerts_in_stream": 309,
+              "alerts_escalated": 9,
+              "cases_presented": 9,
+              "alerts_per_case": 1.0
+            },
+            "latency": {
+              "mttd_seconds": 240.0,
+              "mttr_seconds": 305.0,
+              "time_to_recovery_seconds": 2255.0,
+              "incidents_with_detection": 1,
+              "incidents_with_containment": 1
+            },
+            "effort": {
+              "case_reviews": 9,
+              "manual_triage_steps": 9,
+              "approval_decisions": 6,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 6,
+              "total_analyst_steps": 21,
+              "steps_per_incident": 21.0
+            },
+            "actions": {
+              "recommended": 10,
+              "by_risk_tier": {
+                "high": 10
+              },
+              "deduplicated_noops": 4,
+              "auto_approved": 0,
+              "human_approved": 6,
+              "share_requiring_human": 1.0
+            },
+            "audit": {
+              "records": 47,
+              "chain_ok": true,
+              "records_checked": 47,
+              "problems": []
+            }
+          },
+          "heimdall": {
+            "arm": "heimdall",
+            "triage_oracle": "stub",
+            "measures_detection_quality": false,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 5,
+                "fp": 4,
+                "tn": 296,
+                "fn": 4
+              },
+              "accuracy": 0.9741100323624595,
+              "precision": 0.5555555555555556,
+              "recall": 0.5555555555555556,
+              "f1": 0.5555555555555556,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.013333333333333334,
+              "fnr": 0.4444444444444444,
+              "support": {
+                "total": 309,
+                "positive": 9,
+                "negative": 300
+              },
+              "degenerate_classifier": false
+            },
+            "incident_level": {
+              "ground_truth_incidents": 1,
+              "cases_opened": 6,
+              "true_positive_cases": 2,
+              "false_positive_cases": 4,
+              "missed_incidents": 0,
+              "precision": 0.3333333333333333,
+              "recall": 1.0,
+              "f1": 0.5,
+              "false_case_rate": 0.6666666666666666
+            },
+            "workload": {
+              "alerts_in_stream": 309,
+              "alerts_escalated": 9,
+              "cases_presented": 6,
+              "alerts_per_case": 1.5
+            },
+            "latency": {
+              "mttd_seconds": 36.0,
+              "mttr_seconds": 305.0,
+              "time_to_recovery_seconds": 382.0,
+              "incidents_with_detection": 1,
+              "incidents_with_containment": 1
+            },
+            "effort": {
+              "case_reviews": 6,
+              "manual_triage_steps": 0,
+              "approval_decisions": 10,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 10,
+              "total_analyst_steps": 26,
+              "steps_per_incident": 26.0
+            },
+            "actions": {
+              "recommended": 13,
+              "by_risk_tier": {
+                "high": 12,
+                "low": 1
+              },
+              "deduplicated_noops": 3,
+              "auto_approved": 0,
+              "human_approved": 10,
+              "share_requiring_human": 1.0
+            },
+            "audit": {
+              "records": 62,
+              "chain_ok": true,
+              "records_checked": 62,
+              "problems": []
+            }
+          },
+          "comparison": {
+            "alert_reduction_ratio": 0.33333333333333337,
+            "analyst_step_reduction_ratio": -0.23809523809523814,
+            "mttd_speedup": 6.666666666666667,
+            "mttr_speedup": 1.0,
+            "mttd_seconds_saved": 204.0,
+            "mttr_seconds_saved": 0.0,
+            "false_case_rate_delta": 0.6666666666666666
+          }
+        },
+        {
+          "seed": 3,
+          "baseline": {
+            "arm": "baseline",
+            "triage_oracle": "rules",
+            "measures_detection_quality": true,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 9,
+                "fp": 0,
+                "tn": 300,
+                "fn": 0
+              },
+              "accuracy": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.0,
+              "fnr": 0.0,
+              "support": {
+                "total": 309,
+                "positive": 9,
+                "negative": 300
+              },
+              "degenerate_classifier": false
+            },
+            "incident_level": {
+              "ground_truth_incidents": 1,
+              "cases_opened": 9,
+              "true_positive_cases": 9,
+              "false_positive_cases": 0,
+              "missed_incidents": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0,
+              "false_case_rate": 0.0
+            },
+            "workload": {
+              "alerts_in_stream": 309,
+              "alerts_escalated": 9,
+              "cases_presented": 9,
+              "alerts_per_case": 1.0
+            },
+            "latency": {
+              "mttd_seconds": 240.0,
+              "mttr_seconds": 305.0,
+              "time_to_recovery_seconds": 2255.0,
+              "incidents_with_detection": 1,
+              "incidents_with_containment": 1
+            },
+            "effort": {
+              "case_reviews": 9,
+              "manual_triage_steps": 9,
+              "approval_decisions": 6,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 6,
+              "total_analyst_steps": 21,
+              "steps_per_incident": 21.0
+            },
+            "actions": {
+              "recommended": 10,
+              "by_risk_tier": {
+                "high": 10
+              },
+              "deduplicated_noops": 4,
+              "auto_approved": 0,
+              "human_approved": 6,
+              "share_requiring_human": 1.0
+            },
+            "audit": {
+              "records": 47,
+              "chain_ok": true,
+              "records_checked": 47,
+              "problems": []
+            }
+          },
+          "heimdall": {
+            "arm": "heimdall",
+            "triage_oracle": "stub",
+            "measures_detection_quality": false,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 5,
+                "fp": 3,
+                "tn": 297,
+                "fn": 4
+              },
+              "accuracy": 0.9773462783171522,
+              "precision": 0.625,
+              "recall": 0.5555555555555556,
+              "f1": 0.5882352941176471,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.01,
+              "fnr": 0.4444444444444444,
+              "support": {
+                "total": 309,
+                "positive": 9,
+                "negative": 300
+              },
+              "degenerate_classifier": false
+            },
+            "incident_level": {
+              "ground_truth_incidents": 1,
+              "cases_opened": 5,
+              "true_positive_cases": 2,
+              "false_positive_cases": 3,
+              "missed_incidents": 0,
+              "precision": 0.4,
+              "recall": 1.0,
+              "f1": 0.5714285714285715,
+              "false_case_rate": 0.6
+            },
+            "workload": {
+              "alerts_in_stream": 309,
+              "alerts_escalated": 8,
+              "cases_presented": 5,
+              "alerts_per_case": 1.6
+            },
+            "latency": {
+              "mttd_seconds": 30.0,
+              "mttr_seconds": 305.0,
+              "time_to_recovery_seconds": 459.0,
+              "incidents_with_detection": 1,
+              "incidents_with_containment": 1
+            },
+            "effort": {
+              "case_reviews": 5,
+              "manual_triage_steps": 0,
+              "approval_decisions": 10,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 10,
+              "total_analyst_steps": 25,
+              "steps_per_incident": 25.0
+            },
+            "actions": {
+              "recommended": 13,
+              "by_risk_tier": {
+                "high": 12,
+                "low": 1
+              },
+              "deduplicated_noops": 3,
+              "auto_approved": 0,
+              "human_approved": 10,
+              "share_requiring_human": 1.0
+            },
+            "audit": {
+              "records": 61,
+              "chain_ok": true,
+              "records_checked": 61,
+              "problems": []
+            }
+          },
+          "comparison": {
+            "alert_reduction_ratio": 0.4444444444444444,
+            "analyst_step_reduction_ratio": -0.19047619047619047,
+            "mttd_speedup": 8.0,
+            "mttr_speedup": 1.0,
+            "mttd_seconds_saved": 210.0,
+            "mttr_seconds_saved": 0.0,
+            "false_case_rate_delta": 0.6
+          }
+        }
+      ],
+      "aggregate": {
+        "baseline": {
+          "arm": "baseline",
+          "triage_oracle": "rules",
+          "measures_detection_quality": true,
+          "alert_level": {
+            "confusion_matrix": {
+              "tp": {
+                "mean": 9.0,
+                "std": 0.0,
+                "min": 9.0,
+                "max": 9.0,
+                "n": 3
+              },
+              "fp": {
+                "mean": 0.0,
+                "std": 0.0,
+                "min": 0.0,
+                "max": 0.0,
+                "n": 3
+              },
+              "tn": {
+                "mean": 300.0,
+                "std": 0.0,
+                "min": 300.0,
+                "max": 300.0,
+                "n": 3
+              },
+              "fn": {
+                "mean": 0.0,
+                "std": 0.0,
+                "min": 0.0,
+                "max": 0.0,
+                "n": 3
+              }
+            },
+            "accuracy": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "precision": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "recall": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "f1": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "roc_auc": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "pr_auc": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "fpr": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "fnr": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "support": {
+              "total": {
+                "mean": 309.0,
+                "std": 0.0,
+                "min": 309.0,
+                "max": 309.0,
+                "n": 3
+              },
+              "positive": {
+                "mean": 9.0,
+                "std": 0.0,
+                "min": 9.0,
+                "max": 9.0,
+                "n": 3
+              },
+              "negative": {
+                "mean": 300.0,
+                "std": 0.0,
+                "min": 300.0,
+                "max": 300.0,
+                "n": 3
+              }
+            },
+            "degenerate_classifier": false
+          },
+          "incident_level": {
+            "ground_truth_incidents": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "cases_opened": {
+              "mean": 9.0,
+              "std": 0.0,
+              "min": 9.0,
+              "max": 9.0,
+              "n": 3
+            },
+            "true_positive_cases": {
+              "mean": 9.0,
+              "std": 0.0,
+              "min": 9.0,
+              "max": 9.0,
+              "n": 3
+            },
+            "false_positive_cases": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "missed_incidents": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "precision": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "recall": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "f1": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "false_case_rate": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            }
+          },
+          "workload": {
+            "alerts_in_stream": {
+              "mean": 309.0,
+              "std": 0.0,
+              "min": 309.0,
+              "max": 309.0,
+              "n": 3
+            },
+            "alerts_escalated": {
+              "mean": 9.0,
+              "std": 0.0,
+              "min": 9.0,
+              "max": 9.0,
+              "n": 3
+            },
+            "cases_presented": {
+              "mean": 9.0,
+              "std": 0.0,
+              "min": 9.0,
+              "max": 9.0,
+              "n": 3
+            },
+            "alerts_per_case": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            }
+          },
+          "latency": {
+            "mttd_seconds": {
+              "mean": 240.0,
+              "std": 0.0,
+              "min": 240.0,
+              "max": 240.0,
+              "n": 3
+            },
+            "mttr_seconds": {
+              "mean": 305.0,
+              "std": 0.0,
+              "min": 305.0,
+              "max": 305.0,
+              "n": 3
+            },
+            "time_to_recovery_seconds": {
+              "mean": 2255.0,
+              "std": 0.0,
+              "min": 2255.0,
+              "max": 2255.0,
+              "n": 3
+            },
+            "incidents_with_detection": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "incidents_with_containment": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            }
+          },
+          "effort": {
+            "case_reviews": {
+              "mean": 9.0,
+              "std": 0.0,
+              "min": 9.0,
+              "max": 9.0,
+              "n": 3
+            },
+            "manual_triage_steps": {
+              "mean": 9.0,
+              "std": 0.0,
+              "min": 9.0,
+              "max": 9.0,
+              "n": 3
+            },
+            "approval_decisions": {
+              "mean": 5.666666666666667,
+              "std": 0.5773502691896257,
+              "min": 5.0,
+              "max": 6.0,
+              "n": 3
+            },
+            "auto_approved_actions": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "recovery_decisions": {
+              "mean": 5.666666666666667,
+              "std": 0.5773502691896257,
+              "min": 5.0,
+              "max": 6.0,
+              "n": 3
+            },
+            "total_analyst_steps": {
+              "mean": 20.333333333333332,
+              "std": 1.1547005383792515,
+              "min": 19.0,
+              "max": 21.0,
+              "n": 3
+            },
+            "steps_per_incident": {
+              "mean": 20.333333333333332,
+              "std": 1.1547005383792515,
+              "min": 19.0,
+              "max": 21.0,
+              "n": 3
+            }
+          },
+          "actions": {
+            "recommended": {
+              "mean": 10.0,
+              "std": 0.0,
+              "min": 10.0,
+              "max": 10.0,
+              "n": 3
+            },
+            "by_risk_tier": {
+              "high": {
+                "mean": 10.0,
+                "std": 0.0,
+                "min": 10.0,
+                "max": 10.0,
+                "n": 3
+              }
+            },
+            "deduplicated_noops": {
+              "mean": 4.333333333333333,
+              "std": 0.5773502691896257,
+              "min": 4.0,
+              "max": 5.0,
+              "n": 3
+            },
+            "auto_approved": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "human_approved": {
+              "mean": 5.666666666666667,
+              "std": 0.5773502691896257,
+              "min": 5.0,
+              "max": 6.0,
+              "n": 3
+            },
+            "share_requiring_human": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            }
+          },
+          "audit": {
+            "records": {
+              "mean": 46.0,
+              "std": 1.7320508075688772,
+              "min": 44.0,
+              "max": 47.0,
+              "n": 3
+            },
+            "chain_ok": true,
+            "records_checked": {
+              "mean": 46.0,
+              "std": 1.7320508075688772,
+              "min": 44.0,
+              "max": 47.0,
+              "n": 3
+            },
+            "problems": []
+          }
+        },
+        "heimdall": {
+          "arm": "heimdall",
+          "triage_oracle": "stub",
+          "measures_detection_quality": false,
+          "alert_level": {
+            "confusion_matrix": {
+              "tp": {
+                "mean": 5.0,
+                "std": 0.0,
+                "min": 5.0,
+                "max": 5.0,
+                "n": 3
+              },
+              "fp": {
+                "mean": 5.666666666666667,
+                "std": 3.7859388972001824,
+                "min": 3.0,
+                "max": 10.0,
+                "n": 3
+              },
+              "tn": {
+                "mean": 294.3333333333333,
+                "std": 3.7859388972001824,
+                "min": 290.0,
+                "max": 297.0,
+                "n": 3
+              },
+              "fn": {
+                "mean": 4.0,
+                "std": 0.0,
+                "min": 4.0,
+                "max": 4.0,
+                "n": 3
+              }
+            },
+            "accuracy": {
+              "mean": 0.9687162891046386,
+              "std": 0.01225222944077731,
+              "min": 0.9546925566343042,
+              "max": 0.9773462783171522,
+              "n": 3
+            },
+            "precision": {
+              "mean": 0.5046296296296297,
+              "std": 0.15235632103615127,
+              "min": 0.3333333333333333,
+              "max": 0.625,
+              "n": 3
+            },
+            "recall": {
+              "mean": 0.5555555555555556,
+              "std": 0.0,
+              "min": 0.5555555555555556,
+              "max": 0.5555555555555556,
+              "n": 3
+            },
+            "f1": {
+              "mean": 0.5201525054466231,
+              "std": 0.09109874010717718,
+              "min": 0.4166666666666667,
+              "max": 0.5882352941176471,
+              "n": 3
+            },
+            "roc_auc": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "pr_auc": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "fpr": {
+              "mean": 0.01888888888888889,
+              "std": 0.012619796324000607,
+              "min": 0.01,
+              "max": 0.03333333333333333,
+              "n": 3
+            },
+            "fnr": {
+              "mean": 0.4444444444444444,
+              "std": 0.0,
+              "min": 0.4444444444444444,
+              "max": 0.4444444444444444,
+              "n": 3
+            },
+            "support": {
+              "total": {
+                "mean": 309.0,
+                "std": 0.0,
+                "min": 309.0,
+                "max": 309.0,
+                "n": 3
+              },
+              "positive": {
+                "mean": 9.0,
+                "std": 0.0,
+                "min": 9.0,
+                "max": 9.0,
+                "n": 3
+              },
+              "negative": {
+                "mean": 300.0,
+                "std": 0.0,
+                "min": 300.0,
+                "max": 300.0,
+                "n": 3
+              }
+            },
+            "degenerate_classifier": false
+          },
+          "incident_level": {
+            "ground_truth_incidents": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "cases_opened": {
+              "mean": 6.666666666666667,
+              "std": 2.0816659994661326,
+              "min": 5.0,
+              "max": 9.0,
+              "n": 3
+            },
+            "true_positive_cases": {
+              "mean": 1.6666666666666667,
+              "std": 0.5773502691896257,
+              "min": 1.0,
+              "max": 2.0,
+              "n": 3
+            },
+            "false_positive_cases": {
+              "mean": 5.0,
+              "std": 2.6457513110645907,
+              "min": 3.0,
+              "max": 8.0,
+              "n": 3
+            },
+            "missed_incidents": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "precision": {
+              "mean": 0.2814814814814815,
+              "std": 0.1512635396789788,
+              "min": 0.1111111111111111,
+              "max": 0.4,
+              "n": 3
+            },
+            "recall": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "f1": {
+              "mean": 0.42380952380952386,
+              "std": 0.19708763891976078,
+              "min": 0.19999999999999998,
+              "max": 0.5714285714285715,
+              "n": 3
+            },
+            "false_case_rate": {
+              "mean": 0.7185185185185184,
+              "std": 0.1512635396789788,
+              "min": 0.6,
+              "max": 0.8888888888888888,
+              "n": 3
+            }
+          },
+          "workload": {
+            "alerts_in_stream": {
+              "mean": 309.0,
+              "std": 0.0,
+              "min": 309.0,
+              "max": 309.0,
+              "n": 3
+            },
+            "alerts_escalated": {
+              "mean": 10.666666666666666,
+              "std": 3.7859388972001824,
+              "min": 8.0,
+              "max": 15.0,
+              "n": 3
+            },
+            "cases_presented": {
+              "mean": 6.666666666666667,
+              "std": 2.0816659994661326,
+              "min": 5.0,
+              "max": 9.0,
+              "n": 3
+            },
+            "alerts_per_case": {
+              "mean": 1.5888888888888888,
+              "std": 0.08388704928078615,
+              "min": 1.5,
+              "max": 1.6666666666666667,
+              "n": 3
+            }
+          },
+          "latency": {
+            "mttd_seconds": {
+              "mean": 36.0,
+              "std": 6.0,
+              "min": 30.0,
+              "max": 42.0,
+              "n": 3
+            },
+            "mttr_seconds": {
+              "mean": 305.0,
+              "std": 0.0,
+              "min": 305.0,
+              "max": 305.0,
+              "n": 3
+            },
+            "time_to_recovery_seconds": {
+              "mean": 419.6666666666667,
+              "std": 38.52704677669096,
+              "min": 382.0,
+              "max": 459.0,
+              "n": 3
+            },
+            "incidents_with_detection": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "incidents_with_containment": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            }
+          },
+          "effort": {
+            "case_reviews": {
+              "mean": 6.666666666666667,
+              "std": 2.0816659994661326,
+              "min": 5.0,
+              "max": 9.0,
+              "n": 3
+            },
+            "manual_triage_steps": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "approval_decisions": {
+              "mean": 10.666666666666666,
+              "std": 1.1547005383792515,
+              "min": 10.0,
+              "max": 12.0,
+              "n": 3
+            },
+            "auto_approved_actions": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "recovery_decisions": {
+              "mean": 10.666666666666666,
+              "std": 1.1547005383792515,
+              "min": 10.0,
+              "max": 12.0,
+              "n": 3
+            },
+            "total_analyst_steps": {
+              "mean": 28.0,
+              "std": 4.358898943540674,
+              "min": 25.0,
+              "max": 33.0,
+              "n": 3
+            },
+            "steps_per_incident": {
+              "mean": 28.0,
+              "std": 4.358898943540674,
+              "min": 25.0,
+              "max": 33.0,
+              "n": 3
+            }
+          },
+          "actions": {
+            "recommended": {
+              "mean": 14.333333333333334,
+              "std": 2.309401076758503,
+              "min": 13.0,
+              "max": 17.0,
+              "n": 3
+            },
+            "by_risk_tier": {
+              "high": {
+                "mean": 13.666666666666666,
+                "std": 2.8867513459481287,
+                "min": 12.0,
+                "max": 17.0,
+                "n": 3
+              }
+            },
+            "deduplicated_noops": {
+              "mean": 3.6666666666666665,
+              "std": 1.1547005383792515,
+              "min": 3.0,
+              "max": 5.0,
+              "n": 3
+            },
+            "auto_approved": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "human_approved": {
+              "mean": 10.666666666666666,
+              "std": 1.1547005383792515,
+              "min": 10.0,
+              "max": 12.0,
+              "n": 3
+            },
+            "share_requiring_human": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            }
+          },
+          "audit": {
+            "records": {
+              "mean": 67.33333333333333,
+              "std": 10.115993936995679,
+              "min": 61.0,
+              "max": 79.0,
+              "n": 3
+            },
+            "chain_ok": true,
+            "records_checked": {
+              "mean": 67.33333333333333,
+              "std": 10.115993936995679,
+              "min": 61.0,
+              "max": 79.0,
+              "n": 3
+            },
+            "problems": []
+          }
+        },
+        "comparison": {
+          "alert_reduction_ratio": {
+            "mean": 0.25925925925925924,
+            "std": 0.23129622216290363,
+            "min": 0.0,
+            "max": 0.4444444444444444,
+            "n": 3
+          },
+          "analyst_step_reduction_ratio": {
+            "mean": -0.3884711779448622,
+            "std": 0.3026361192496581,
+            "min": -0.736842105263158,
+            "max": -0.19047619047619047,
+            "n": 3
+          },
+          "mttd_speedup": {
+            "mean": 6.7936507936507935,
+            "std": 1.148135956826992,
+            "min": 5.714285714285714,
+            "max": 8.0,
+            "n": 3
+          },
+          "mttr_speedup": {
+            "mean": 1.0,
+            "std": 0.0,
+            "min": 1.0,
+            "max": 1.0,
+            "n": 3
+          },
+          "mttd_seconds_saved": {
+            "mean": 204.0,
+            "std": 6.0,
+            "min": 198.0,
+            "max": 210.0,
+            "n": 3
+          },
+          "mttr_seconds_saved": {
+            "mean": 0.0,
+            "std": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "n": 3
+          },
+          "false_case_rate_delta": {
+            "mean": 0.7185185185185184,
+            "std": 0.1512635396789788,
+            "min": 0.6,
+            "max": 0.8888888888888888,
+            "n": 3
+          }
+        }
+      }
+    },
+    "benign-only": {
+      "per_seed": [
+        {
+          "seed": 1,
+          "baseline": {
+            "arm": "baseline",
+            "triage_oracle": "rules",
+            "measures_detection_quality": true,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 0,
+                "fp": 0,
+                "tn": 300,
+                "fn": 0
+              },
+              "accuracy": 1.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.0,
+              "fnr": 0.0,
+              "support": {
+                "total": 300,
+                "positive": 0,
+                "negative": 300
+              },
+              "degenerate_classifier": true
+            },
+            "incident_level": {
+              "ground_truth_incidents": 0,
+              "cases_opened": 0,
+              "true_positive_cases": 0,
+              "false_positive_cases": 0,
+              "missed_incidents": 0,
+              "precision": 0.0,
+              "recall": null,
+              "f1": null,
+              "false_case_rate": 0.0
+            },
+            "workload": {
+              "alerts_in_stream": 300,
+              "alerts_escalated": 0,
+              "cases_presented": 0,
+              "alerts_per_case": 0.0
+            },
+            "latency": {
+              "mttd_seconds": null,
+              "mttr_seconds": null,
+              "time_to_recovery_seconds": null,
+              "incidents_with_detection": 0,
+              "incidents_with_containment": 0
+            },
+            "effort": {
+              "case_reviews": 0,
+              "manual_triage_steps": 0,
+              "approval_decisions": 0,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 0,
+              "total_analyst_steps": 0,
+              "steps_per_incident": 0.0
+            },
+            "actions": {
+              "recommended": 0,
+              "by_risk_tier": {},
+              "deduplicated_noops": 0,
+              "auto_approved": 0,
+              "human_approved": 0,
+              "share_requiring_human": 0.0
+            },
+            "audit": {
+              "records": 0,
+              "chain_ok": true,
+              "records_checked": 0,
+              "problems": []
+            }
+          },
+          "heimdall": {
+            "arm": "heimdall",
+            "triage_oracle": "stub",
+            "measures_detection_quality": false,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 0,
+                "fp": 13,
+                "tn": 287,
+                "fn": 0
+              },
+              "accuracy": 0.9566666666666667,
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.043333333333333335,
+              "fnr": 0.0,
+              "support": {
+                "total": 300,
+                "positive": 0,
+                "negative": 300
+              },
+              "degenerate_classifier": true
+            },
+            "incident_level": {
+              "ground_truth_incidents": 0,
+              "cases_opened": 12,
+              "true_positive_cases": 0,
+              "false_positive_cases": 12,
+              "missed_incidents": 0,
+              "precision": 0.0,
+              "recall": null,
+              "f1": null,
+              "false_case_rate": 1.0
+            },
+            "workload": {
+              "alerts_in_stream": 300,
+              "alerts_escalated": 13,
+              "cases_presented": 12,
+              "alerts_per_case": 1.0833333333333333
+            },
+            "latency": {
+              "mttd_seconds": null,
+              "mttr_seconds": null,
+              "time_to_recovery_seconds": null,
+              "incidents_with_detection": 0,
+              "incidents_with_containment": 0
+            },
+            "effort": {
+              "case_reviews": 12,
+              "manual_triage_steps": 0,
+              "approval_decisions": 7,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 7,
+              "total_analyst_steps": 26,
+              "steps_per_incident": 26.0
+            },
+            "actions": {
+              "recommended": 8,
+              "by_risk_tier": {
+                "high": 8
+              },
+              "deduplicated_noops": 1,
+              "auto_approved": 0,
+              "human_approved": 7,
+              "share_requiring_human": 1.0
+            },
+            "audit": {
+              "records": 49,
+              "chain_ok": true,
+              "records_checked": 49,
+              "problems": []
+            }
+          },
+          "comparison": {
+            "alert_reduction_ratio": null,
+            "analyst_step_reduction_ratio": null,
+            "mttd_speedup": null,
+            "mttr_speedup": null,
+            "mttd_seconds_saved": null,
+            "mttr_seconds_saved": null,
+            "false_case_rate_delta": 1.0
+          }
+        },
+        {
+          "seed": 2,
+          "baseline": {
+            "arm": "baseline",
+            "triage_oracle": "rules",
+            "measures_detection_quality": true,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 0,
+                "fp": 0,
+                "tn": 300,
+                "fn": 0
+              },
+              "accuracy": 1.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.0,
+              "fnr": 0.0,
+              "support": {
+                "total": 300,
+                "positive": 0,
+                "negative": 300
+              },
+              "degenerate_classifier": true
+            },
+            "incident_level": {
+              "ground_truth_incidents": 0,
+              "cases_opened": 0,
+              "true_positive_cases": 0,
+              "false_positive_cases": 0,
+              "missed_incidents": 0,
+              "precision": 0.0,
+              "recall": null,
+              "f1": null,
+              "false_case_rate": 0.0
+            },
+            "workload": {
+              "alerts_in_stream": 300,
+              "alerts_escalated": 0,
+              "cases_presented": 0,
+              "alerts_per_case": 0.0
+            },
+            "latency": {
+              "mttd_seconds": null,
+              "mttr_seconds": null,
+              "time_to_recovery_seconds": null,
+              "incidents_with_detection": 0,
+              "incidents_with_containment": 0
+            },
+            "effort": {
+              "case_reviews": 0,
+              "manual_triage_steps": 0,
+              "approval_decisions": 0,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 0,
+              "total_analyst_steps": 0,
+              "steps_per_incident": 0.0
+            },
+            "actions": {
+              "recommended": 0,
+              "by_risk_tier": {},
+              "deduplicated_noops": 0,
+              "auto_approved": 0,
+              "human_approved": 0,
+              "share_requiring_human": 0.0
+            },
+            "audit": {
+              "records": 0,
+              "chain_ok": true,
+              "records_checked": 0,
+              "problems": []
+            }
+          },
+          "heimdall": {
+            "arm": "heimdall",
+            "triage_oracle": "stub",
+            "measures_detection_quality": false,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 0,
+                "fp": 9,
+                "tn": 291,
+                "fn": 0
+              },
+              "accuracy": 0.97,
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.03,
+              "fnr": 0.0,
+              "support": {
+                "total": 300,
+                "positive": 0,
+                "negative": 300
+              },
+              "degenerate_classifier": true
+            },
+            "incident_level": {
+              "ground_truth_incidents": 0,
+              "cases_opened": 9,
+              "true_positive_cases": 0,
+              "false_positive_cases": 9,
+              "missed_incidents": 0,
+              "precision": 0.0,
+              "recall": null,
+              "f1": null,
+              "false_case_rate": 1.0
+            },
+            "workload": {
+              "alerts_in_stream": 300,
+              "alerts_escalated": 9,
+              "cases_presented": 9,
+              "alerts_per_case": 1.0
+            },
+            "latency": {
+              "mttd_seconds": null,
+              "mttr_seconds": null,
+              "time_to_recovery_seconds": null,
+              "incidents_with_detection": 0,
+              "incidents_with_containment": 0
+            },
+            "effort": {
+              "case_reviews": 9,
+              "manual_triage_steps": 0,
+              "approval_decisions": 6,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 6,
+              "total_analyst_steps": 21,
+              "steps_per_incident": 21.0
+            },
+            "actions": {
+              "recommended": 6,
+              "by_risk_tier": {
+                "high": 5,
+                "low": 1
+              },
+              "deduplicated_noops": 0,
+              "auto_approved": 0,
+              "human_approved": 6,
+              "share_requiring_human": 1.0
+            },
+            "audit": {
+              "records": 39,
+              "chain_ok": true,
+              "records_checked": 39,
+              "problems": []
+            }
+          },
+          "comparison": {
+            "alert_reduction_ratio": null,
+            "analyst_step_reduction_ratio": null,
+            "mttd_speedup": null,
+            "mttr_speedup": null,
+            "mttd_seconds_saved": null,
+            "mttr_seconds_saved": null,
+            "false_case_rate_delta": 1.0
+          }
+        },
+        {
+          "seed": 3,
+          "baseline": {
+            "arm": "baseline",
+            "triage_oracle": "rules",
+            "measures_detection_quality": true,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 0,
+                "fp": 0,
+                "tn": 300,
+                "fn": 0
+              },
+              "accuracy": 1.0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.0,
+              "fnr": 0.0,
+              "support": {
+                "total": 300,
+                "positive": 0,
+                "negative": 300
+              },
+              "degenerate_classifier": true
+            },
+            "incident_level": {
+              "ground_truth_incidents": 0,
+              "cases_opened": 0,
+              "true_positive_cases": 0,
+              "false_positive_cases": 0,
+              "missed_incidents": 0,
+              "precision": 0.0,
+              "recall": null,
+              "f1": null,
+              "false_case_rate": 0.0
+            },
+            "workload": {
+              "alerts_in_stream": 300,
+              "alerts_escalated": 0,
+              "cases_presented": 0,
+              "alerts_per_case": 0.0
+            },
+            "latency": {
+              "mttd_seconds": null,
+              "mttr_seconds": null,
+              "time_to_recovery_seconds": null,
+              "incidents_with_detection": 0,
+              "incidents_with_containment": 0
+            },
+            "effort": {
+              "case_reviews": 0,
+              "manual_triage_steps": 0,
+              "approval_decisions": 0,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 0,
+              "total_analyst_steps": 0,
+              "steps_per_incident": 0.0
+            },
+            "actions": {
+              "recommended": 0,
+              "by_risk_tier": {},
+              "deduplicated_noops": 0,
+              "auto_approved": 0,
+              "human_approved": 0,
+              "share_requiring_human": 0.0
+            },
+            "audit": {
+              "records": 0,
+              "chain_ok": true,
+              "records_checked": 0,
+              "problems": []
+            }
+          },
+          "heimdall": {
+            "arm": "heimdall",
+            "triage_oracle": "stub",
+            "measures_detection_quality": false,
+            "alert_level": {
+              "confusion_matrix": {
+                "tp": 0,
+                "fp": 2,
+                "tn": 298,
+                "fn": 0
+              },
+              "accuracy": 0.9933333333333333,
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "roc_auc": null,
+              "pr_auc": null,
+              "fpr": 0.006666666666666667,
+              "fnr": 0.0,
+              "support": {
+                "total": 300,
+                "positive": 0,
+                "negative": 300
+              },
+              "degenerate_classifier": true
+            },
+            "incident_level": {
+              "ground_truth_incidents": 0,
+              "cases_opened": 2,
+              "true_positive_cases": 0,
+              "false_positive_cases": 2,
+              "missed_incidents": 0,
+              "precision": 0.0,
+              "recall": null,
+              "f1": null,
+              "false_case_rate": 1.0
+            },
+            "workload": {
+              "alerts_in_stream": 300,
+              "alerts_escalated": 2,
+              "cases_presented": 2,
+              "alerts_per_case": 1.0
+            },
+            "latency": {
+              "mttd_seconds": null,
+              "mttr_seconds": null,
+              "time_to_recovery_seconds": null,
+              "incidents_with_detection": 0,
+              "incidents_with_containment": 0
+            },
+            "effort": {
+              "case_reviews": 2,
+              "manual_triage_steps": 0,
+              "approval_decisions": 1,
+              "auto_approved_actions": 0,
+              "recovery_decisions": 1,
+              "total_analyst_steps": 4,
+              "steps_per_incident": 4.0
+            },
+            "actions": {
+              "recommended": 1,
+              "by_risk_tier": {
+                "high": 1
+              },
+              "deduplicated_noops": 0,
+              "auto_approved": 0,
+              "human_approved": 1,
+              "share_requiring_human": 1.0
+            },
+            "audit": {
+              "records": 7,
+              "chain_ok": true,
+              "records_checked": 7,
+              "problems": []
+            }
+          },
+          "comparison": {
+            "alert_reduction_ratio": null,
+            "analyst_step_reduction_ratio": null,
+            "mttd_speedup": null,
+            "mttr_speedup": null,
+            "mttd_seconds_saved": null,
+            "mttr_seconds_saved": null,
+            "false_case_rate_delta": 1.0
+          }
+        }
+      ],
+      "aggregate": {
+        "baseline": {
+          "arm": "baseline",
+          "triage_oracle": "rules",
+          "measures_detection_quality": true,
+          "alert_level": {
+            "confusion_matrix": {
+              "tp": {
+                "mean": 0.0,
+                "std": 0.0,
+                "min": 0.0,
+                "max": 0.0,
+                "n": 3
+              },
+              "fp": {
+                "mean": 0.0,
+                "std": 0.0,
+                "min": 0.0,
+                "max": 0.0,
+                "n": 3
+              },
+              "tn": {
+                "mean": 300.0,
+                "std": 0.0,
+                "min": 300.0,
+                "max": 300.0,
+                "n": 3
+              },
+              "fn": {
+                "mean": 0.0,
+                "std": 0.0,
+                "min": 0.0,
+                "max": 0.0,
+                "n": 3
+              }
+            },
+            "accuracy": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "precision": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "recall": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "f1": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "roc_auc": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "pr_auc": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "fpr": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "fnr": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "support": {
+              "total": {
+                "mean": 300.0,
+                "std": 0.0,
+                "min": 300.0,
+                "max": 300.0,
+                "n": 3
+              },
+              "positive": {
+                "mean": 0.0,
+                "std": 0.0,
+                "min": 0.0,
+                "max": 0.0,
+                "n": 3
+              },
+              "negative": {
+                "mean": 300.0,
+                "std": 0.0,
+                "min": 300.0,
+                "max": 300.0,
+                "n": 3
+              }
+            },
+            "degenerate_classifier": true
+          },
+          "incident_level": {
+            "ground_truth_incidents": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "cases_opened": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "true_positive_cases": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "false_positive_cases": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "missed_incidents": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "precision": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "recall": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "f1": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "false_case_rate": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            }
+          },
+          "workload": {
+            "alerts_in_stream": {
+              "mean": 300.0,
+              "std": 0.0,
+              "min": 300.0,
+              "max": 300.0,
+              "n": 3
+            },
+            "alerts_escalated": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "cases_presented": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "alerts_per_case": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            }
+          },
+          "latency": {
+            "mttd_seconds": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "mttr_seconds": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "time_to_recovery_seconds": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "incidents_with_detection": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "incidents_with_containment": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            }
+          },
+          "effort": {
+            "case_reviews": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "manual_triage_steps": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "approval_decisions": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "auto_approved_actions": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "recovery_decisions": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "total_analyst_steps": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "steps_per_incident": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            }
+          },
+          "actions": {
+            "recommended": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "by_risk_tier": {},
+            "deduplicated_noops": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "auto_approved": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "human_approved": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "share_requiring_human": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            }
+          },
+          "audit": {
+            "records": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "chain_ok": true,
+            "records_checked": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "problems": []
+          }
+        },
+        "heimdall": {
+          "arm": "heimdall",
+          "triage_oracle": "stub",
+          "measures_detection_quality": false,
+          "alert_level": {
+            "confusion_matrix": {
+              "tp": {
+                "mean": 0.0,
+                "std": 0.0,
+                "min": 0.0,
+                "max": 0.0,
+                "n": 3
+              },
+              "fp": {
+                "mean": 8.0,
+                "std": 5.5677643628300215,
+                "min": 2.0,
+                "max": 13.0,
+                "n": 3
+              },
+              "tn": {
+                "mean": 292.0,
+                "std": 5.5677643628300215,
+                "min": 287.0,
+                "max": 298.0,
+                "n": 3
+              },
+              "fn": {
+                "mean": 0.0,
+                "std": 0.0,
+                "min": 0.0,
+                "max": 0.0,
+                "n": 3
+              }
+            },
+            "accuracy": {
+              "mean": 0.9733333333333333,
+              "std": 0.018559214542766718,
+              "min": 0.9566666666666667,
+              "max": 0.9933333333333333,
+              "n": 3
+            },
+            "precision": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "recall": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "f1": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "roc_auc": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "pr_auc": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "fpr": {
+              "mean": 0.02666666666666667,
+              "std": 0.01855921454276674,
+              "min": 0.006666666666666667,
+              "max": 0.043333333333333335,
+              "n": 3
+            },
+            "fnr": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "support": {
+              "total": {
+                "mean": 300.0,
+                "std": 0.0,
+                "min": 300.0,
+                "max": 300.0,
+                "n": 3
+              },
+              "positive": {
+                "mean": 0.0,
+                "std": 0.0,
+                "min": 0.0,
+                "max": 0.0,
+                "n": 3
+              },
+              "negative": {
+                "mean": 300.0,
+                "std": 0.0,
+                "min": 300.0,
+                "max": 300.0,
+                "n": 3
+              }
+            },
+            "degenerate_classifier": true
+          },
+          "incident_level": {
+            "ground_truth_incidents": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "cases_opened": {
+              "mean": 7.666666666666667,
+              "std": 5.131601439446884,
+              "min": 2.0,
+              "max": 12.0,
+              "n": 3
+            },
+            "true_positive_cases": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "false_positive_cases": {
+              "mean": 7.666666666666667,
+              "std": 5.131601439446884,
+              "min": 2.0,
+              "max": 12.0,
+              "n": 3
+            },
+            "missed_incidents": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "precision": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "recall": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "f1": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "false_case_rate": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            }
+          },
+          "workload": {
+            "alerts_in_stream": {
+              "mean": 300.0,
+              "std": 0.0,
+              "min": 300.0,
+              "max": 300.0,
+              "n": 3
+            },
+            "alerts_escalated": {
+              "mean": 8.0,
+              "std": 5.5677643628300215,
+              "min": 2.0,
+              "max": 13.0,
+              "n": 3
+            },
+            "cases_presented": {
+              "mean": 7.666666666666667,
+              "std": 5.131601439446884,
+              "min": 2.0,
+              "max": 12.0,
+              "n": 3
+            },
+            "alerts_per_case": {
+              "mean": 1.0277777777777777,
+              "std": 0.048112522432468774,
+              "min": 1.0,
+              "max": 1.0833333333333333,
+              "n": 3
+            }
+          },
+          "latency": {
+            "mttd_seconds": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "mttr_seconds": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "time_to_recovery_seconds": {
+              "mean": null,
+              "std": null,
+              "min": null,
+              "max": null,
+              "n": 0
+            },
+            "incidents_with_detection": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "incidents_with_containment": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            }
+          },
+          "effort": {
+            "case_reviews": {
+              "mean": 7.666666666666667,
+              "std": 5.131601439446884,
+              "min": 2.0,
+              "max": 12.0,
+              "n": 3
+            },
+            "manual_triage_steps": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "approval_decisions": {
+              "mean": 4.666666666666667,
+              "std": 3.2145502536643185,
+              "min": 1.0,
+              "max": 7.0,
+              "n": 3
+            },
+            "auto_approved_actions": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "recovery_decisions": {
+              "mean": 4.666666666666667,
+              "std": 3.2145502536643185,
+              "min": 1.0,
+              "max": 7.0,
+              "n": 3
+            },
+            "total_analyst_steps": {
+              "mean": 17.0,
+              "std": 11.532562594670797,
+              "min": 4.0,
+              "max": 26.0,
+              "n": 3
+            },
+            "steps_per_incident": {
+              "mean": 17.0,
+              "std": 11.532562594670797,
+              "min": 4.0,
+              "max": 26.0,
+              "n": 3
+            }
+          },
+          "actions": {
+            "recommended": {
+              "mean": 5.0,
+              "std": 3.605551275463989,
+              "min": 1.0,
+              "max": 8.0,
+              "n": 3
+            },
+            "by_risk_tier": {
+              "high": {
+                "mean": 4.666666666666667,
+                "std": 3.511884584284246,
+                "min": 1.0,
+                "max": 8.0,
+                "n": 3
+              }
+            },
+            "deduplicated_noops": {
+              "mean": 0.3333333333333333,
+              "std": 0.5773502691896257,
+              "min": 0.0,
+              "max": 1.0,
+              "n": 3
+            },
+            "auto_approved": {
+              "mean": 0.0,
+              "std": 0.0,
+              "min": 0.0,
+              "max": 0.0,
+              "n": 3
+            },
+            "human_approved": {
+              "mean": 4.666666666666667,
+              "std": 3.2145502536643185,
+              "min": 1.0,
+              "max": 7.0,
+              "n": 3
+            },
+            "share_requiring_human": {
+              "mean": 1.0,
+              "std": 0.0,
+              "min": 1.0,
+              "max": 1.0,
+              "n": 3
+            }
+          },
+          "audit": {
+            "records": {
+              "mean": 31.666666666666668,
+              "std": 21.93931022920578,
+              "min": 7.0,
+              "max": 49.0,
+              "n": 3
+            },
+            "chain_ok": true,
+            "records_checked": {
+              "mean": 31.666666666666668,
+              "std": 21.93931022920578,
+              "min": 7.0,
+              "max": 49.0,
+              "n": 3
+            },
+            "problems": []
+          }
+        },
+        "comparison": {
+          "alert_reduction_ratio": {
+            "mean": null,
+            "std": null,
+            "min": null,
+            "max": null,
+            "n": 0
+          },
+          "analyst_step_reduction_ratio": {
+            "mean": null,
+            "std": null,
+            "min": null,
+            "max": null,
+            "n": 0
+          },
+          "mttd_speedup": {
+            "mean": null,
+            "std": null,
+            "min": null,
+            "max": null,
+            "n": 0
+          },
+          "mttr_speedup": {
+            "mean": null,
+            "std": null,
+            "min": null,
+            "max": null,
+            "n": 0
+          },
+          "mttd_seconds_saved": {
+            "mean": null,
+            "std": null,
+            "min": null,
+            "max": null,
+            "n": 0
+          },
+          "mttr_seconds_saved": {
+            "mean": null,
+            "std": null,
+            "min": null,
+            "max": null,
+            "n": 0
+          },
+          "false_case_rate_delta": {
+            "mean": 1.0,
+            "std": 0.0,
+            "min": 1.0,
+            "max": 1.0,
+            "n": 3
+          }
+        }
+      }
+    }
+  },
+  "findings": [
+    {
+      "id": "auto-approval-never-applied",
+      "severity": "high",
+      "summary": "Every containment Heimdall proposed required human approval, so the risk-tiered auto-approval path contributed nothing to MTTR.",
+      "cause": "The simulated attacker addresses are in the TEST-NET-2/TEST-NET-3 documentation ranges (198.51.100.0/24, 203.0.113.0/24). Python's ipaddress module reports those as private, and ip_risk_tier treats private addresses as internal and therefore HIGH risk. Blocking an external scanner is consequently tiered as if it would cut off one of our own hosts.",
+      "consequence": "The MTTR figures below understate Heimdall: both arms pay the analyst approval delay on every action, so MTTR parity here is an artefact of address classification and not a property of the response policy."
+    },
+    {
+      "id": "baseline-detects-everything",
+      "severity": "info",
+      "summary": "The baseline detected every synthetic incident, so its disadvantage here is cost and latency rather than blindness.",
+      "cause": "The generated scenarios are loud: they contain high-level Wazuh alerts and addresses on the threat-intel feed, which a severity threshold catches by construction.",
+      "consequence": "Do not read these streams as evidence that Heimdall finds attacks a rule engine misses. They measure alert volume, latency and effort. A low-and-slow scenario would be needed to test detection coverage."
+    },
+    {
+      "id": "benign-stream-false-alarms-are-configured",
+      "severity": "info",
+      "summary": "The Heimdall arm opened 2-12 cases on the attack-free stream, against none for the baseline.",
+      "cause": "Those are the stand-in triage oracle's configured false-alarm rate landing on background events, not a measured property of the reasoning path. The baseline scores zero here because no benign event in the generated noise crosses a severity threshold or matches a static rule.",
+      "consequence": "Read this row as a check that the harness measures false alarms at all. It says nothing about Heimdall's real false-alarm rate; use --triage-replay with a recording of a live run for that."
+    }
+  ]
+}
