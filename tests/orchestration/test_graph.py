@@ -176,7 +176,9 @@ def test_graph_runs_all_seven_nodes_in_the_declared_order(alert):
 
 
 def test_node_sequence_matches_the_acceptance_criteria():
-    assert NODE_SEQUENCE == ("ingest", "enrich", "detect", "explain", "reason", "forensics", "report")
+    assert NODE_SEQUENCE == (
+        "ingest", "enrich", "detect", "explain", "reason", "forensics", "respond", "report",
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -253,7 +255,12 @@ def test_confident_benign_alert_reaches_report_without_running_forensics(alert):
     runner, _ = make_runner(triager=StubTriager(triage(TriageVerdict.BENIGN, 0.97)), disk_client=disk)
     state = runner.run(alert, disk_image_path="/evidence/lab.E01")
 
-    assert [t["node"] for t in state["timings"]] == ["ingest", "enrich", "detect", "explain", "reason", "report"]
+    # `respond` is on both branches by design, so the guarantee that every
+    # escalation passes the gate comes from the graph's shape rather than from
+    # the routing function. It skips itself on a benign verdict.
+    assert [t["node"] for t in state["timings"]] == [
+        "ingest", "enrich", "detect", "explain", "reason", "respond", "report",
+    ]
     assert "forensics" not in state
     assert disk.calls == 0, "forensics ran despite a confident benign verdict"
     assert state["report"]["alert_id"] == "alert-001"

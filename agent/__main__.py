@@ -409,6 +409,25 @@ def _build_nodes(settings, alert_store):  # type: ignore[no-untyped-def]
     )
 
 
+def _analyst_identity() -> str:
+    """Who an approval is attributed to.
+
+    The audit trail has to name a person, so this prefers an explicitly
+    configured identity and falls back to the OS user. It is attribution for a
+    local console, not authentication -- authenticating an external approver is
+    the integration work in TG#6.
+    """
+    import getpass
+
+    configured = os.environ.get("HEIMDALL_ANALYST")
+    if configured:
+        return configured
+    try:
+        return getpass.getuser()
+    except Exception:  # pragma: no cover - getuser is reliable on Linux
+        return "analyst"
+
+
 # ---------------------------------------------------------------------------
 # Main loop
 # ---------------------------------------------------------------------------
@@ -469,6 +488,25 @@ def main() -> None:
     alert_store = AlertStore(dsn=settings.postgres_dsn or "sqlite:///alerts.db")
     
     nodes = _build_nodes(settings, alert_store)
+
+    # Response layer (issues #116, #117). Built here rather than inside
+    # _build_nodes so the REPL can reach the gate directly for `pending`,
+    # `approve` and `audit` without going through the graph.
+    approval_gate = None
+    try:
+        from src.response import ApprovalGate, ApprovalStore, AuditLog, ResponseExecutor
+        from src.response.allowlist import AssetAllowlist
+
+        approval_gate = ApprovalGate(
+            executor=ResponseExecutor(allowlist=AssetAllowlist.from_settings(settings)),
+            store=ApprovalStore(),
+            audit=AuditLog(),
+            timeout_seconds=int(os.environ.get("APPROVAL_TIMEOUT_SECONDS", "900")),
+        )
+        nodes.approval_gate = approval_gate
+        log.info("response layer ready (approval timeout=%ss)", approval_gate.timeout_seconds)
+    except Exception as exc:
+        log.warning("response layer unavailable: %s: %s", type(exc).__name__, exc)
 
     from src.wazuh.client import AlertFileReader
     reader: AlertFileReader | None = None
@@ -606,6 +644,10 @@ def main() -> None:
                     console.print("  [cyan]investigate <alert_id>[/cyan] - Run the investigation graph for a specific alert")
                     console.print("      [dim]--memory <path>[/dim]    - Also analyse a memory image with Volatility 3")
                     console.print("      [dim]--disk <path>[/dim]      - Also analyse a disk image (.E01/.raw/.dd/.img)")
+                    console.print("  [cyan]pending[/cyan]               - Actions waiting for your approval")
+                    console.print("  [cyan]approve <id> [reason][/cyan]  - Approve and execute a pending action")
+                    console.print("  [cyan]reject <id> [reason][/cyan]   - Refuse a pending action")
+                    console.print("  [cyan]audit [alert_id][/cyan]       - Decision trail; 'audit verify' checks the chain")
                     console.print("  [cyan]quit[/cyan]                  - Exit the agent")
                     console.print()
                     console.print("[bold]Or just ask in plain English:[/bold]")
@@ -668,6 +710,67 @@ def main() -> None:
                         except Exception as exc:
                             console.print(f"[red]Failed to ingest from {source}: {exc}[/red]")
                 
+                elif cmd == "pending":
+                    if approval_gate is None:
+                        console.print("[yellow]No response layer configured.[/yellow]")
+                        continue
+                    from src.response import summarise_pending
+
+                    for line in summarise_pending(approval_gate.pending()):
+                        console.print(line)
+
+                elif cmd in ("approve", "reject"):
+                    if approval_gate is None:
+                        console.print("[yellow]No response layer configured.[/yellow]")
+                        continue
+                    if len(parts) < 2:
+                        console.print(f"[red]Usage: {cmd} <request_id> [reason][/red]")
+                        continue
+                    request = approval_gate.resolve(parts[1])
+                    if request is None:
+                        console.print(f"[red]No pending request matching {parts[1]!r}[/red]")
+                        continue
+                    reason = " ".join(parts[2:]) or None
+                    try:
+                        if cmd == "approve":
+                            outcome = approval_gate.approve(request.id, actor=_analyst_identity(), reason=reason)
+                            if outcome.request.status.value == "expired":
+                                console.print(
+                                    f"[yellow]{request.id} expired before it was approved; "
+                                    f"nothing was executed.[/yellow]"
+                                )
+                            else:
+                                status = outcome.result.status.value if outcome.result else "unknown"
+                                console.print(
+                                    f"[green]Approved[/green] {request.action.value} {request.target} "
+                                    f"[dim]-> {status}[/dim]"
+                                )
+                        else:
+                            approval_gate.reject(request.id, actor=_analyst_identity(), reason=reason)
+                            console.print(
+                                f"[yellow]Rejected[/yellow] {request.action.value} {request.target}"
+                                + (f" [dim]({reason})[/dim]" if reason else "")
+                            )
+                    except Exception as exc:
+                        console.print(f"[red]{exc}[/red]")
+
+                elif cmd == "audit":
+                    if approval_gate is None:
+                        console.print("[yellow]No response layer configured.[/yellow]")
+                        continue
+                    if len(parts) > 1 and parts[1] == "verify":
+                        verification = approval_gate.audit.verify()
+                        style = "green" if verification.ok else "bold red"
+                        console.print(f"[{style}]{verification.summary()}[/{style}]")
+                        continue
+                    alert_filter = parts[1] if len(parts) > 1 else None
+                    console.print("[bold]Decision trail:[/bold]")
+                    for line in approval_gate.audit.render(alert_id=alert_filter):
+                        console.print(line)
+                    verification = approval_gate.audit.verify()
+                    if not verification.ok:
+                        console.print(f"[bold red]{verification.summary()}[/bold red]")
+
                 elif cmd == "investigate":
                     try:
                         alert_id, memory_image, disk_image = parse_investigate_args(parts)
