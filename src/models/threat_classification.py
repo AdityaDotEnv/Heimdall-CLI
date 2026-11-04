@@ -8,10 +8,16 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Literal, Optional
 
+from src.models.mitre import MitreMapping
 from pydantic import BaseModel, Field
 
 
 MappingStatusLiteral = Literal["mapped", "partial", "unsupported"]
+
+
+def _empty_mitre() -> MitreMapping:
+    """Default: nothing claimed, and the reason stated."""
+    return MitreMapping(reason="no ATT&CK mapping attempted")
 
 
 class ModelFamily(str, Enum):
@@ -85,6 +91,15 @@ class ThreatClassification(BaseModel):
 
     false_positive_likelihood: float | None = Field(
         default=None, ge=0.0, le=1.0, description="Estimated likelihood this is a false positive, if computed"
+    )
+
+    mitre: "MitreMapping" = Field(
+        default_factory=lambda: _empty_mitre(),
+        description=(
+            "ATT&CK mapping for this classification. Carries a basis, so an "
+            "empty mapping distinguishes 'benign, nothing applies' from "
+            "'detected, but not attributable to a technique'."
+        ),
     )
 
     feature_attributions: list[FeatureAttribution] = Field(

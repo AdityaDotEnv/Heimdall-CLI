@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
 
+from src.models.mitre import MitreMapping
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
 
@@ -118,6 +119,27 @@ class ForensicReport(BaseModel):
     recommendations: list[str] = Field(
         default_factory=list, description="Concrete remediation steps an analyst should take next"
     )
+
+    mitre: "MitreMapping" = Field(
+        default_factory=lambda: MitreMapping(reason="no ATT&CK mapping attempted"),
+        description=(
+            "ATT&CK coverage for the whole incident, merged from the alert's "
+            "own tags, the detector classification and the validated triage "
+            "citations."
+        ),
+    )
+
+    def kill_chain(self) -> list[str]:
+        """The incident's tactics in kill-chain order, ready to print.
+
+        Ordering by the kill chain rather than by when each detector fired is
+        what makes this readable as an attack narrative: an analyst sees
+        initial access before exfiltration even if the exfiltration alert
+        arrived first.
+        """
+        from src.mitre.mapping import kill_chain_summary
+
+        return kill_chain_summary(self.mitre.tactics)
     confidence_score: float = Field(
         default=0.0,
         ge=0.0,
