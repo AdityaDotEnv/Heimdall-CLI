@@ -18,6 +18,7 @@ from .conflict import (
 )
 from .forensic_report import PHASE_ORDER, AttackPhase, ForensicReport, IOC, InvestigationStatus, TimelineEvent
 from .llm_response import LLMResponse, ReasoningStep, ToolCall
+from .mitre import MappingBasis, MitreMapping
 from .network_flow import NetworkFlow, Protocol
 from .threat_classification import (
     ExplanationProvenance,
@@ -61,6 +62,8 @@ __all__ = [
     "ActionResult",
     "ActionStatus",
     "ActionType",
+    "MappingBasis",
+    "MitreMapping",
     "Alert",
     "Severity",
     "AntaresResult",
