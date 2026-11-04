@@ -26,6 +26,7 @@ import shutil
 import sys
 import time
 from collections.abc import Sequence
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
 
@@ -415,24 +416,99 @@ def _build_nodes(settings, alert_store):  # type: ignore[no-untyped-def]
 #: limit that could not be raised, so the table looked emptier than it was.
 ALERTS_DEFAULT_LIMIT = 20
 
+#: Printed in every argument error, so a mistake shows the whole surface.
+ALERTS_USAGE = (
+    "alerts [count|all] [--severity c,h] [--source wazuh] [--host h] "
+    "[--user u] [--source-ip ip] [--rule id] [--since 1h] [--offset n]"
+)
 
-def _query_alerts(store, args: Sequence[str]):
-    """Build and run an `alerts` query from REPL arguments.
 
-    Accepts `alerts`, `alerts <count>`, `alerts all`, and `--offset <n>`.
-    Raises ValueError with a usable message rather than guessing at a
-    malformed argument -- silently falling back to the default is how a
-    mistyped count becomes "the database only has 20 alerts".
+#: Suffixes accepted by `--since`, in seconds. An analyst types "1h", not
+#: "3600", and certainly not an ISO timestamp.
+_DURATION_UNITS: dict[str, int] = {
+    "s": 1, "sec": 1, "secs": 1,
+    "m": 60, "min": 60, "mins": 60,
+    "h": 3600, "hr": 3600, "hrs": 3600,
+    "d": 86400, "day": 86400, "days": 86400,
+    "w": 604800, "week": 604800, "weeks": 604800,
+}
+
+
+def parse_duration(raw: str) -> timedelta:
+    """Turn "1h", "30m", "7d" into a timedelta.
+
+    Rejects anything it does not understand rather than guessing a unit. A
+    `--since 30` that silently meant 30 seconds when the operator meant
+    minutes is a filter that quietly returns nothing.
+    """
+    text = raw.strip().lower()
+    if not text:
+        raise ValueError("--since needs a duration, e.g. 1h, 30m, 7d")
+
+    digits = "".join(c for c in text if c.isdigit())
+    unit = text[len(digits):].strip()
+    if not digits:
+        raise ValueError(f"--since expects a number and a unit, e.g. 1h; got {raw!r}")
+    if not unit:
+        raise ValueError(
+            f"--since needs a unit on {raw!r}: one of "
+            f"{', '.join(sorted(set(_DURATION_UNITS)))}"
+        )
+    if unit not in _DURATION_UNITS:
+        raise ValueError(
+            f"unknown duration unit {unit!r} in {raw!r}; use one of "
+            f"{', '.join(sorted(set(_DURATION_UNITS)))}"
+        )
+    return timedelta(seconds=int(digits) * _DURATION_UNITS[unit])
+
+
+#: Flags that take a value, mapped to the AlertQuery field they set.
+_ALERT_VALUE_FLAGS: dict[str, str] = {
+    "--severity": "severity",
+    "--source": "source",
+    "--host": "host",
+    "--user": "user",
+    "--source-ip": "source_ip",
+    "--rule": "rule_id",
+}
+
+
+def parse_alerts_args(args: Sequence[str], *, now: datetime | None = None):
+    """Parse `alerts` arguments into (AlertQuery, limit, offset).
+
+    Returns the limit as None for `all`. Every unrecognised token raises with
+    the usage, because a filter that was silently dropped reads as "there are
+    no matching alerts" -- which is the same symptom as the bug in #153.
     """
     from src.wazuh.storage import AlertQuery
 
     limit: int | None = ALERTS_DEFAULT_LIMIT
     offset = 0
+    fields: dict[str, object] = {}
 
     remaining = list(args)
     while remaining:
         token = remaining.pop(0)
-        if token in ("--offset", "-o"):
+        lowered = token.lower()
+
+        if lowered in _ALERT_VALUE_FLAGS:
+            if not remaining:
+                raise ValueError(f"{lowered} needs a value, e.g. alerts {lowered} <value>")
+            value = remaining.pop(0)
+            field = _ALERT_VALUE_FLAGS[lowered]
+            if field == "severity":
+                # Several severities are useful in one go: an analyst wants
+                # "critical and high", not two commands.
+                fields[field] = [part for part in value.replace(" ", "").split(",") if part]
+            else:
+                fields[field] = value
+
+        elif lowered == "--since":
+            if not remaining:
+                raise ValueError("--since needs a duration, e.g. alerts --since 1h")
+            fields["since"] = (now or datetime.now(timezone.utc)) - parse_duration(remaining.pop(0))
+
+        elif lowered in ("--offset", "-o"):
             if not remaining:
                 raise ValueError("--offset needs a number, e.g. alerts 50 --offset 50")
             raw = remaining.pop(0)
@@ -442,22 +518,32 @@ def _query_alerts(store, args: Sequence[str]):
                 raise ValueError(f"--offset expects a number, got {raw!r}") from None
             if offset < 0:
                 raise ValueError("--offset must not be negative")
-        elif token in ("all", "--all"):
+
+        elif lowered in ("all", "--all"):
             limit = None
+
         elif token.startswith("-"):
-            raise ValueError(f"unknown option {token!r}. Usage: alerts [count|all] [--offset n]")
+            raise ValueError(
+                f"unknown option {token!r}. Usage: {ALERTS_USAGE}"
+            )
+
         else:
             try:
                 limit = int(token)
             except ValueError:
                 raise ValueError(
-                    f"expected a count or 'all', got {token!r}. "
-                    "Usage: alerts [count|all] [--offset n]"
+                    f"expected a count or 'all', got {token!r}. Usage: {ALERTS_USAGE}"
                 ) from None
             if limit < 1:
                 raise ValueError("count must be at least 1")
 
-    return store.page(AlertQuery(), limit=limit, offset=offset)
+    return AlertQuery(**fields), limit, offset
+
+
+def _query_alerts(store, args: Sequence[str], *, now: datetime | None = None):
+    """Build and run an `alerts` query from REPL arguments."""
+    query, limit, offset = parse_alerts_args(args, now=now)
+    return store.page(query, limit=limit, offset=offset)
 
 
 def _render_alerts(page) -> None:
@@ -714,6 +800,23 @@ def main() -> None:
         except Exception as exc:
             log.warning("SOC analyst unavailable: %s: %s", type(exc).__name__, exc)
 
+        from agent.repl_commands import build_command_registry
+        from src.cli.commands import CommandContext, CommandError
+
+        command_registry = build_command_registry()
+        context = CommandContext(
+            console=console,
+            settings=settings,
+            alert_store=alert_store,
+            nodes=nodes,
+            pipeline=pipeline,
+            approval_gate=approval_gate,
+            investigations=investigations,
+            soc_agent=soc_agent,
+            registry=command_registry,
+            runner=runner,
+        )
+
         try:
             while True:
                 try:
@@ -728,220 +831,53 @@ def main() -> None:
                 parts = cmd_line.split()
                 cmd = parts[0].lower()
                 
-                if cmd in ("quit", "exit"):
+                # Commands are data (issue #154). The registry owns dispatch
+                # and generates `help`, so the two cannot disagree about what
+                # exists. Anything it does not own is a question for the SOC
+                # analyst, which is how plain English keeps working.
+                try:
+                    handled = command_registry.dispatch(cmd, context, parts[1:])
+                except CommandError as exc:
+                    console.print(f"[red]{exc}[/red]")
+                    continue
+                except Exception as exc:  # noqa: BLE001
+                    log.exception("command %s failed", cmd)
+                    console.print(f"[red]{cmd} failed: {type(exc).__name__}: {exc}[/red]")
+                    continue
+
+                if context.should_exit:
                     if pipeline is not None:
                         pipeline.stop()
                     break
-                
-                elif cmd == "help":
-                    console.print("[bold]Available commands:[/bold]")
-                    console.print("  [cyan]help[/cyan]                  - Show this help message")
-                    console.print("  [cyan]alerts [count][/cyan]        - Recent alerts; 'alerts all' for every row")
-                    console.print("      [dim]--offset <n>[/dim]       - Skip n rows, for paging through large tables")
-                    console.print("  [cyan]status[/cyan]                - Show agent status")
-                    console.print("  [cyan]ingest <file|mock>[/cyan]    - Manually ingest alerts (continuous polling runs automatically)")
-                    console.print("  [cyan]investigate <alert_id>[/cyan] - Run the investigation graph for a specific alert")
-                    console.print("      [dim]--memory <path>[/dim]    - Also analyse a memory image with Volatility 3")
-                    console.print("      [dim]--disk <path>[/dim]      - Also analyse a disk image (.E01/.raw/.dd/.img)")
-                    console.print("  [cyan]pending[/cyan]               - Actions waiting for your approval")
-                    console.print("  [cyan]approve <id> [reason][/cyan]  - Approve and execute a pending action")
-                    console.print("  [cyan]reject <id> [reason][/cyan]   - Refuse a pending action")
-                    console.print("  [cyan]audit [alert_id][/cyan]       - Decision trail; 'audit verify' checks the chain")
-                    console.print("  [cyan]quit[/cyan]                  - Exit the agent")
-                    console.print()
-                    console.print("[bold]Or just ask in plain English:[/bold]")
-                    console.print("  [dim]what happened with the latest high severity alert?[/dim]")
-                    console.print("  [dim]investigate it[/dim]")
-                    console.print("  [dim]why was it classified as malicious?[/dim]")
-                    console.print("  [dim]show me the current health of Heimdall[/dim]")
-                
-                elif cmd == "alerts":
-                    try:
-                        page = _query_alerts(alert_store, parts[1:])
-                    except (ValueError, StorageError) as exc:
-                        console.print(f"[red]{exc}[/red]")
-                        continue
-                    _render_alerts(page)
 
-                elif cmd == "status":
-                    console.print("[bold]Agent Status:[/bold]")
-                    console.print(f"  Ollama: {settings.ollama_host}")
-                    console.print(f"  Wazuh URL: {settings.wazuh_api_url}")
-                    backend = alert_store.describe_backend()
-                    if "error" in backend:
-                        console.print(f"  [red]Alert database: {backend['error']}[/red]")
-                    else:
-                        console.print(
-                            f"  Alerts in DB: {backend['alert_count']} "
-                            f"[dim]({backend['dialect']}: {backend.get('database') or backend['dsn']})[/dim]"
-                        )
-                    console.print(f"  Threat intel: {'enabled' if nodes.enrichment_agent.available else 'disabled'}")
-                    if pipeline is None:
-                        console.print("  [bold]Ingestion:[/bold] not running (manual 'ingest' only)")
-                    else:
-                        st = pipeline.status()
-                        state = "running" if st["running"] else "stopped"
-                        console.print(f"  [bold]Ingestion:[/bold] {state} (every {st['poll_interval_seconds']:g}s)")
-                        console.print(f"    Polls: {st['polls']}  Read: {st['alerts_read']}  New: {st['alerts_new']}  Duplicates: {st['duplicates']}")
-                        console.print(f"    Throughput: {st['alerts_per_minute']} alerts/min")
-                        console.print(f"    Queue depth: {st['queue_depth']}  Investigated: {st['investigated']}  Failed: {st['investigation_failures']}")
-                        if st["dropped_queue_full"]:
-                            console.print(f"    [yellow]Dropped (queue full): {st['dropped_queue_full']}[/yellow]")
-                        if st["last_poll_at"]:
-                            console.print(f"    Last poll: {st['last_poll_at']}")
-                        if st["last_error"]:
-                            console.print(f"    [yellow]Last error: {st['last_error']}[/yellow]")
-                
-                elif cmd == "ingest":
-                    if len(parts) < 2:
-                        console.print("[red]Usage: ingest <file|mock>[/red]")
-                        continue
-                    source = parts[1]
-                    if source == "mock":
-                        from src.models.alert import Severity
-                        from datetime import datetime, timezone
-                        import uuid
-                        alert = Alert(
-                            id=str(uuid.uuid4()),
-                            ts=datetime.now(timezone.utc),
-                            severity=Severity.HIGH,
-                            rule_id="1000",
-                            rule_description="Mock Interactive Alert",
-                            source_ip="192.168.1.100"
-                        )
-                        alert_store.save_all([alert])
-                        console.print(f"[green]Ingested mock alert {alert.id}[/green]")
-                    else:
-                        from src.wazuh.client import AlertFileReader
-                        try:
-                            tmp_reader = AlertFileReader(source)
-                            raw = tmp_reader.read_new_alerts()
-                            if raw:
-                                inserted = alert_store.save_all(raw)
-                                console.print(f"[green]Ingested {inserted} alerts from {source}[/green]")
-                            else:
-                                console.print(f"[yellow]No new alerts found in {source}[/yellow]")
-                        except Exception as exc:
-                            console.print(f"[red]Failed to ingest from {source}: {exc}[/red]")
-                
-                elif cmd == "pending":
-                    if approval_gate is None:
-                        console.print("[yellow]No response layer configured.[/yellow]")
-                        continue
-                    from src.response import summarise_pending
+                if handled:
+                    continue
 
-                    for line in summarise_pending(approval_gate.pending()):
+                # Not a command. A near miss on a real one is corrected rather
+                # than sent to a model, which would answer a question nobody
+                # asked and spend an inference doing it.
+                hints = command_registry.unknown_lines(cmd)
+                if hints:
+                    for line in hints:
                         console.print(line)
+                    continue
 
-                elif cmd in ("approve", "reject"):
-                    if approval_gate is None:
-                        console.print("[yellow]No response layer configured.[/yellow]")
-                        continue
-                    if len(parts) < 2:
-                        console.print(f"[red]Usage: {cmd} <request_id> [reason][/red]")
-                        continue
-                    request = approval_gate.resolve(parts[1])
-                    if request is None:
-                        console.print(f"[red]No pending request matching {parts[1]!r}[/red]")
-                        continue
-                    reason = " ".join(parts[2:]) or None
-                    try:
-                        if cmd == "approve":
-                            outcome = approval_gate.approve(request.id, actor=_analyst_identity(), reason=reason)
-                            if outcome.request.status.value == "expired":
-                                console.print(
-                                    f"[yellow]{request.id} expired before it was approved; "
-                                    f"nothing was executed.[/yellow]"
-                                )
-                            else:
-                                status = outcome.result.status.value if outcome.result else "unknown"
-                                console.print(
-                                    f"[green]Approved[/green] {request.action.value} {request.target} "
-                                    f"[dim]-> {status}[/dim]"
-                                )
-                        else:
-                            approval_gate.reject(request.id, actor=_analyst_identity(), reason=reason)
-                            console.print(
-                                f"[yellow]Rejected[/yellow] {request.action.value} {request.target}"
-                                + (f" [dim]({reason})[/dim]" if reason else "")
-                            )
-                    except Exception as exc:
-                        console.print(f"[red]{exc}[/red]")
-
-                elif cmd == "audit":
-                    if approval_gate is None:
-                        console.print("[yellow]No response layer configured.[/yellow]")
-                        continue
-                    if len(parts) > 1 and parts[1] == "verify":
-                        verification = approval_gate.audit.verify()
-                        style = "green" if verification.ok else "bold red"
-                        console.print(f"[{style}]{verification.summary()}[/{style}]")
-                        continue
-                    alert_filter = parts[1] if len(parts) > 1 else None
-                    console.print("[bold]Decision trail:[/bold]")
-                    for line in approval_gate.audit.render(alert_id=alert_filter):
-                        console.print(line)
-                    verification = approval_gate.audit.verify()
-                    if not verification.ok:
-                        console.print(f"[bold red]{verification.summary()}[/bold red]")
-
-                elif cmd == "investigate":
-                    try:
-                        alert_id, memory_image, disk_image = parse_investigate_args(parts)
-                    except ValueError as exc:
-                        console.print(f"[red]{exc}[/red]")
-                        continue
-                    if (memory_image or disk_image) and not nodes.forensics_agent.available:
-                        console.print(
-                            "[yellow]No forensic client is configured; the image will be "
-                            "ignored and the forensics node will report a skip.[/yellow]"
-                        )
-                    record = alert_store.get(alert_id)
-                    if record is None:
-                        console.print(f"[red]Alert {alert_id} not found in database[/red]")
-                        continue
-                    
-                    alert = Alert.model_validate(record.payload)
+                if soc_agent is None or not getattr(soc_agent, "available", False):
                     console.print(
-                        f"\n[cyan]▶ Investigating[/cyan] alert [bold]{alert.id}[/bold] "
-                        f"[dim]({alert.severity.value}"
-                        + (f", {alert.rule_description}" if alert.rule_description else "")
-                        + ")[/dim]"
+                        f"[red]Unknown command '{cmd}'.[/red] "
+                        "[dim]Natural language needs the SOC analyst model; "
+                        "type 'help' for commands.[/dim]"
                     )
-
-                    try:
-                        import uuid
-                        run_id = f"inv-{alert.id}-{uuid.uuid4().hex[:8]}"
-                        state = runner.run(
-                            alert,
-                            investigation_id=run_id,
-                            memory_image_path=memory_image,
-                            disk_image_path=disk_image,
-                        )
-                        _render_report(state, alert.id)
-                    except Exception as exc:
-                        log.error("Investigation failed for alert %s: %s", alert.id, exc)
-                        console.print(f"[red]Investigation error:[/red] {exc}")
-                
-                else:
-                    # Anything that is not an explicit command is a question for
-                    # the SOC analyst. Commands and natural language coexist.
-                    if soc_agent is None or not soc_agent.available:
-                        console.print(
-                            f"[red]Unknown command '{cmd}'.[/red] "
-                            "[dim]Natural language needs the SOC analyst model; "
-                            "type 'help' for commands.[/dim]"
-                        )
-                        continue
-                    try:
-                        with console.status("[dim]thinking…[/dim]", spinner="dots"):
-                            reply = soc_agent.ask(cmd_line)
-                    except Exception as exc:
-                        console.print(f"[red]SOC analyst error:[/red] {exc}")
-                        continue
-                    if reply.tool_calls:
-                        console.print(f"[dim]  → {', '.join(reply.tool_calls)}[/dim]")
-                    console.print(f"\n[bold cyan]Heimdall:[/bold cyan]\n{reply.text}\n")
+                    continue
+                try:
+                    with console.status("[dim]thinking…[/dim]", spinner="dots"):
+                        reply = soc_agent.ask(cmd_line)
+                except Exception as exc:
+                    console.print(f"[red]SOC analyst error:[/red] {exc}")
+                    continue
+                if reply.tool_calls:
+                    console.print(f"[dim]  → {', '.join(reply.tool_calls)}[/dim]")
+                console.print(f"\n[bold cyan]Heimdall:[/bold cyan]\n{reply.text}\n")
 
         except EOFError:
             console.print("\n[dim]Shutdown signal received (EOF). Exiting…[/dim]")
