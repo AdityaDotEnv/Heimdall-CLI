@@ -42,6 +42,7 @@ from src.detection.cnn_detector import CNNDetector
 from src.detection.feature_extraction import N_FEATURES
 from src.detection.lstm_detector import LSTMDetector
 from src.detection.sequence import WINDOW_SIZE
+from src.api.approvals import router as approvals_router
 from src.models import Alert, NetworkFlow
 
 from .schemas import (
@@ -183,6 +184,14 @@ _TAGS = [
         "name": "observability",
         "description": "Health and metrics endpoints for operational monitoring.",
     },
+    {
+        "name": "approvals",
+        "description": (
+            "Inbound approval decisions from an external system such as a SOAR "
+            "(issue #121). Authenticated by bearer token; disabled entirely when "
+            "APPROVAL_API_TOKEN is unset."
+        ),
+    },
 ]
 
 app = FastAPI(
@@ -203,6 +212,12 @@ app = FastAPI(
     redoc_url="/redoc",
     openapi_url="/openapi.json",
 )
+
+# The SOAR-facing approval endpoints share this service rather than running
+# their own, so a deployment configures one port and one TLS certificate
+# (issue #121, TG#6). The router refuses everything until APPROVAL_API_TOKEN
+# is set, so mounting it here does not open anything by default.
+app.include_router(approvals_router)
 
 
 # --------------------------------------------------------------------------- #

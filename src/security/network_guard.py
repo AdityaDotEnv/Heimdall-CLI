@@ -93,6 +93,17 @@ def _host_from_address(address) -> Optional[str]:
     return None
 
 
+def is_private_or_loopback(host: str) -> bool:
+    """Public form of the guard's private-range test.
+
+    Exposed for callers that must make the same judgement *before* attempting
+    a connection -- the outbound webhook publisher refuses a destination the
+    guard would block, so the refusal carries a useful message instead of
+    surfacing as a socket error from inside a publish (issue #121).
+    """
+    return _is_private_or_loopback(host)
+
+
 class NetworkGuard:
     """Blocks any outbound socket connection whose destination isn't
     private/loopback or on the explicit allowlist, for the duration of a
