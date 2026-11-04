@@ -27,7 +27,52 @@ _MITRE = {
     "policy_violation": {"tactic": ["Defense Evasion"], "id": ["T1562"], "technique": ["Impair Defenses"]},
     "dns_tunnel":       {"tactic": ["Command and Control"], "id": ["T1071.004"], "technique": ["DNS"]},
     "auth_success":     {"tactic": ["Initial Access"], "id": ["T1078"], "technique": ["Valid Accounts"]},
+    # Phishing-led credential compromise (issue #118).
+    "phishing_link":    {"tactic": ["Initial Access"], "id": ["T1566.002"], "technique": ["Spearphishing Link"]},
+    "phishing_attach":  {"tactic": ["Initial Access"], "id": ["T1566.001"], "technique": ["Spearphishing Attachment"]},
+    "cred_harvest":     {"tactic": ["Credential Access"], "id": ["T1056.003"], "technique": ["Web Portal Capture"]},
+    "valid_accounts":   {"tactic": ["Defense Evasion"], "id": ["T1078"], "technique": ["Valid Accounts"]},
+    "remote_smb":       {"tactic": ["Lateral Movement"], "id": ["T1021.002"], "technique": ["SMB/Windows Admin Shares"]},
+    "archive_staged":   {"tactic": ["Collection"], "id": ["T1560.001"], "technique": ["Archive via Utility"]},
 }
+
+
+# ── Ground truth ────────────────────────────────────────────────────────────
+
+#: Key carrying evaluation labels. Underscore-prefixed because it is *not*
+#: part of the Wazuh alert schema -- a consumer reading these as SIEM fields
+#: would be reading the answer sheet, which is exactly what an evaluation
+#: harness must not do by accident.
+GROUND_TRUTH_KEY = "_ground_truth"
+
+
+def label(
+    event: dict[str, Any],
+    *,
+    malicious: bool,
+    stage: str,
+    scenario: str,
+    note: str = "",
+) -> dict[str, Any]:
+    """Attach an evaluation label to `event` and return it.
+
+    `stage` is the attack stage for a malicious event, or the reason a benign
+    one exists -- "benign-lookalike" marks the events that are *meant* to look
+    suspicious and must not trigger containment. Scoring a detector against
+    this set is how false alarms get measured rather than assumed.
+    """
+    event[GROUND_TRUTH_KEY] = {
+        "malicious": malicious,
+        "stage": stage,
+        "scenario": scenario,
+        **({"note": note} if note else {}),
+    }
+    return event
+
+
+def strip_ground_truth(event: dict[str, Any]) -> dict[str, Any]:
+    """A copy of `event` without its label, for feeding a detector fairly."""
+    return {k: v for k, v in event.items() if k != GROUND_TRUTH_KEY}
 
 
 def _base_alert(
