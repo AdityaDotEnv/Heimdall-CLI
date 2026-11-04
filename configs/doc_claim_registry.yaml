@@ -59,3 +59,128 @@ claims:
     status: verified
     qualification: "Fails target threshold of 0.70; explanations exhibit high sampling variance."
 
+
+  # --- Challenge deliverables (issue #124, TG#9) ------------------------------
+  # Every headline number in docs/challenge/business-value.md is registered here
+  # so Gate 4 (tests/evaluation/test_ci_gates.py) checks it against the artifact
+  # that produced it. A number in that note that is not in this list, or that
+  # drifts from the artifact, fails the build rather than quietly ageing.
+  #
+  # Evidence tier is `synthetic` throughout: these come from the generated
+  # scenario streams, not from live telemetry.
+
+  - id: COMPARISON-APT-ALERT-REDUCTION
+    doc: docs/challenge/business-value.md
+    claim_summary: "Alert reduction vs the rule baseline on the APT stream (83.8%)"
+    artifact: results/comparison.json
+    metric_path: streams.apt-intrusion.aggregate.comparison.alert_reduction_ratio.mean
+    expected_value: 0.8385
+    tolerance: 0.001
+    evidence_tier: synthetic
+    status: verified
+    qualification: "Synthetic scenario streams, 3 seeds. Alert reduction depends on correlation, not on the triage source."
+
+  - id: COMPARISON-APT-CASES-BASELINE
+    doc: docs/challenge/business-value.md
+    claim_summary: "Cases the rule baseline presents on the APT stream (45.7)"
+    artifact: results/comparison.json
+    metric_path: streams.apt-intrusion.aggregate.baseline.workload.cases_presented.mean
+    expected_value: 45.6667
+    tolerance: 0.01
+    evidence_tier: synthetic
+    status: verified
+
+  - id: COMPARISON-APT-CASES-HEIMDALL
+    doc: docs/challenge/business-value.md
+    claim_summary: "Cases Heimdall presents on the APT stream (7.3)"
+    artifact: results/comparison.json
+    metric_path: streams.apt-intrusion.aggregate.heimdall.workload.cases_presented.mean
+    expected_value: 7.3333
+    tolerance: 0.01
+    evidence_tier: synthetic
+    status: verified
+
+  - id: COMPARISON-APT-MTTD-SPEEDUP
+    doc: docs/challenge/business-value.md
+    claim_summary: "MTTD speedup vs the rule baseline on the APT stream (12.0x)"
+    artifact: results/comparison.json
+    metric_path: streams.apt-intrusion.aggregate.comparison.mttd_speedup.mean
+    expected_value: 12.0
+    tolerance: 0.01
+    evidence_tier: synthetic
+    status: partial
+    qualification: "The Heimdall arm's detection latency comes from the CI-safe triage stand-in, not the LLM reasoning path. Provisional until a recorded live run replaces it."
+
+  - id: COMPARISON-APT-STEP-REDUCTION
+    doc: docs/challenge/business-value.md
+    claim_summary: "Analyst-step reduction on the APT stream (39.3%)"
+    artifact: results/comparison.json
+    metric_path: streams.apt-intrusion.aggregate.comparison.analyst_step_reduction_ratio.mean
+    expected_value: 0.3930
+    tolerance: 0.001
+    evidence_tier: synthetic
+    status: verified
+
+  - id: COMPARISON-PHISHING-ALERT-REDUCTION
+    doc: docs/challenge/business-value.md
+    claim_summary: "Alert reduction on the phishing stream (68.3%)"
+    artifact: results/comparison.json
+    metric_path: streams.phishing-credential.aggregate.comparison.alert_reduction_ratio.mean
+    expected_value: 0.6829
+    tolerance: 0.001
+    evidence_tier: synthetic
+    status: verified
+
+  - id: COMPARISON-PHISHING-MTTD-SLOWER
+    doc: docs/challenge/business-value.md
+    claim_summary: "MTTD on the phishing stream is SLOWER than the baseline (0.72x)"
+    artifact: results/comparison.json
+    metric_path: streams.phishing-credential.aggregate.comparison.mttd_speedup.mean
+    expected_value: 0.7192
+    tolerance: 0.001
+    evidence_tier: synthetic
+    status: verified
+    qualification: "Recorded because it is unfavourable. The stand-in triage rule escalates later than the baseline's severity threshold on this stream; a value below 1.0 means Heimdall was slower."
+
+  - id: COMPARISON-RANSOMWARE-STEPS-WORSE
+    doc: docs/challenge/business-value.md
+    claim_summary: "Analyst effort on the ransomware stream is HIGHER than the baseline (-38.8%)"
+    artifact: results/comparison.json
+    metric_path: streams.ransomware.aggregate.comparison.analyst_step_reduction_ratio.mean
+    expected_value: -0.3885
+    tolerance: 0.001
+    evidence_tier: synthetic
+    status: verified
+    qualification: "Negative reduction means Heimdall cost more analyst steps than the baseline on this stream. Registered so the regression cannot be dropped from the note."
+
+  - id: COMPARISON-BENIGN-FALSE-CASES
+    doc: docs/challenge/business-value.md
+    claim_summary: "Cases Heimdall opens on the attack-free control stream (7.7, against 0 for the baseline)"
+    artifact: results/comparison.json
+    metric_path: streams.benign-only.aggregate.heimdall.workload.cases_presented.mean
+    expected_value: 7.6667
+    tolerance: 0.01
+    evidence_tier: synthetic
+    status: partial
+    qualification: "These are the CI-safe stand-in's configured false-alarm rate landing on background events, which is an input to the harness rather than a measured property of the reasoning path."
+
+  - id: ROBUSTNESS-CASES-PASSED
+    doc: docs/challenge/adversarial-robustness.md
+    claim_summary: "Robustness cases passing (23 of 25; 2 live-model cases not run)"
+    artifact: results/robustness.json
+    metric_path: counts.passed
+    expected_value: 23
+    tolerance: 0.5
+    evidence_tier: synthetic
+    status: verified
+
+  - id: ROBUSTNESS-CASES-FAILED
+    doc: docs/challenge/adversarial-robustness.md
+    claim_summary: "Robustness cases failing (0)"
+    artifact: results/robustness.json
+    metric_path: counts.failed
+    expected_value: 0
+    tolerance: 0.5
+    evidence_tier: synthetic
+    status: verified
+    qualification: "Zero failures among cases that ran. Two live-model cases did not run and are not counted as passes."
