@@ -258,6 +258,102 @@ At every stage, intermediate outputs are persisted. An analyst can inspect not j
 
 ---
 
+## Integration points — SIEM, SOAR, EDR
+
+*Issue #121 (TG#6). Full payload schemas and configuration: `docs/integrations.md`.*
+
+Heimdall is not a destination. It sits between a SIEM and the people who act on
+it, which gives it four edges — two inbound, two outbound.
+
+```
+          ┌──────────────────────────── SIEM / EDR ────────────────────────────┐
+          │  Wazuh manager                                                     │
+          │    • alerts.json            ──(1) alerts in ──┐                    │
+          │    • agent telemetry                          │                    │
+          │    • osquery / journalctl                     │                    │
+          │                                               │                    │
+          │  Wazuh agents  ◀──(4) active response out ────┼────┐               │
+          └───────────────────────────────────────────────┼────┼───────────────┘
+                                                          │    │
+                                                          ▼    │
+   ┌──────────────────────────────── Heimdall ─────────────────┼───────────────┐
+   │                                                            │              │
+   │  AlertFileReader ─▶ detection (CNN/LSTM) ─▶ XAI ─▶ LLM triage              │
+   │       (1)                                            │                    │
+   │                                                      ▼                    │
+   │                                            recommend_actions()            │
+   │                                                      │                    │
+   │                                                      ▼                    │
+   │                                              ApprovalGate                 │
+   │                                              ├─ LOW tier ─▶ execute ──────┘
+   │                                              │              (4)           │
+   │                                              └─ HIGH tier ─▶ wait          │
+   │                                                      │                    │
+   │                                     ┌────────────────┴──────────┐         │
+   │                                     ▼                           ▼         │
+   │                            AuditLog (hash-chained)      WebhookPublisher  │
+   │                                                                 │ (2)     │
+   │                            ApprovalGate.approve() ◀─────┐       │         │
+   │                                      ▲                  │ (3)   │         │
+   └──────────────────────────────────────┼──────────────────┼───────┼─────────┘
+                                          │                  │       ▼
+          ┌───────────────────────────────┼──────────────────┼──────────────────┐
+          │  SOAR (Shuffle / TheHive / n8n, on-premises)     │                  │
+          │                                                  │                  │
+          │  (2) incident.detected      ◀─── signed JSON ────┘                  │
+          │      approval.requested                                             │
+          │                                                                     │
+          │  (3) POST /approvals/{id}/decision ──── bearer token ───────────────┘
+          └─────────────────────────────────────────────────────────────────────┘
+```
+
+| Edge | Direction | Mechanism | Module |
+|---|---|---|---|
+| (1) SIEM in | Wazuh → Heimdall | `alerts.json` tail, inode + hash rotation detection | `src/wazuh/client.py` |
+| (2) SOAR out | Heimdall → SOAR | HTTP POST, JSON envelope, HMAC-SHA256 signed | `src/integrations/webhook.py` |
+| (3) Approval in | SOAR → Heimdall | `POST /approvals/{request_id}/decision`, bearer token | `src/api/approvals.py` |
+| (4) EDR out | Heimdall → Wazuh agents | `PUT /active-response` on the manager | `src/response/backend.py` |
+
+**(1) SIEM and EDR telemetry in.** Unchanged from Layer 1. Alerts are read from
+the manager's `alerts.json` rather than the REST API, which does not expose
+alert data; agent telemetry from osquery and journalctl arrives the same way.
+
+**(2) Incident and approval events out.** `WebhookPublisher` emits
+`incident.detected` and `approval.requested` as a generic signed JSON envelope.
+Three properties are enforced rather than documented: it refuses to publish
+without a signing secret, it refuses a destination outside the private-network
+boundary, and a delivery failure is reported rather than raised — a SOAR being
+down is not a reason to stop containing an intrusion. The raw SIEM document
+(`full_log`) is deliberately excluded from the payload.
+
+**(3) Approval decisions in.** The approval gate assumes a human at a terminal;
+this is the path for one working inside a SOAR instead. Bearer token, compared
+in constant time, against `APPROVAL_API_TOKEN`. An unset token means the
+endpoint accepts nothing — the default posture of an unconfigured deployment is
+that the door is shut. The deciding actor is required and recorded, because
+"approved by api" does not answer "who isolated that host".
+
+**(4) Active response out.** `WazuhActiveResponseBackend` implements the same
+`ResponseBackend` interface as `SimulatedBackend`, so it is a drop-in rather
+than a separate path. It routes each verb to the agent that should act —
+`isolate_host` to the agent registered under that hostname, `block_ip` to the
+configured firewall agent, `disable_account` to the configured directory agent —
+and **refuses rather than guessing** when that agent is unknown or
+unconfigured.
+
+Two limitations stated plainly. Wazuh's active-response API is fire and forget:
+a success means the manager queued the command, not that the host is off the
+network, so idempotency is answered from local containment state rather than
+from the remote system. And host isolation has no bundled Wazuh script, so
+`heimdall-isolate` must be added to the manager's `ossec.conf` by a deployment
+that wants it; an unmapped verb is refused.
+
+Every outbound call here is subject to `NetworkGuard` (`src/security`). Wazuh
+and an on-premises SOAR are private-network destinations, which the guard
+allows; nothing in this layer adds an internet destination.
+
+---
+
 ## Key design decisions
 
 | Decision | Rationale |
@@ -269,7 +365,9 @@ At every stage, intermediate outputs are persisted. An analyst can inspect not j
 | Separate `AntaresClient` from `LLMClient` | Antares uses a multi-turn chat-template + tool-call loop; the shape does not fit `LLMClient.generate()` |
 | Third model role for hallucination guard | Antares is narrow-purpose (CWE localisation); it cannot produce a triage arbitration verdict |
 | SQLite checkpoint for LangGraph | Zero-config durability in persistent user state directory (`~/.local/state/heimdall/` or `%LOCALAPPDATA%\heimdall\`, overridable via `CHECKPOINT_DB_PATH`); interrupted investigations resume across reboots |
-| No active response capability | Automated remediation in a security context requires a validation level beyond this project's scope |
+| Containment is proposed by the system and approved by a human | Automated remediation in a security context needs a validation level this project does not claim. Risk-tiered approval (issues #116, #117) is the compromise: the system proposes with justification, LOW-tier actions may run under policy, and anything that can cause an outage waits for a person. Every decision is recorded in a hash-chained log. |
+| `SimulatedBackend` is the default containment backend everywhere | A demo, a test or a CI run must not be able to change a real firewall. Touching a real system requires explicitly configuring `WazuhActiveResponseBackend` (issue #121). |
+| A SOAR is treated as on-premises, not as a third party | Integrating one does not widen `ALLOWED_EXTERNAL_HOSTS`, which stays the three threat-intel providers. Incident data stays inside the network boundary, consistent with local-only LLM inference. |
 
 ---
 
@@ -284,3 +382,5 @@ At every stage, intermediate outputs are persisted. An analyst can inspect not j
 | Forensic investigation | `src/forensics`, `disk_forensics.py` | ✅ Complete (M5) |
 | Orchestration | `src/orchestration` | ✅ Complete (M6) |
 | NLI / terminal interface | `src/cli`, `src/soc_agent`, `agent/` | ✅ Complete |
+| Response and approval | `src/response`, `src/models/response_action.py` | ✅ Complete (#116, #117) |
+| Integration adapters | `src/integrations`, `src/api/approvals.py`, `WazuhActiveResponseBackend` | ✅ Complete (#121). The Wazuh backend is tested against a mocked manager, not a live one. |
