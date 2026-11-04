@@ -53,6 +53,10 @@ class ApprovalStatus(str, Enum):
 class AuditEvent(str, Enum):
     """What happened. One per audit record."""
 
+    #: An incident was detected. Carries no action: it is the timestamp an
+    #: evaluation harness measures detection latency from (issue #119), and
+    #: the first thing a reviewer wants when asking when we knew.
+    DETECTED = "detected"
     RECOMMENDED = "recommended"  # the system proposed an action
     APPROVAL_REQUESTED = "approval_requested"  # it needs a human
     AUTO_APPROVED = "auto_approved"  # policy allowed it without asking
