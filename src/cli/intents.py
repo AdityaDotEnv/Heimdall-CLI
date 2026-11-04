@@ -30,6 +30,10 @@ class Intent(str, Enum):
     LIST_ALERTS = "list_alerts"
     RUN_FORENSICS = "run_forensics"
     SUMMARISE_REPORT = "summarise_report"
+    LIST_PENDING = "list_pending"
+    APPROVE_ACTION = "approve_action"
+    REJECT_ACTION = "reject_action"
+    SHOW_AUDIT = "show_audit"
     UNKNOWN = "unknown"
 
 
@@ -60,6 +64,28 @@ _SIGNALS: dict[Intent, tuple[tuple[str, float], ...]] = {
         ("brief me", 3.0), ("overview", 2.0), ("what happened", 2.5),
         ("write up", 2.5), ("the report", 2.0), ("findings", 2.0),
         ("recap", 2.5), ("conclusion", 2.0),
+    ),
+    # Response-gate intents (issue #117). "waiting for approval" and friends
+    # score high because an analyst asking this is asking a precise question.
+    Intent.LIST_PENDING: (
+        ("pending approval", 4.0), ("waiting for approval", 4.0), ("needs approval", 4.0),
+        ("awaiting approval", 4.0), ("pending actions", 3.5), ("what needs my", 3.0),
+        ("anything to approve", 3.5), ("approval queue", 3.5), ("pending", 2.0),
+    ),
+    Intent.APPROVE_ACTION: (
+        ("approve", 3.0), ("go ahead with", 3.0), ("authorise", 3.0), ("authorize", 3.0),
+        ("yes do it", 3.0), ("confirm the action", 3.5), ("allow the", 2.5),
+        ("sign off", 3.0),
+    ),
+    Intent.REJECT_ACTION: (
+        ("reject", 3.0), ("deny", 3.0), ("do not", 2.5), ("don't isolate", 3.5),
+        ("cancel the action", 3.5), ("refuse", 3.0), ("decline", 3.0),
+        ("not approved", 3.0),
+    ),
+    Intent.SHOW_AUDIT: (
+        ("audit", 2.5), ("audit trail", 4.0), ("decision log", 3.5),
+        ("who approved", 4.0), ("who rejected", 4.0), ("decision history", 3.5),
+        ("what was decided", 3.5),
     ),
 }
 
