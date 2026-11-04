@@ -13,7 +13,9 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from .events import (
+    GROUND_TRUTH_KEY,
     _base_alert,
+    label,
     brute_force,
     data_exfiltration,
     dns_tunneling,
@@ -31,6 +33,27 @@ class ScenarioResult:
     description: str
     events: list[dict]
     attack_phases: list[str]
+
+    @property
+    def labels(self) -> list[dict]:
+        """Ground truth per event, in the same order, for an evaluator.
+
+        Emitted as a separate view rather than only inline so a harness can
+        score a detector on the events and compare against this afterwards,
+        instead of reading the answer out of the input it is scoring.
+        """
+        return [
+            {"index": index, "id": event.get("id"), **event.get(GROUND_TRUTH_KEY, {})}
+            for index, event in enumerate(self.events)
+        ]
+
+    @property
+    def malicious_count(self) -> int:
+        return sum(1 for e in self.events if e.get(GROUND_TRUTH_KEY, {}).get("malicious"))
+
+    @property
+    def benign_count(self) -> int:
+        return len(self.events) - self.malicious_count
 
 
 def scenario_apt_intrusion(net: EnterpriseNetwork, rng: random.Random) -> ScenarioResult:
@@ -246,6 +269,183 @@ def scenario_supply_chain(net: EnterpriseNetwork, rng: random.Random) -> Scenari
     )
 
 
+
+def scenario_phishing_credential_compromise(
+    net: EnterpriseNetwork, rng: random.Random
+) -> ScenarioResult:
+    """Phishing -> credential harvest -> impossible travel -> lateral -> exfil.
+
+    The chain the challenge asks for, and the one that chains naturally into
+    lateral movement: a user clicks a link, their password is captured, and
+    the attacker logs in as them from somewhere the user has never been.
+
+    Benign lookalikes are mixed in deliberately. A detector that fires on
+    "login from a new country" alone will flag the sales rep in Singapore, and
+    one that fires on "email with a link" will flag the marketing newsletter.
+    Those events are labelled benign, and an evaluation that never includes
+    them cannot measure a false-alarm rate at all -- it can only report how
+    often the system agrees with itself.
+    """
+    SCENARIO = "phishing-credential"
+    now = datetime.now(timezone.utc)
+    events: list[dict] = []
+
+    victim = net.random_user(role_filter="employee")
+    victim_host = net.random_host(HostRole.LAPTOP)
+    mail_server = net.random_host(HostRole.MAIL_SERVER)
+    attacker = net.random_external(malicious=True)
+    phish_domain = f"sso-{victim.department.lower().replace(' ', '')}-verify.example"
+
+    # ── Benign lookalike 1: a real marketing email, also with a link ────────
+    events.append(label(_base_alert(
+        host=mail_server,
+        rule_id="87701", rule_level=3,
+        rule_desc="Inbound email with external link delivered",
+        data={"srcip": net.random_external(malicious=False).ip,
+              "dstuser": victim.username, "url": "https://news.vendor.example/q4-webinar"},
+        full_log=f"postfix: delivered to={victim.username} subject='Q4 product webinar'",
+        decoder_name="postfix", location="/var/log/maillog", ts=now,
+    ), malicious=False, stage="benign-lookalike", scenario=SCENARIO,
+        note="legitimate newsletter; has an external link but no credential prompt"))
+    now += timedelta(seconds=rng.randint(30, 180))
+
+    # ── Stage 1: phishing email delivered, link opened ──────────────────────
+    events.append(label(_base_alert(
+        host=mail_server,
+        rule_id="87702", rule_level=8,
+        rule_desc=f"Inbound email from newly-registered domain delivered to {victim.username}",
+        mitre_key="phishing_link",
+        data={"srcip": attacker.ip, "dstuser": victim.username,
+              "url": f"https://{phish_domain}/login"},
+        full_log=(f"postfix: delivered to={victim.username} from=it-support@{phish_domain} "
+                  f"subject='Action required: mailbox quota exceeded'"),
+        decoder_name="postfix", location="/var/log/maillog", ts=now,
+    ), malicious=True, stage="initial-access", scenario=SCENARIO))
+    now += timedelta(seconds=rng.randint(60, 600))
+
+    events.append(label(_base_alert(
+        host=victim_host,
+        rule_id="87703", rule_level=9,
+        rule_desc=f"User browsed to a newly-registered credential-prompt domain: {phish_domain}",
+        mitre_key="phishing_link",
+        data={"srcip": victim_host.ip, "dstip": attacker.ip,
+              "dstuser": victim.username, "url": f"https://{phish_domain}/login"},
+        full_log=f'proxy: {victim.username} GET https://{phish_domain}/login 200 "Mozilla/5.0"',
+        decoder_name="squid", location="/var/log/squid/access.log", ts=now,
+    ), malicious=True, stage="initial-access", scenario=SCENARIO))
+    now += timedelta(seconds=rng.randint(20, 120))
+
+    # ── Stage 2: credentials posted to the attacker's page ──────────────────
+    events.append(label(_base_alert(
+        host=victim_host,
+        rule_id="87704", rule_level=12,
+        rule_desc=f"Credential submission to an untrusted host by {victim.username}",
+        mitre_key="cred_harvest",
+        data={"srcip": victim_host.ip, "dstip": attacker.ip, "dstuser": victim.username,
+              "url": f"https://{phish_domain}/login"},
+        full_log=f"proxy: {victim.username} POST https://{phish_domain}/login 302 len=184",
+        decoder_name="squid", location="/var/log/squid/access.log", ts=now,
+    ), malicious=True, stage="credential-access", scenario=SCENARIO))
+    now += timedelta(minutes=rng.randint(4, 25))
+
+    # ── Benign lookalike 2: a genuine trip, logging in from abroad ──────────
+    traveller = net.random_user(role_filter="employee")
+    auth_server = net.random_host(HostRole.AUTH_SERVER)
+    events.append(label(_base_alert(
+        host=auth_server,
+        rule_id="5501", rule_level=3,
+        rule_desc=f"Authentication success from a new country for {traveller.username}",
+        data={"srcip": "203.0.113.200", "dstip": auth_server.ip, "dstuser": traveller.username,
+              "geo_country": "SG"},
+        full_log=f"sshd: Accepted publickey for {traveller.username} from 203.0.113.200",
+        decoder_name="sshd", location="/var/log/auth.log", ts=now,
+    ), malicious=False, stage="benign-lookalike", scenario=SCENARIO,
+        note="approved travel; new geography but key-based auth and no preceding phish"))
+    now += timedelta(seconds=rng.randint(60, 300))
+
+    # ── Stage 3: attacker signs in as the victim, impossible travel ─────────
+    events.append(label(_base_alert(
+        host=auth_server,
+        rule_id="5715", rule_level=10,
+        rule_desc=(f"Impossible travel: {victim.username} authenticated from {attacker.ip} "
+                   f"minutes after a session in the corporate network"),
+        mitre_key="valid_accounts",
+        data={"srcip": attacker.ip, "dstip": auth_server.ip, "dstuser": victim.username,
+              "geo_country": "RU"},
+        full_log=f"sshd: Accepted password for {victim.username} from {attacker.ip} port 52341",
+        decoder_name="sshd", location="/var/log/auth.log", ts=now,
+    ), malicious=True, stage="initial-access", scenario=SCENARIO))
+    now += timedelta(minutes=rng.randint(1, 8))
+
+    # ── Benign lookalike 3: a routine password reset ────────────────────────
+    events.append(label(_base_alert(
+        host=auth_server,
+        rule_id="5503", rule_level=3,
+        rule_desc=f"Password changed via self-service portal for {traveller.username}",
+        data={"srcip": net.random_host(HostRole.WORKSTATION).ip,
+              "dstuser": traveller.username},
+        full_log=f"passwd: password changed for {traveller.username}",
+        decoder_name="pam", location="/var/log/auth.log", ts=now,
+    ), malicious=False, stage="benign-lookalike", scenario=SCENARIO,
+        note="scheduled 90-day rotation; credential event with no attacker context"))
+    now += timedelta(seconds=rng.randint(30, 200))
+
+    # ── Stage 4: privilege use, then lateral movement to a file server ──────
+    events.append(label(_base_alert(
+        host=auth_server,
+        rule_id="5402", rule_level=7,
+        rule_desc=f"Privileged command executed by {victim.username} outside working hours",
+        mitre_key="priv_escalation",
+        data={"srcip": attacker.ip, "dstuser": victim.username},
+        full_log=f"sudo: {victim.username} : TTY=pts/1 ; COMMAND=/usr/bin/net group \"Domain Admins\"",
+        decoder_name="sudo", location="/var/log/auth.log", ts=now,
+    ), malicious=True, stage="privilege-escalation", scenario=SCENARIO))
+    now += timedelta(minutes=rng.randint(1, 10))
+
+    file_server = net.random_host(HostRole.FILE_SERVER)
+    events.append(label(_base_alert(
+        host=file_server,
+        rule_id="18152", rule_level=10,
+        rule_desc=f"SMB session to {file_server.hostname} using {victim.username} from an unusual source",
+        mitre_key="remote_smb",
+        data={"srcip": attacker.ip, "dstip": file_server.ip, "dstuser": victim.username},
+        full_log=f"smbd: session setup user={victim.username} client={attacker.ip} share=finance",
+        decoder_name="smbd", location="/var/log/samba/log.smbd", ts=now,
+    ), malicious=True, stage="lateral-movement", scenario=SCENARIO))
+    now += timedelta(minutes=rng.randint(2, 15))
+
+    # ── Stage 5: staging, then exfiltration to a known-bad endpoint ─────────
+    events.append(label(_base_alert(
+        host=file_server,
+        rule_id="87705", rule_level=11,
+        rule_desc="Large archive created in a temporary directory then removed",
+        mitre_key="archive_staged",
+        data={"srcip": attacker.ip, "dstuser": victim.username, "file": "/tmp/_fin_q4.zip"},
+        full_log="auditd: zip -r /tmp/_fin_q4.zip /srv/finance/records ; rm /tmp/_fin_q4.zip",
+        decoder_name="auditd", location="/var/log/audit/audit.log", ts=now,
+    ), malicious=True, stage="collection", scenario=SCENARIO))
+    now += timedelta(seconds=rng.randint(30, 240))
+
+    events.extend(
+        label(event, malicious=True, stage="exfiltration", scenario=SCENARIO)
+        for event in data_exfiltration(net, rng, ts=now)
+    )
+
+    return ScenarioResult(
+        name="phishing-credential",
+        description=(
+            "Phishing-led credential compromise: link delivered and opened, credentials "
+            "harvested, impossible-travel login, privilege use, lateral movement to a file "
+            "server, staging and exfiltration -- mixed with benign lookalikes"
+        ),
+        events=events,
+        attack_phases=[
+            "initial-access", "credential-access", "privilege-escalation",
+            "lateral-movement", "collection", "exfiltration",
+        ],
+    )
+
+
 # ── Registry ────────────────────────────────────────────────────────────────
 
 SCENARIOS: dict[str, Callable[[EnterpriseNetwork, random.Random], ScenarioResult]] = {
@@ -253,4 +453,5 @@ SCENARIOS: dict[str, Callable[[EnterpriseNetwork, random.Random], ScenarioResult
     "ransomware": scenario_ransomware,
     "insider-threat": scenario_insider_threat,
     "supply-chain": scenario_supply_chain,
+    "phishing-credential": scenario_phishing_credential_compromise,
 }
