@@ -83,11 +83,30 @@ def default_handlers() -> dict[Intent, Handler]:
         target = match.entities.get("alert_id", "the latest investigation")
         return f"[summarise_report] would summarise the report for {target} (no report wired)."
 
+    def pending(match: IntentMatch, _: Conversation) -> str:
+        return "[list_pending] would list actions waiting for approval (no response gate wired)."
+
+    def approve(match: IntentMatch, _: Conversation) -> str:
+        target = match.entities.get("request_id", "the pending action")
+        return f"[approve_action] would approve {target} (no response gate wired)."
+
+    def reject(match: IntentMatch, _: Conversation) -> str:
+        target = match.entities.get("request_id", "the pending action")
+        return f"[reject_action] would reject {target} (no response gate wired)."
+
+    def audit(match: IntentMatch, _: Conversation) -> str:
+        target = match.entities.get("alert_id", "this case")
+        return f"[show_audit] would show the decision trail for {target} (no audit log wired)."
+
     return {
         Intent.EXPLAIN_ALERT: explain,
         Intent.LIST_ALERTS: listing,
         Intent.RUN_FORENSICS: forensics,
         Intent.SUMMARISE_REPORT: summarise,
+        Intent.LIST_PENDING: pending,
+        Intent.APPROVE_ACTION: approve,
+        Intent.REJECT_ACTION: reject,
+        Intent.SHOW_AUDIT: audit,
     }
 
 

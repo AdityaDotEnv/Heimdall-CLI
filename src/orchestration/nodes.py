@@ -99,6 +99,33 @@ def skipped(detail: str) -> NodeResult:
     return {"__skipped__": True, "__detail__": detail}
 
 
+class _DecisionView:
+    """Attribute access over the triage decision dict held in graph state.
+
+    `recommend_actions` reads `final_verdict`, `confidence` and `needs_review`
+    as attributes because it is also called with a real TriageDecision. The
+    graph stores state as plain dicts so LangGraph can checkpoint it, so this
+    bridges the two without either side having to know about the other.
+    """
+
+    __slots__ = ("_data",)
+
+    def __init__(self, data: dict[str, Any]) -> None:
+        self._data = data
+
+    @property
+    def final_verdict(self) -> Any:
+        return self._data.get("final_verdict")
+
+    @property
+    def confidence(self) -> float:
+        return float(self._data.get("confidence") or 0.0)
+
+    @property
+    def needs_review(self) -> bool:
+        return bool(self._data.get("needs_review"))
+
+
 class InvestigationNodes:
     """Holds the collaborators the nodes call, so the graph itself stays pure.
 
@@ -122,6 +149,7 @@ class InvestigationNodes:
         hallucination_guard: Any = None,
         detection_service: Any = None,
         ti_client: Any = None,
+        approval_gate: Any = None,
         volatility_plugins: Sequence[str] = ("pslist", "netscan", "malfind", "modscan"),
     ) -> None:
         self.alert_store = alert_store
@@ -153,6 +181,10 @@ class InvestigationNodes:
             volatility_plugins=self.volatility_plugins,
         )
         self.reporting_agent = ReportingAgent(report_generator=report_generator)
+        # Optional: without a gate the respond node skips, so an
+        # investigation still completes on a deployment that has not
+        # enabled the response layer.
+        self.approval_gate = approval_gate
 
     # --- ingest ----------------------------------------------------------- #
 
@@ -428,6 +460,71 @@ class InvestigationNodes:
         if problems:
             result["errors"] = [f"forensics: {problem}" for problem in problems]
         return result
+
+    # --- respond ---------------------------------------------------------- #
+
+    @timed_node("respond")
+    def respond(self, state: InvestigationState) -> NodeResult:
+        """Propose containment, and run only what policy permits.
+
+        Sits after forensics so a recommendation is made on the full evidence,
+        and before report so the report can state what was contained. Nothing
+        here executes a HIGH-risk action: those become pending approvals and
+        the investigation finishes without waiting on a human, because
+        blocking the graph on a console that may be unattended would stall
+        every later alert behind it.
+        """
+        if self.approval_gate is None:
+            return skipped("no response layer configured")
+
+        decision = state.get("triage_decision")
+        if not decision:
+            return skipped("no triage decision to act on")
+
+        from src.response.recommend import recommend_actions
+
+        alert = state["alert"]
+        conflict = state.get("conflict") or {}
+        guard_status = conflict.get("status")
+
+        recommendations = recommend_actions(
+            alert,
+            _DecisionView(decision),
+            guard_flagged=bool(conflict.get("hallucinated_iocs")) or guard_status == "conflict",
+        )
+        if not recommendations:
+            return skipped(f"no containment warranted for verdict={decision.get('final_verdict')}")
+
+        executed: list[dict[str, Any]] = []
+        pending: list[dict[str, Any]] = []
+        for recommendation in recommendations:
+            outcome = self.approval_gate.submit(
+                recommendation,
+                investigation_id=state.get("investigation_id"),
+                alert_id=alert.get("id"),
+                verdict=decision.get("final_verdict"),
+                confidence=decision.get("confidence"),
+                guard_status=guard_status,
+                alert_summary=alert.get("rule_description"),
+            )
+            entry = {
+                "request_id": outcome.request.id,
+                "action": recommendation.action.value,
+                "target": recommendation.target,
+                "risk_tier": recommendation.risk_tier.value,
+                "rationale": recommendation.rationale,
+            }
+            if outcome.awaiting_approval:
+                pending.append(entry)
+            else:
+                entry["status"] = outcome.result.status.value if outcome.result else "unknown"
+                executed.append(entry)
+
+        detail = f"executed={len(executed)} awaiting_approval={len(pending)}"
+        return {
+            "response": {"executed": executed, "pending_approval": pending},
+            "__detail__": detail,
+        }
 
     # --- report ----------------------------------------------------------- #
 
