@@ -44,6 +44,10 @@ CANONICAL: list[tuple[str, Intent]] = [
     ("list the alerts from today", Intent.LIST_ALERTS),
     ("run forensics on /evidence/lab.E01", Intent.RUN_FORENSICS),
     ("summarise the report for alert-001", Intent.SUMMARISE_REPORT),
+    ("what is waiting for approval?", Intent.LIST_PENDING),
+    ("approve apr-40b4575dd9", Intent.APPROVE_ACTION),
+    ("reject that action, it is a known pen test", Intent.REJECT_ACTION),
+    ("who approved isolating web-01?", Intent.SHOW_AUDIT),
     ("what is the weather in London", Intent.UNKNOWN),
 ]
 

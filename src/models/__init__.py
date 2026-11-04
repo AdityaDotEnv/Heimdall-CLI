@@ -27,6 +27,20 @@ from .threat_classification import (
     ModelFamily,
     ThreatClassification,
 )
+from .approval import (
+    ApprovalRequest,
+    ApprovalStatus,
+    AuditEvent,
+    AuditRecord,
+)
+from .response_action import (
+    ActionResult,
+    ActionStatus,
+    ActionType,
+    RecommendedAction,
+    RiskTier,
+    ip_risk_tier,
+)
 from .threat_intel import IndicatorType, SourceResult, ThreatIntelResult, Verdict
 from .trend_alert import (
     EntityVolume,
@@ -38,6 +52,16 @@ from .trend_alert import (
 from .triage_result import ExtractedIOC, TriageResult, TriageVerdict
 
 __all__ = [
+    "ApprovalRequest",
+    "ApprovalStatus",
+    "AuditEvent",
+    "AuditRecord",
+    "ip_risk_tier",
+    "RiskTier",
+    "RecommendedAction",
+    "ActionResult",
+    "ActionStatus",
+    "ActionType",
     "MappingBasis",
     "MitreMapping",
     "Alert",
