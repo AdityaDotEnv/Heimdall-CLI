@@ -121,6 +121,76 @@ class WazuhClient:
         resp.raise_for_status()
         return resp.json()
 
+    def resolve_agent_id(self, hostname: str) -> Optional[str]:
+        """The agent id the manager knows `hostname` by, or None.
+
+        Active response is addressed to agent ids, while a containment target
+        is a hostname from an alert. A target the manager does not know must
+        return None rather than a guess: sending a firewall command to the
+        wrong agent is the failure this whole layer exists to avoid.
+        """
+        resp = self._request("GET", "/agents", params={"name": hostname})
+        for item in (resp.json().get("data", {}) or {}).get("affected_items", []) or []:
+            if str(item.get("name", "")).lower() == hostname.lower():
+                return str(item.get("id"))
+        return None
+
+    def send_active_response(
+        self,
+        *,
+        agent_id: str,
+        command: str,
+        arguments: Optional[list[str]] = None,
+        alert: Optional[dict[str, Any]] = None,
+    ) -> dict[str, Any]:
+        """Run an active-response command on one agent.
+
+        Wraps ``PUT /active-response``. The manager queues the command for the
+        agent and answers with what it accepted, not with what the agent did --
+        so a 200 here means "the manager took it", never "the host is now
+        isolated". Callers that need the stronger claim have to verify
+        separately; see ``WazuhActiveResponseBackend``.
+        """
+        body: dict[str, Any] = {"command": command, "arguments": list(arguments or [])}
+        if alert is not None:
+            body["alert"] = alert
+        resp = self._request(
+            "PUT", "/active-response", params={"agents_list": agent_id}, json=body
+        )
+        return resp.json()
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: Optional[dict[str, Any]] = None,
+        json: Optional[dict[str, Any]] = None,
+    ) -> "requests.Response":
+        """An authenticated call that retries once on an expired token.
+
+        The manager's tokens expire, and the only way to find out is a 401 on a
+        call you meant to make. Re-authenticating and retrying once keeps that
+        from surfacing as a spurious failure; a second 401 is a real one.
+        """
+        def send() -> "requests.Response":
+            return self.session.request(
+                method,
+                f"{self.base_url}{path}",
+                headers=self._auth_headers(),
+                params=params,
+                json=json,
+                verify=self.verify_tls,
+                timeout=self.timeout,
+            )
+
+        resp = send()
+        if resp.status_code == 401:
+            self._authenticate()
+            resp = send()
+        resp.raise_for_status()
+        return resp
+
     @staticmethod
     def _to_alert(raw: dict[str, Any]) -> Alert:
         """Map a raw Wazuh JSON alert (from alerts.json) into our normalised

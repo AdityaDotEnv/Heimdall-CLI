@@ -181,6 +181,27 @@ class Settings(BaseSettings):
         default=120.0, alias="NETWORK_FLOW_IDLE_TIMEOUT_SECONDS"
     )
 
+    # --- SIEM / SOAR / EDR integration (issue #121, TG#6) ---
+    #: Opt-in, and off by default on purpose: a misconfigured deployment must
+    #: not be one setting away from sending firewall commands to real agents.
+    wazuh_active_response_enabled: bool = Field(
+        default=False, alias="WAZUH_ACTIVE_RESPONSE_ENABLED"
+    )
+    wazuh_active_response_timeout: float = Field(
+        default=15.0, alias="WAZUH_ACTIVE_RESPONSE_TIMEOUT"
+    )
+    #: Where incident and approval-request events are published for a SOAR.
+    #: Empty disables publishing entirely.
+    soar_webhook_url: str = Field(default="", alias="SOAR_WEBHOOK_URL")
+    #: HMAC-SHA256 signing secret for outbound webhooks. Publishing refuses to
+    #: run unsigned rather than sending unauthenticated incident data.
+    soar_webhook_secret: str = Field(default="", alias="SOAR_WEBHOOK_SECRET")
+    soar_webhook_timeout: float = Field(default=5.0, alias="SOAR_WEBHOOK_TIMEOUT")
+    #: Bearer token for the inbound approval endpoint. Empty means the endpoint
+    #: refuses every request, which is the correct default for an unconfigured
+    #: deployment: no token, no remote approvals.
+    approval_api_token: str = Field(default="", alias="APPROVAL_API_TOKEN")
+
     @classmethod
     def settings_customise_sources(
         cls,
