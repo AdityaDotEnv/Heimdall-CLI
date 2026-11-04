@@ -219,6 +219,51 @@ Terminal REPL built on `prompt_toolkit` (input) and `Rich` (output). Routes reco
 
 Design is constrained by DESIGN.md: fixed semantic colour palette, no raw JSON in output, no stack traces surfaced to the analyst, LLM responses buffered and shown complete (no streaming tokens).
 
+### Layer 8 — Response and approval
+
+**Modules:** `src/response/`, `src/models/response_action.py`
+
+Turns a verdict into containment, under a policy that keeps a human on anything
+with a blast radius (issues #116, #117).
+
+- **`recommend_actions`** maps a verdict to proposed containment. Only
+  `escalate` proposes anything; targets are read from structured alert fields,
+  never from model prose, so a prompt-injected "block 10.0.0.1" has nothing to
+  attach to.
+- **Risk tiers** decide who may authorise. LOW (blocking an external address,
+  any rollback) may run under policy; HIGH (isolating a host, disabling an
+  account, blocking an internal address) always waits for a named human. A
+  low-confidence or guard-flagged verdict requires approval *even at LOW tier*.
+- **`AssetAllowlist`** refuses protected targets outright — domain controllers,
+  the machine Heimdall runs on, loopback ranges, break-glass accounts —
+  regardless of verdict or approval.
+- **`ApprovalGate`** is the only path to execution. It checks for an approval in
+  the append-only audit log rather than in the request object, so a caller
+  holding a mutated request cannot get past it. Unanswered requests expire and
+  do not run.
+- **`AuditLog`** is append-only and hash-chained: each record's hash covers the
+  previous record's, so editing or removing one invalidates the rest.
+  Tamper-*evident*, not tamper-proof.
+- **`ResponseBackend`** is the seam to a real system. `SimulatedBackend` is the
+  default everywhere and touches nothing outside a local database.
+
+### Layer 9 — Evaluation and robustness
+
+**Modules:** `src/baseline/`, `src/evaluation/`
+
+The layer that decides whether any of the above is worth deploying.
+
+- **`src/baseline/rules.py`** is a deliberately ordinary rule-based SOC baseline
+  to measure against (issue #119). It imports nothing from the detection or
+  reasoning layers, enforced by a test.
+- **`src/evaluation/comparison.py`** replays identical labelled streams through
+  the baseline and Heimdall, recording each step to the real hash-chained audit
+  log and recomputing every latency by reading that log back.
+- **`src/evaluation/robustness_cases.py`** holds 25 adversarial and
+  degraded-data cases (issue #122). The same objects are run by
+  `tests/robustness/` and by the report generator, so a report cannot claim a
+  protection the test suite does not exercise.
+
 ---
 
 ## Data flow (end-to-end)
@@ -250,11 +295,34 @@ AlertFileReader ──► TI enrichment ──► Alert{} ──► Postgres (Al
                                      ▼
                                ReportNode ──► results/<inv-id>.json
                                      │
+                                     ├──────────────► NLI renders panels to terminal
                                      ▼
-                          NLI renders panels to terminal
+                           recommend_actions() ──► RecommendedAction[]
+                                     │
+                                     ▼
+                              AssetAllowlist ──► protected? refuse
+                                     │
+                                     ▼
+                               ApprovalGate
+                            ┌────────┴────────┐
+                       LOW tier           HIGH tier
+                     auto-approve      wait for a human
+                            │                 │
+                            └────────┬────────┘
+                                     ▼
+                           ResponseBackend ──► ActionResult{}
+                                     │
+                                     ▼
+                         AuditLog (append-only, hash-chained)
+                                     │
+                                     ▼
+                              rollback on close
 ```
 
 At every stage, intermediate outputs are persisted. An analyst can inspect not just the final verdict but every step that produced it.
+
+Nothing in the response half of that diagram runs without either a policy
+decision or a human one, and both are recorded.
 
 ---
 
@@ -371,7 +439,7 @@ allows; nothing in this layer adds an internet destination.
 
 ---
 
-## Implementation status (as of M6)
+## Implementation status
 
 | Layer | Module | Status |
 |---|---|---|
@@ -384,3 +452,35 @@ allows; nothing in this layer adds an internet destination.
 | NLI / terminal interface | `src/cli`, `src/soc_agent`, `agent/` | ✅ Complete |
 | Response and approval | `src/response`, `src/models/response_action.py` | ✅ Complete (#116, #117) |
 | Integration adapters | `src/integrations`, `src/api/approvals.py`, `WazuhActiveResponseBackend` | ✅ Complete (#121). The Wazuh backend is tested against a mocked manager, not a live one. |
+| MITRE ATT&CK mapping | `src/mitre`, `src/models/mitre.py` | ✅ Complete (#120) |
+| Evaluation harness | `src/baseline`, `src/evaluation/comparison.py` | ✅ Complete (#119). Results are synthetic-data only; the Heimdall arm's detection quality is provisional without a recorded live run. |
+| Robustness suite | `src/evaluation/robustness_cases.py`, `tests/robustness/` | ✅ Complete (#122). 23 of 25 cases pass; the 2 live-model cases have not been run. |
+| Attack scenarios | `scripts/enterprise_event_generator/scenarios.py` | ✅ Complete (#118, #119). All five scenarios carry ground-truth labels. |
+| End-to-end demo | `scripts/run_attack_demo.py`, `docs/demo_script.md` | ✅ Complete (#123), except the screen recording, which is not committed. |
+
+### Not built, and not claimed
+
+Listed so the table above cannot be read as covering them:
+
+| | Status |
+|---|---|
+| Live Wazuh active response | Never exercised against a real manager. Host isolation also needs a `heimdall-isolate` script added to `ossec.conf`; there is no bundled one. |
+| Role-based access control | None. The audit log records who *claimed* to approve an action, not an authenticated identity; the inbound API has one shared token. |
+| Live-model adversarial testing | The two live prompt-injection cases need a reachable Ollama and did not run in the committed results. |
+| Measured LLM cost | Token volume per investigation is not measured, so no cost-per-investigation figure exists. |
+| Gradient-based evasion testing | The evasion cases perturb synthetic feature vectors, not captured attack traffic. |
+| Audit log retention policy | None. |
+
+---
+
+## Challenge deliverables
+
+| Note | File |
+|---|---|
+| Adversarial robustness | `docs/challenge/adversarial-robustness.md` |
+| AI governance | `docs/challenge/ai-governance.md` |
+| Business value | `docs/challenge/business-value.md` |
+
+Supporting evidence: `results/comparison.md` (quantified against a rule-based
+baseline), `results/robustness.md` (25 adversarial cases), `docs/demo_script.md`
+(the five-minute walkthrough), `docs/baseline.md`, `docs/integrations.md`.

@@ -218,14 +218,54 @@ Every quantitative claim in Heimdall-CLI is linked to an authoritative artifact 
 | **XAI SHAP Attribution** | Shipped CIC-IDS2017 Fixtures | Top-10 Jaccard<br/>Faithfulness | **0.35** stability<br/>Faithful under masking | `synthetic` | [`results/xai_eval.json`](results/xai_eval.json) |
 | **XAI LIME Attribution** | Shipped NSL-KDD Windows | Narrative Consistency | **Unvalidated** under realistic masking | `synthetic` | [`docs/xai_evaluation.md`](docs/xai_evaluation.md) |
 | **Triage Production Quality** | Synthetic Incident Labels | SOC Decision Accuracy | **Unvalidated** on live telemetry | `synthetic` | [`results/system_authoritative_report.json`](results/system_authoritative_report.json) |
+| **Alert Reduction vs. Rule Baseline** | Generated APT stream<br/>(3 seeds) | Cases presented to analyst | **45.7 → 7.3**<br/>(**−83.8%**) | `synthetic` | [`results/comparison.json`](results/comparison.json) |
+| **Detection Latency vs. Rule Baseline** | Generated streams<br/>(3 seeds) | MTTD speedup | **12.0×** (APT)<br/>**0.72×** (phishing — *slower*) | `synthetic` | [`results/comparison.json`](results/comparison.json) |
+| **Analyst Effort vs. Rule Baseline** | Generated streams<br/>(3 seeds) | Manual steps per incident | **−39.3%** (APT)<br/>**+38.8%** (ransomware — *worse*) | `synthetic` | [`results/comparison.json`](results/comparison.json) |
+| **Response-Time Improvement** | Generated streams<br/>(3 seeds) | MTTR speedup | **Unsupported** — 1.00× on every stream; the auto-approval path never ran | `synthetic` | [`results/comparison.md`](results/comparison.md) |
+| **Adversarial Robustness** | 25 adversarial & degraded-data cases | Cases passed | **23 passed, 0 failed**<br/>2 live-model cases **not run** | `synthetic` | [`results/robustness.json`](results/robustness.json) |
 
 ### Important Claim Boundaries & Known Limitations
 1. **Benchmark vs. Deployment Scope**: Offline test set accuracy on NSL-KDD and CIC-IDS2017 does not establish temporal generalization onto live production networks.
 2. **Telemetry Schema Gaps**: Real-world Wazuh events do not natively provide all 41 NSL-KDD or 78 CIC-IDS2017 flow attributes. The pipeline safely degrades unmapped alerts to `insufficient_data` rather than fabricating predictions.
 3. **LIME Narrative Caution**: LIME explanations for LSTM sequence windows are experimental and should not be relied upon for mission-critical attribution without independent verification.
-4. **Analyst Workload Savings**: Durations and false-positive reduction estimates are assumption-driven simulations and not human-observed production measurements.
+4. **Analyst Workload Savings**: Durations and false-positive reduction estimates are assumption-driven simulations and not human-observed production measurements. The analyst-hours figures in [`docs/challenge/business-value.md`](docs/challenge/business-value.md) rest on one stated assumption — 240 s to review an incident — and the attack-free control stream shows Heimdall *adding* 0.51 h where the baseline adds none.
+5. **Comparison Scope**: The baseline comparison is **not a uniform win**. Alert reduction holds on every stream containing an attack; detection is slower on the phishing stream, analyst effort is higher on ransomware, and MTTR is at parity because every simulated attacker address falls in a TEST-NET range that `ip_risk_tier` reads as internal, so the risk-tiered auto-approval path never ran.
+6. **Triage Source in Evaluations**: The Heimdall arm's detection-quality figures come from a CI-safe triage stand-in with configured error rates, not the LLM reasoning path, and are labelled `provisional` in the source reports. Alert reduction, correlation and effort structure do not depend on the triage source and are real.
+
+Every headline number in the challenge notes is registered in
+[`configs/doc_claim_registry.yaml`](configs/doc_claim_registry.yaml) and checked
+against its artifact by `tests/evaluation/test_challenge_claims.py`, which — unlike
+the general gate — **fails rather than skips** when an artifact is missing. The
+unfavourable results are registered alongside the favourable ones, so a regression
+cannot be dropped from the notes while the suite stays green.
 
 See the complete [Claim-Evidence Matrix](docs/claim_evidence_matrix.md) and [Release Validation Report](docs/release_validation_report.md).
+
+---
+
+## Project Status — Challenge Milestone
+
+The challenge proof-of-concept work (TG#1–TG#9) is complete. What each piece
+delivers, and where to read the evidence:
+
+| # | Deliverable | Where |
+|---|---|---|
+| TG#1 | Response action module with simulated containment | [`docs/response.md`](docs/response.md) |
+| TG#2 | Human-in-the-loop approval gate and tamper-evident decision log | [`docs/approval_audit.md`](docs/approval_audit.md) |
+| TG#3 | Phishing-led credential compromise scenario | `scripts/enterprise_event_generator/scenarios.py` |
+| TG#4 | Rule baseline and MTTD/MTTR/false-positive harness | [`docs/baseline.md`](docs/baseline.md) · [`results/comparison.md`](results/comparison.md) |
+| TG#5 | MITRE ATT&CK mapping for detections and incidents | `src/mitre/` |
+| TG#6 | SIEM/SOAR/EDR integration adapters | [`docs/integrations.md`](docs/integrations.md) |
+| TG#7 | Adversarial robustness and degraded-data suite | [`results/robustness.md`](results/robustness.md) |
+| TG#8 | End-to-end demo, alert to containment | [`docs/demo_script.md`](docs/demo_script.md) |
+| TG#9 | Architecture, governance and business-value notes | [`docs/challenge/`](docs/challenge/) |
+
+**Not delivered, and not claimed:** no screen recording of the demo is committed
+(the demo saves a replayable transcript instead); the Wazuh active-response
+backend has never been run against a live manager; the two live-model
+prompt-injection cases have not been executed; and token volume per investigation
+is unmeasured, so no cost-per-investigation figure exists. The full list is in
+[`docs/architecture.md`](docs/architecture.md) under "Not built, and not claimed".
 
 ---
 
