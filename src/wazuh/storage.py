@@ -24,8 +24,10 @@ from __future__ import annotations
 
 import json
 import logging
+from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 
 from sqlalchemy import (
     JSON,
@@ -35,11 +37,13 @@ from sqlalchemy import (
     String,
     Text,
     create_engine,
+    func,
     inspect,
     or_,
     select,
     text,
 )
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import DeclarativeBase, Session
 
 from src.models import Alert
@@ -227,13 +231,233 @@ _ADDED_COLUMNS: tuple[tuple[str, str], ...] = (
 )
 
 
+class StorageError(RuntimeError):
+    """A database operation failed.
+
+    Raised instead of letting a raw DBAPI error reach the REPL. An operator
+    needs to know that the *database* is the problem, with the original error
+    attached -- a bare `OperationalError` traceback in a terminal reads as an
+    application crash, and the usual reaction is to assume the alerts are gone
+    (issue #153).
+    """
+
+
+@dataclass(frozen=True)
+class AlertQuery:
+    """What to select. Shared by the CLI and the dashboard API (issue #153).
+
+    One filter object rather than a widening parameter list, so the terminal
+    and a future HTTP endpoint select with the same semantics instead of two
+    implementations that agree until they do not.
+
+    Every field maps to an indexed column, and every one is optional: an empty
+    query means "everything", which is the thing a count has to be able to
+    express.
+    """
+
+    #: One severity, or several. A list is an OR.
+    severity: Optional[str | Sequence[str]] = None
+    source: Optional[str] = None
+    #: Matches either agent_id or agent_name -- either may be what the caller has.
+    host: Optional[str] = None
+    source_ip: Optional[str] = None
+    user: Optional[str] = None
+    rule_id: Optional[str] = None
+    #: Inclusive lower bound and exclusive upper bound on the event timestamp.
+    since: Optional[datetime] = None
+    until: Optional[datetime] = None
+
+    @property
+    def is_empty(self) -> bool:
+        return not any(
+            value is not None
+            for value in (
+                self.severity, self.source, self.host, self.source_ip,
+                self.user, self.rule_id, self.since, self.until,
+            )
+        )
+
+    def describe(self) -> str:
+        """A short human-readable rendering, for headers and error messages."""
+        parts: list[str] = []
+        if self.severity is not None:
+            values = [self.severity] if isinstance(self.severity, str) else list(self.severity)
+            parts.append("severity " + "/".join(str(v) for v in values))
+        if self.source:
+            parts.append(f"source {self.source}")
+        if self.host:
+            parts.append(f"host {self.host}")
+        if self.source_ip:
+            parts.append(f"ip {self.source_ip}")
+        if self.user:
+            parts.append(f"user {self.user}")
+        if self.rule_id:
+            parts.append(f"rule {self.rule_id}")
+        if self.since:
+            parts.append(f"since {self.since.isoformat()}")
+        if self.until:
+            parts.append(f"until {self.until.isoformat()}")
+        return ", ".join(parts) or "no filter"
+
+    def clauses(self) -> list[Any]:
+        """SQL predicates for this query, against indexed columns only."""
+        clauses: list[Any] = []
+        if self.severity is not None:
+            values = [self.severity] if isinstance(self.severity, str) else list(self.severity)
+            normalised = [str(v).strip().lower() for v in values if str(v).strip()]
+            if normalised:
+                clauses.append(AlertRecord.severity.in_(normalised))
+        if self.source:
+            clauses.append(AlertRecord.source == self.source)
+        if self.host:
+            clauses.append(
+                or_(AlertRecord.agent_id == self.host, AlertRecord.agent_name == self.host)
+            )
+        if self.source_ip:
+            clauses.append(AlertRecord.source_ip == self.source_ip)
+        if self.user:
+            clauses.append(AlertRecord.username == self.user)
+        if self.rule_id:
+            clauses.append(AlertRecord.rule_id == str(self.rule_id))
+        # Compared in UTC. A naive bound would be interpreted by the driver in
+        # whatever the session timezone happens to be, which is how a "last
+        # hour" filter silently returns nothing.
+        if self.since is not None:
+            clauses.append(AlertRecord.ts >= _to_utc(self.since))
+        if self.until is not None:
+            clauses.append(AlertRecord.ts < _to_utc(self.until))
+        return clauses
+
+
+#: Columns a caller may sort by, mapped to the model attribute. An allow-list
+#: rather than getattr: the sort key reaches here from a CLI argument and
+#: eventually an HTTP query string.
+SORTABLE_COLUMNS: dict[str, Any] = {
+    "ts": AlertRecord.ts,
+    "ingested_at": AlertRecord.ingested_at,
+    "severity": AlertRecord.severity,
+    "source": AlertRecord.source,
+    "rule_id": AlertRecord.rule_id,
+    "agent_name": AlertRecord.agent_name,
+    "id": AlertRecord.id,
+}
+
+#: Rows returned when a caller does not say. Not a ceiling -- `limit` may be
+#: anything, and `None` means no limit at all. The old `recent()` default of 10
+#: was a display convenience that became an invisible cap (issue #153).
+DEFAULT_PAGE_SIZE = 50
+
+
+@dataclass(frozen=True)
+class AlertPage:
+    """One page of alerts, and enough context to page through the rest.
+
+    ``total`` is the number of rows matching the *filter*, not the number in
+    this page. That distinction is the whole point: a terminal that prints
+    "25 alerts" while the table holds 1,030 is the defect this issue exists to
+    close, and it cannot be stated correctly without carrying the real total
+    alongside the slice.
+    """
+
+    alerts: list[Alert]
+    total: int
+    limit: Optional[int]
+    offset: int
+    query: "AlertQuery"
+
+    def __len__(self) -> int:
+        return len(self.alerts)
+
+    def __iter__(self):
+        return iter(self.alerts)
+
+    @property
+    def has_more(self) -> bool:
+        return (self.offset + len(self.alerts)) < self.total
+
+    @property
+    def next_offset(self) -> Optional[int]:
+        return self.offset + len(self.alerts) if self.has_more else None
+
+    @property
+    def shown_range(self) -> tuple[int, int]:
+        """1-based inclusive range of rows in this page, for a header line."""
+        if not self.alerts:
+            return (0, 0)
+        return (self.offset + 1, self.offset + len(self.alerts))
+
+    def summary(self) -> str:
+        first, last = self.shown_range
+        if not self.alerts:
+            return f"no alerts match ({self.query.describe()}); {self.total} total"
+        return (
+            f"showing {first}-{last} of {self.total} ({self.query.describe()})"
+            + (f"; more available from offset {self.next_offset}" if self.has_more else "")
+        )
+
+
 class AlertStore:
     """Simple repository for persisting and deduplicating Alert objects."""
 
     def __init__(self, dsn: str = "sqlite:///alerts.db") -> None:
         self.engine = create_engine(dsn, future=True)
+        #: Kept for error messages. A wrong database is the first thing to
+        #: check when the table looks emptier than it should (issue #153), and
+        #: the operator cannot check it if we never say which one we opened.
+        self.dsn = dsn
         self._migrate_schema()
         Base.metadata.create_all(self.engine)
+
+    # -- sessions -------------------------------------------------------
+
+    @contextmanager
+    def _session(self):
+        """A session whose database failures arrive as `StorageError`.
+
+        The driver's own exception says "relation does not exist" or
+        "connection refused" with a SQLAlchemy traceback, which in a terminal
+        reads as the application breaking. What an operator needs to know is
+        that the database is the problem and which database it was.
+        """
+        session = Session(self.engine)
+        try:
+            yield session
+        except SQLAlchemyError as exc:
+            raise StorageError(
+                f"alert database query failed against {_redact_dsn(self.dsn)}: "
+                f"{type(exc).__name__}: {exc}"
+            ) from exc
+        finally:
+            session.close()
+
+    def describe_backend(self) -> dict[str, Any]:
+        """Which database is actually being read, and what is in it.
+
+        The original defect in issue #153 -- roughly 1,030 alerts present but
+        not displayed -- is the kind that a connection pointed at the wrong
+        database or schema produces, and that is indistinguishable from "no
+        alerts" unless something reports the target. This is that something.
+        """
+        url = self.engine.url
+        info: dict[str, Any] = {
+            "dialect": url.get_backend_name(),
+            "database": url.database,
+            "host": url.host,
+            "port": url.port,
+            "dsn": _redact_dsn(self.dsn),
+        }
+        try:
+            with self._session() as session:
+                info["alert_count"] = int(
+                    session.execute(select(func.count()).select_from(AlertRecord)).scalar_one()
+                )
+                if url.get_backend_name().startswith("postgres"):
+                    info["current_schema"] = session.execute(text("select current_schema()")).scalar()
+                    info["search_path"] = session.execute(text("show search_path")).scalar()
+                info["tables"] = sorted(inspect(self.engine).get_table_names())
+        except StorageError as exc:
+            info["error"] = str(exc)
+        return info
 
     # -- migration ------------------------------------------------------
 
@@ -351,13 +575,109 @@ class AlertStore:
 
     # -- reads ----------------------------------------------------------
 
-    def count(self) -> int:
-        with Session(self.engine) as session:
-            return session.query(AlertRecord).count()
+    def count(self, query: Optional[AlertQuery] = None) -> int:
+        """How many alerts match `query`, or all of them when it is None.
+
+        Counted in SQL. The obvious alternative -- fetch and call ``len`` --
+        is what makes an application disagree with ``SELECT count(*)``: the
+        fetch carries a limit, so the "count" is really the page size
+        (issue #153).
+        """
+        with self._session() as session:
+            stmt = select(func.count()).select_from(AlertRecord)
+            if query is not None:
+                for clause in query.clauses():
+                    stmt = stmt.where(clause)
+            return int(session.execute(stmt).scalar_one())
 
     def get(self, alert_id: str) -> AlertRecord | None:
-        with Session(self.engine) as session:
+        with self._session() as session:
             return session.get(AlertRecord, alert_id)
+
+    def page(
+        self,
+        query: Optional[AlertQuery] = None,
+        *,
+        limit: Optional[int] = DEFAULT_PAGE_SIZE,
+        offset: int = 0,
+        order_by: str = "ts",
+        descending: bool = True,
+    ) -> AlertPage:
+        """One page of matching alerts, newest first by default.
+
+        ``limit=None`` returns everything that matches, for a caller that
+        genuinely wants it (an export, a count-and-verify). It is opt-in
+        because the default must not be "load the table".
+
+        **Ordering carries an explicit tiebreaker**, and that is not cosmetic.
+        ``ORDER BY ts DESC`` alone is not a total order whenever alerts share a
+        timestamp -- which happens constantly, because a burst of failed logins
+        or a scenario generator stamps many events at the same instant. The
+        database is then free to return tied rows in any order, and it need not
+        pick the same one twice. Paging through that silently skips some rows
+        and repeats others. Appending ``id`` makes the order total, so page
+        boundaries are stable and ``offset`` means what it says.
+        """
+        query = query or AlertQuery()
+        if limit is not None and limit < 1:
+            return AlertPage(alerts=[], total=self.count(query), limit=limit, offset=offset, query=query)
+        if offset < 0:
+            raise ValueError(f"offset must not be negative, got {offset}")
+
+        column = SORTABLE_COLUMNS.get(order_by)
+        if column is None:
+            raise ValueError(
+                f"cannot sort by {order_by!r}; choose one of {', '.join(sorted(SORTABLE_COLUMNS))}"
+            )
+
+        with self._session() as session:
+            stmt = select(AlertRecord)
+            for clause in query.clauses():
+                stmt = stmt.where(clause)
+
+            primary = column.desc() if descending else column.asc()
+            tiebreak = AlertRecord.id.desc() if descending else AlertRecord.id.asc()
+            stmt = stmt.order_by(primary, tiebreak).offset(offset)
+            if limit is not None:
+                stmt = stmt.limit(limit)
+
+            rows = session.execute(stmt).scalars().all()
+            alerts = [row.to_alert() for row in rows]
+
+        return AlertPage(
+            alerts=alerts,
+            total=self.count(query),
+            limit=limit,
+            offset=offset,
+            query=query,
+        )
+
+    def iter_all(
+        self,
+        query: Optional[AlertQuery] = None,
+        *,
+        batch_size: int = 500,
+        order_by: str = "ts",
+        descending: bool = True,
+    ):
+        """Yield every matching alert, a batch at a time.
+
+        For an export or a verification pass over more rows than belong in
+        memory at once. Uses the same total ordering as ``page``, so a row is
+        yielded exactly once.
+        """
+        offset = 0
+        while True:
+            batch = self.page(
+                query, limit=batch_size, offset=offset,
+                order_by=order_by, descending=descending,
+            )
+            if not batch.alerts:
+                return
+            yield from batch.alerts
+            offset += len(batch.alerts)
+            if not batch.has_more:
+                return
 
     def recent(
         self,
@@ -372,14 +692,9 @@ class AlertStore:
         without one the agent would have no choice but to answer from the
         model's imagination.
         """
-        if limit < 1:
-            return []
-        with Session(self.engine) as session:
-            query = session.query(AlertRecord)
-            if severity:
-                query = query.filter(AlertRecord.severity == severity.lower())
-            rows = query.order_by(AlertRecord.ts.desc()).limit(limit).all()
-            return [row.to_alert() for row in rows]
+        return self.page(
+            AlertQuery(severity=severity), limit=limit, offset=0
+        ).alerts
 
     def find_related(
         self,
@@ -444,3 +759,19 @@ def _as_json_text(value: Any) -> Any:
         return json.dumps(value)
     except (TypeError, ValueError):
         return None
+
+
+def _redact_dsn(dsn: str) -> str:
+    """A DSN safe to print: credentials removed, target kept.
+
+    The target is the useful half when diagnosing "where did my alerts go",
+    and the password is the half that must not reach a terminal or a log.
+    """
+    if "://" not in dsn:
+        return dsn
+    scheme, _, rest = dsn.partition("://")
+    if "@" not in rest:
+        return dsn
+    credentials, _, location = rest.rpartition("@")
+    user = credentials.split(":", 1)[0]
+    return f"{scheme}://{user}:***@{location}" if user else f"{scheme}://***@{location}"

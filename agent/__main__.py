@@ -31,6 +31,7 @@ from uuid import uuid4
 
 from rich.console import Console
 from rich.panel import Panel
+from rich.table import Table
 from rich.text import Text
 
 console = Console()
@@ -409,6 +410,102 @@ def _build_nodes(settings, alert_store):  # type: ignore[no-untyped-def]
     )
 
 
+#: Rows shown by a bare `alerts`. A display default, deliberately not a cap:
+#: `alerts 500` and `alerts all` both work. The defect in issue #153 was a
+#: limit that could not be raised, so the table looked emptier than it was.
+ALERTS_DEFAULT_LIMIT = 20
+
+
+def _query_alerts(store, args: Sequence[str]):
+    """Build and run an `alerts` query from REPL arguments.
+
+    Accepts `alerts`, `alerts <count>`, `alerts all`, and `--offset <n>`.
+    Raises ValueError with a usable message rather than guessing at a
+    malformed argument -- silently falling back to the default is how a
+    mistyped count becomes "the database only has 20 alerts".
+    """
+    from src.wazuh.storage import AlertQuery
+
+    limit: int | None = ALERTS_DEFAULT_LIMIT
+    offset = 0
+
+    remaining = list(args)
+    while remaining:
+        token = remaining.pop(0)
+        if token in ("--offset", "-o"):
+            if not remaining:
+                raise ValueError("--offset needs a number, e.g. alerts 50 --offset 50")
+            raw = remaining.pop(0)
+            try:
+                offset = int(raw)
+            except ValueError:
+                raise ValueError(f"--offset expects a number, got {raw!r}") from None
+            if offset < 0:
+                raise ValueError("--offset must not be negative")
+        elif token in ("all", "--all"):
+            limit = None
+        elif token.startswith("-"):
+            raise ValueError(f"unknown option {token!r}. Usage: alerts [count|all] [--offset n]")
+        else:
+            try:
+                limit = int(token)
+            except ValueError:
+                raise ValueError(
+                    f"expected a count or 'all', got {token!r}. "
+                    "Usage: alerts [count|all] [--offset n]"
+                ) from None
+            if limit < 1:
+                raise ValueError("count must be at least 1")
+
+    return store.page(AlertQuery(), limit=limit, offset=offset)
+
+
+def _render_alerts(page) -> None:
+    """Print one page of alerts, stating the real total.
+
+    The header reports how many rows matched, not how many are on screen.
+    Printing only the page size is what made 1,030 alerts look like 25.
+    """
+    if not page.alerts:
+        console.print(f"[yellow]{page.summary()}[/yellow]")
+        return
+
+    table = Table(border_style="blue", header_style="bold")
+    table.add_column("#", justify="right", style="dim")
+    table.add_column("timestamp")
+    table.add_column("severity")
+    table.add_column("rule")
+    table.add_column("host")
+    table.add_column("source IP")
+    table.add_column("description", overflow="fold")
+
+    severity_style = {
+        "critical": "bold red",
+        "high": "red",
+        "medium": "yellow",
+        "low": "cyan",
+        "info": "dim",
+    }
+    for index, alert in enumerate(page.alerts, start=page.offset + 1):
+        severity = (alert.severity.value if alert.severity else "") or ""
+        table.add_row(
+            str(index),
+            alert.ts.strftime("%Y-%m-%d %H:%M:%S") if alert.ts else "-",
+            f"[{severity_style.get(severity, 'white')}]{severity}[/]",
+            alert.rule_id or "-",
+            alert.agent_name or alert.agent_id or "-",
+            alert.source_ip or "-",
+            (alert.rule_description or "-")[:80],
+        )
+
+    console.print(table)
+    console.print(f"[dim]{page.summary()}[/dim]")
+    if page.has_more:
+        console.print(
+            f"[dim]Next page: alerts {len(page.alerts)} --offset {page.next_offset}[/dim]"
+        )
+
+
 def _analyst_identity() -> str:
     """Who an approval is attributed to.
 
@@ -484,7 +581,7 @@ def main() -> None:
 
     console.print("[dim]Initializing pipeline components…[/dim]")
 
-    from src.wazuh.storage import AlertStore
+    from src.wazuh.storage import AlertStore, StorageError
     alert_store = AlertStore(dsn=settings.postgres_dsn or "sqlite:///alerts.db")
     
     nodes = _build_nodes(settings, alert_store)
@@ -639,6 +736,8 @@ def main() -> None:
                 elif cmd == "help":
                     console.print("[bold]Available commands:[/bold]")
                     console.print("  [cyan]help[/cyan]                  - Show this help message")
+                    console.print("  [cyan]alerts [count][/cyan]        - Recent alerts; 'alerts all' for every row")
+                    console.print("      [dim]--offset <n>[/dim]       - Skip n rows, for paging through large tables")
                     console.print("  [cyan]status[/cyan]                - Show agent status")
                     console.print("  [cyan]ingest <file|mock>[/cyan]    - Manually ingest alerts (continuous polling runs automatically)")
                     console.print("  [cyan]investigate <alert_id>[/cyan] - Run the investigation graph for a specific alert")
@@ -656,11 +755,26 @@ def main() -> None:
                     console.print("  [dim]why was it classified as malicious?[/dim]")
                     console.print("  [dim]show me the current health of Heimdall[/dim]")
                 
+                elif cmd == "alerts":
+                    try:
+                        page = _query_alerts(alert_store, parts[1:])
+                    except (ValueError, StorageError) as exc:
+                        console.print(f"[red]{exc}[/red]")
+                        continue
+                    _render_alerts(page)
+
                 elif cmd == "status":
                     console.print("[bold]Agent Status:[/bold]")
                     console.print(f"  Ollama: {settings.ollama_host}")
                     console.print(f"  Wazuh URL: {settings.wazuh_api_url}")
-                    console.print(f"  Alerts in DB: {alert_store.count()}")
+                    backend = alert_store.describe_backend()
+                    if "error" in backend:
+                        console.print(f"  [red]Alert database: {backend['error']}[/red]")
+                    else:
+                        console.print(
+                            f"  Alerts in DB: {backend['alert_count']} "
+                            f"[dim]({backend['dialect']}: {backend.get('database') or backend['dsn']})[/dim]"
+                        )
                     console.print(f"  Threat intel: {'enabled' if nodes.enrichment_agent.available else 'disabled'}")
                     if pipeline is None:
                         console.print("  [bold]Ingestion:[/bold] not running (manual 'ingest' only)")
