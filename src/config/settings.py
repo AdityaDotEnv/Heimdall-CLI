@@ -181,6 +181,18 @@ class Settings(BaseSettings):
         default=120.0, alias="NETWORK_FLOW_IDLE_TIMEOUT_SECONDS"
     )
 
+    # --- Fallback model routing (issue #157, QoL#6) ---
+    llm_fallback_enabled: bool = Field(default=True, alias="LLM_FALLBACK_ENABLED")
+    #: Primary confidence below this routes to the fallback model. A routing
+    #: trigger, not a calibrated probability -- the primary's confidence is a
+    #: number it reports about itself. See docs/model_fallback.md.
+    llm_fallback_confidence_threshold: float = Field(
+        default=0.80, ge=0.0, le=1.0, alias="LLM_FALLBACK_CONFIDENCE_THRESHOLD"
+    )
+    #: Whether a primary failure (timeout, unavailable, unparseable) also
+    #: routes to the fallback, separately from low confidence.
+    llm_fallback_on_failure: bool = Field(default=True, alias="LLM_FALLBACK_ON_FAILURE")
+
     # --- SIEM / SOAR / EDR integration (issue #121, TG#6) ---
     #: Opt-in, and off by default on purpose: a misconfigured deployment must
     #: not be one setting away from sending firewall commands to real agents.
