@@ -206,6 +206,109 @@ def cmd_forensics(ctx: CommandContext, args: Sequence[str]) -> None:
     )
 
 
+def cmd_respond(ctx: CommandContext, args: Sequence[str]) -> None:
+    """Show the severity-driven response plan for an alert, executing nothing.
+
+    A plan, not an action. Every recommendation arrives with its framework
+    reference, the evidence it rests on, what it would do, what that costs, and
+    whether a human must authorise it -- which is the information an operator
+    needs *before* approving, and which `pending`/`approve` deliberately do not
+    re-derive.
+
+    Nothing here runs. Execution goes through the approval gate.
+    """
+    from rich.table import Table
+
+    from src.response.playbook import ExecutionMode
+    from src.response.workflow import ExecutionStatus, plan_response
+
+    alert_id, alert = _require_alert(ctx, args, "respond")
+    flags = {a.lower() for a in args[1:]}
+    on_request = "--recommend" in flags or "--force" in flags
+    mode = ExecutionMode.DRY_RUN if "--dry-run" in flags else ExecutionMode.APPROVAL_REQUIRED
+
+    stored = (ctx.investigations or {}).get(alert_id) or {}
+    techniques = list(alert.mitre_techniques or [])
+
+    # Evidence names must match what the verdict module profiles, or the
+    # recommendations would be filtered against a vocabulary nothing produces.
+    from src.reasoning.verdict import profile_evidence
+
+    profile = profile_evidence(
+        alert,
+        detection=stored.get("detection"),
+        triage=stored.get("decision") or stored.get("triage"),
+        forensics=stored.get("forensics"),
+        enrichment=stored.get("enrichment"),
+    )
+    available = [item.name for item in profile.present]
+
+    plan = plan_response(
+        alert=alert, techniques=techniques, available_evidence=available,
+        mode=mode, on_request=on_request,
+    )
+
+    ctx.console.print(
+        f"\n[bold]{plan.tier.value.upper()}[/bold] severity — {plan.policy.description}"
+    )
+    for note in plan.notes:
+        ctx.console.print(f"  [dim]{note}[/dim]")
+
+    if not plan.recommendations:
+        if plan.policy.mitigations_on_request_only:
+            ctx.console.print(
+                f"\n[dim]Run `respond {alert_id} --recommend` to generate recommendations "
+                f"at this severity.[/dim]"
+            )
+        _print_investigative_steps(ctx, techniques, available)
+        return
+
+    table = Table(border_style="blue", header_style="bold", title="Response recommendations")
+    table.add_column("status")
+    table.add_column("action", overflow="fold")
+    table.add_column("framework")
+    table.add_column("approval")
+    table.add_column("risk", overflow="fold")
+
+    styles = {
+        ExecutionStatus.PROPOSED: "green",
+        ExecutionStatus.PREPARED: "green",
+        ExecutionStatus.AWAITING_APPROVAL: "yellow",
+        ExecutionStatus.DRY_RUN: "cyan",
+        ExecutionStatus.REFUSED: "red",
+    }
+    for rec in plan.recommendations:
+        style = styles.get(rec.execution_status, "white")
+        table.add_row(
+            f"[{style}]{rec.execution_status.value}[/]",
+            rec.suggested_action + (
+                f"\n[dim]{rec.refusal_reason}[/dim]" if rec.refusal_reason else ""
+            ),
+            rec.framework_reference or "-",
+            "human" if rec.approval_required else "policy",
+            rec.operational_risk[:80] or "-",
+        )
+    ctx.console.print(table)
+
+    ctx.console.print(
+        "[dim]Nothing above has run. Approving an action is a separate step "
+        "(`pending`, then `approve <id>`).[/dim]"
+    )
+    _print_investigative_steps(ctx, techniques, available)
+
+
+def _print_investigative_steps(ctx: CommandContext, techniques, available) -> None:
+    """What to do next, which is never empty."""
+    from src.mitigation import next_steps
+
+    steps = next_steps(techniques=list(techniques), available_evidence=available)
+    if not steps.investigative:
+        return
+    ctx.console.print("\n[bold]What to do next[/bold]")
+    for step in steps.investigative:
+        ctx.console.print(f"  [green]-[/green] {step}")
+
+
 def cmd_report(ctx: CommandContext, args: Sequence[str]) -> None:
     """Re-render the investigation report for an alert."""
     from agent.__main__ import _render_report
@@ -828,6 +931,20 @@ def build_command_registry() -> CommandRegistry:
             name="report", group="Investigation", handler=cmd_report,
             summary="Re-render the investigation report for an alert",
             usage="report <alertID>",
+        ),
+        Command(
+            name="respond", group="Investigation", handler=cmd_respond,
+            summary="Severity-driven response plan for an alert; executes nothing",
+            usage="respond <alertID> [--recommend] [--dry-run]",
+            detail=(
+                "Shows what the workflow would do, by severity. Critical and high alerts\n"
+                "get recommendations unprompted; medium needs --recommend; low produces\n"
+                "none at all, which is deliberate rather than a gap.\n\n"
+                "Each recommendation carries its ATT&CK (and where it genuinely applies,\n"
+                "OWASP) reference, the evidence it rests on, what it would do, what that\n"
+                "costs operationally, and whether a human must authorise it.\n\n"
+                "Nothing here runs. Execution goes through `pending` and `approve`."
+            ),
         ),
         Command(
             name="status", group="System", handler=cmd_status,
