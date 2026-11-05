@@ -150,3 +150,8 @@ artifacts_incoming/
 # Provenance manifests generated per commit
 provenance/*.json
 !provenance/.gitkeep
+
+# Demo-mode isolated databases and scratch state (issue #152)
+*-demo.db
+.demo/
+results/demo/

@@ -21,6 +21,7 @@ import logging
 import os
 import time
 import uuid
+from pathlib import Path
 from datetime import datetime, timezone
 from typing import Any, Sequence
 
@@ -776,6 +777,256 @@ def cmd_audit(ctx: CommandContext, args: Sequence[str]) -> None:
         console.print(f"[bold red]{verification.summary()}[/bold red]")
 
 
+# ── Demonstrations ──────────────────────────────────────────────────────────
+
+
+def cmd_demo(ctx: CommandContext, args: Sequence[str]) -> None:
+    """List, run or reset demonstrations.
+
+    Dispatches on the first argument rather than registering three commands,
+    because the issue specifies this surface: `demo --list`, `demo <name>`,
+    and a reset that cannot touch operational data.
+    """
+    if not args or args[0] in ("--list", "-l", "list"):
+        _demo_list(ctx)
+        return
+    if args[0] in ("--reset", "reset"):
+        _demo_reset(ctx, args[1:])
+        return
+    _demo_run(ctx, args)
+
+
+def _demo_list(ctx: CommandContext) -> None:
+    """Every registered demonstration, generated from the registry."""
+    from rich.table import Table
+
+    registry = _demo_registry(ctx)
+    table = Table(
+        border_style="yellow", header_style="bold",
+        title="HEIMDALL DEMO SCENARIOS", title_style="bold yellow",
+    )
+    table.add_column("#", justify="right", style="dim")
+    table.add_column("name")
+    table.add_column("category")
+    table.add_column("expected severity")
+    table.add_column("data")
+    table.add_column("runs in", justify="right")
+    table.add_column("ready")
+    table.add_column("description", overflow="fold")
+
+    for index, entry in enumerate(registry.listing(), start=1):
+        ready = (
+            "[green]yes[/green]" if entry["runnable"]
+            else "[red]no[/red]"
+        )
+        if entry["runnable"] and entry["dependency_notes"]:
+            ready = "[yellow]degraded[/yellow]"
+        table.add_row(
+            str(index),
+            entry["name"],
+            entry["category"],
+            entry["expected_severity"],
+            entry["provenance"],
+            f"~{entry['duration_seconds']}s" if entry["duration_seconds"] else "varies",
+            ready,
+            entry["description"],
+        )
+    ctx.console.print(table)
+
+    for entry in registry.listing():
+        for note in entry["dependency_notes"]:
+            ctx.console.print(f"  [yellow]{entry['name']}:[/yellow] {note}")
+
+    ctx.console.print(
+        "\n[dim]Usage: demo <demo-name>   ·   demo --reset   ·   "
+        "all scenarios use synthetic data in an isolated database[/dim]"
+    )
+
+
+def _demo_run(ctx: CommandContext, args: Sequence[str]) -> None:
+    from src.demo import DemoRunError, run_demo
+
+    registry = _demo_registry(ctx)
+    name = args[0]
+    scenario = registry.resolve(name)
+    if scenario is None:
+        suggestions = registry.suggest(name)
+        message = f"No demonstration called {name!r}."
+        if suggestions:
+            message += f" Did you mean: {', '.join(suggestions)}?"
+        message += f" Available: {', '.join(registry.names())}"
+        raise CommandError(message)
+
+    flags = {a.lower() for a in args[1:]}
+    allow_llm = "--live" in flags
+    seed = 7
+    for index, token in enumerate(args[1:]):
+        if token == "--seed" and index + 1 < len(args[1:]):
+            try:
+                seed = int(args[1:][index + 1])
+            except ValueError:
+                raise CommandError(f"--seed expects a number, got {args[1:][index + 1]!r}") from None
+
+    from rich.panel import Panel
+
+    ctx.console.print()
+    ctx.console.print(
+        Panel(
+            f"[bold]{scenario.name}[/bold] — {scenario.description}\n"
+            f"Data: [bold]{scenario.provenance.value}[/bold] "
+            f"({scenario.provenance.caution})\n"
+            f"Demonstrates: {scenario.demonstrates}",
+            title="[bold black on yellow] DEMO MODE — SYNTHETIC/CONTROLLED TEST DATA [/]",
+            border_style="yellow",
+        )
+    )
+
+    operational = getattr(ctx.settings, "postgres_dsn", "") or "sqlite:///alerts.db"
+    try:
+        outcome = run_demo(
+            scenario,
+            operational_dsn=operational,
+            mode_state=_mode_state(ctx),
+            workdir=Path(".demo") / scenario.name,
+            console=ctx.console,
+            seed=seed,
+            allow_llm=allow_llm,
+            results_dir=Path("results") / "demo",
+        )
+    except DemoRunError as exc:
+        raise CommandError(str(exc)) from None
+
+    _render_demo_outcome(ctx, outcome)
+
+
+def _render_demo_outcome(ctx: CommandContext, outcome) -> None:
+    from rich.panel import Panel
+    from rich.table import Table
+
+    table = Table(border_style="yellow", show_header=False)
+    table.add_row("verdict", outcome.verdict or "-")
+    table.add_row("alerts ingested", str(outcome.alerts_ingested))
+    table.add_row("entity groups", str(outcome.incidents))
+    table.add_row("proposed", ", ".join(outcome.actions_proposed) or "nothing")
+    table.add_row("executed", ", ".join(outcome.actions_executed) or "nothing")
+    table.add_row("rolled back", ", ".join(outcome.actions_rolled_back) or "nothing")
+    table.add_row(
+        "audit chain",
+        "not applicable" if outcome.audit_chain_ok is None
+        else ("verified" if outcome.audit_chain_ok else "[red]BROKEN[/red]"),
+    )
+    table.add_row("elapsed", f"{outcome.elapsed_seconds:.2f}s")
+    ctx.console.print(table)
+
+    for finding in outcome.findings:
+        ctx.console.print(f"  [green]✓[/green] {finding}")
+    for note in outcome.degraded:
+        ctx.console.print(f"  [yellow]![/yellow] {note}")
+
+    if outcome.failure:
+        ctx.console.print(
+            Panel(outcome.failure, title="[red]the demonstration did not hold[/red]",
+                  border_style="red")
+        )
+    if outcome.results_file:
+        ctx.console.print(f"  [dim]results written to {outcome.results_file}[/dim]")
+    ctx.console.print(
+        f"  [dim]{outcome.provenance.value} data in an isolated database; "
+        f"nothing was written to the operational store[/dim]"
+    )
+
+
+def _demo_reset(ctx: CommandContext, args: Sequence[str]) -> None:
+    """Clear demo data. Structurally cannot touch operational data."""
+    from src.demo import DemoIsolationError, assert_isolated, demo_dsn
+
+    operational = getattr(ctx.settings, "postgres_dsn", "") or "sqlite:///alerts.db"
+    try:
+        isolated = demo_dsn(operational)
+        assert_isolated(operational, isolated)
+    except DemoIsolationError as exc:
+        raise CommandError(
+            f"refusing to reset: {exc}. Operational data is never deleted by this command."
+        ) from None
+
+    from src.wazuh.storage import AlertRecord, AlertStore
+    from sqlalchemy.orm import Session
+
+    store = AlertStore(dsn=isolated)
+    with Session(store.engine) as session:
+        removed = session.query(AlertRecord).delete()
+        session.commit()
+
+    import shutil
+
+    workdir = Path(".demo")
+    if workdir.exists():
+        shutil.rmtree(workdir, ignore_errors=True)
+
+    ctx.console.print(
+        f"[green]Reset {removed} demo alert(s)[/green] [dim]from {isolated}[/dim]"
+    )
+    ctx.console.print(
+        f"  [dim]the operational database ({operational}) was not touched[/dim]"
+    )
+
+
+def cmd_mode(ctx: CommandContext, args: Sequence[str]) -> None:
+    """Show the operating mode, or return to normal. Never switches silently."""
+    from rich.panel import Panel
+
+    from src.demo import OperatingMode, leave_demo_mode
+
+    state = _mode_state(ctx)
+
+    if args and args[0].lower() in ("normal", "--normal", "exit"):
+        transition = leave_demo_mode(state)
+        style = "green" if transition.changed else "dim"
+        ctx.console.print(f"[{style}]{transition.detail}[/{style}]")
+        return
+
+    if args:
+        raise CommandError(
+            "Usage: mode   (to show)   or   mode normal   (to leave demo mode). "
+            "Demo mode is entered by running a demonstration."
+        )
+
+    ctx.console.print(
+        Panel(
+            state.status_line(),
+            title=f"[{state.mode.style}] {state.mode.label} [/]",
+            border_style="yellow" if state.is_demo else "blue",
+        )
+    )
+    if state.history:
+        ctx.console.print("[bold]Mode history[/bold]")
+        for entry in state.history[-6:]:
+            ctx.console.print(f"  [dim]{entry}[/dim]")
+    if state.mode is OperatingMode.NORMAL:
+        ctx.console.print("[dim]Run `demo --list` to see the available demonstrations.[/dim]")
+
+
+def _demo_registry(ctx: CommandContext):
+    """Built once per session and cached on the context."""
+    registry = getattr(ctx, "demo_registry", None)
+    if registry is None:
+        from src.demo import build_demo_registry
+
+        registry = build_demo_registry()
+        ctx.demo_registry = registry
+    return registry
+
+
+def _mode_state(ctx: CommandContext):
+    state = getattr(ctx, "mode_state", None)
+    if state is None:
+        from src.demo import ModeState
+
+        state = ModeState()
+        ctx.mode_state = state
+    return state
+
+
 # ── Application ─────────────────────────────────────────────────────────────
 
 
@@ -1016,6 +1267,35 @@ def build_command_registry() -> CommandRegistry:
             summary="Decision trail; 'audit verify' checks the hash chain",
             usage="audit [alertID|verify]",
             requires=("approval_gate",), requirement_reasons=_NEEDS_RESPONSE,
+        ),
+        Command(
+            name="demo", group="Demonstration", handler=cmd_demo,
+            summary="List, run or reset demonstrations",
+            usage="demo [--list | <name> | --reset]",
+            detail=(
+                "demo --list        every registered scenario, with its data provenance,\n"
+                "                   expected severity, dependencies and duration\n"
+                "demo <name>        run one through the real pipeline, in an isolated\n"
+                "                   database, returning to normal mode afterwards\n"
+                "demo --reset       clear demo data; it cannot touch operational data\n\n"
+                "Options: --live uses a reachable model instead of the deterministic\n"
+                "stand-in; --seed <n> changes the scenario seed.\n\n"
+                "Every scenario uses synthetic data unless its provenance says otherwise,\n"
+                "and nothing a demonstration writes reaches the operational store."
+            ),
+        ),
+        Command(
+            name="mode", group="Demonstration", handler=cmd_mode,
+            summary="Show the operating mode, or return to normal",
+            usage="mode [normal]",
+            detail=(
+                "NORMAL MODE operates on configured telemetry and the operational\n"
+                "database. DEMO MODE runs repeatable scenarios on synthetic data in an\n"
+                "isolated database.\n\n"
+                "The mode is never switched implicitly. `demo <name>` enters it for the\n"
+                "duration of that run and returns to normal afterwards; `mode normal`\n"
+                "leaves it explicitly."
+            ),
         ),
         Command(
             name="help", group="Application", handler=cmd_help,
