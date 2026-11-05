@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 import os
+import time
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Sequence
@@ -245,6 +246,12 @@ def cmd_status(ctx: CommandContext, args: Sequence[str]) -> None:
         st = ctx.pipeline.status()
         state = "running" if st["running"] else "stopped"
         console.print(f"  [bold]Ingestion:[/bold] {state} (every {st['poll_interval_seconds']:g}s)")
+        if "sources" in st:
+            console.print(
+                f"    Sources: {st['sources_running']} running, "
+                f"{st['sources_unavailable']} unavailable, {st['sources_failed']} failing "
+                f"[dim](of {st['sources_total']}; 'sources' for detail)[/dim]"
+            )
         console.print(
             f"    Polls: {st['polls']}  Read: {st['alerts_read']}  "
             f"New: {st['alerts_new']}  Duplicates: {st['duplicates']}"
@@ -383,7 +390,57 @@ def cmd_models(ctx: CommandContext, args: Sequence[str]) -> None:
 
 
 def cmd_sources(ctx: CommandContext, args: Sequence[str]) -> None:
-    """Telemetry sources, and how much each has contributed."""
+    """Telemetry sources: live health when running, otherwise what is stored.
+
+    Live health is the more useful answer -- it distinguishes "configured and
+    delivering" from "configured, running, and silent since Tuesday", which
+    stored counts cannot.
+    """
+    status = ctx.pipeline.status() if ctx.pipeline is not None else {}
+    if status.get("sources"):
+        _render_source_health(ctx, status)
+        return
+    _render_stored_sources(ctx)
+
+
+def _render_source_health(ctx: CommandContext, status: dict) -> None:
+    from rich.table import Table
+
+    table = Table(border_style="blue", header_style="bold")
+    table.add_column("source")
+    table.add_column("state")
+    table.add_column("polls", justify="right")
+    table.add_column("read", justify="right")
+    table.add_column("new", justify="right")
+    table.add_column("dupes", justify="right")
+    table.add_column("last delivered")
+    table.add_column("detail", overflow="fold")
+
+    styles = {
+        "running": "green", "stopped": "dim",
+        "unavailable": "yellow", "failed": "red",
+    }
+    for source in status["sources"]:
+        state = source["state"]
+        detail = source["last_error"] or source["detail"]
+        table.add_row(
+            source["name"],
+            f"[{styles.get(state, 'white')}]{state}[/]",
+            str(source["polls"]),
+            str(source["events_read"]),
+            str(source["alerts_new"]),
+            str(source["duplicates"]),
+            (source["last_success_at"] or "never")[:19],
+            detail[:70],
+        )
+    ctx.console.print(table)
+    ctx.console.print(
+        f"[dim]{status['alerts_new']} alerts ingested since start, "
+        f"{status['alerts_per_minute']}/min; queue depth {status['queue_depth']}[/dim]"
+    )
+
+
+def _render_stored_sources(ctx: CommandContext) -> None:
     from rich.table import Table
 
     from src.wazuh.storage import AlertQuery
@@ -418,6 +475,88 @@ def cmd_sources(ctx: CommandContext, args: Sequence[str]) -> None:
         return
     ctx.console.print(table)
     ctx.console.print(f"[dim]{total} alerts in total[/dim]")
+
+
+def cmd_watch(ctx: CommandContext, args: Sequence[str]) -> None:
+    """Live view of ingestion and the newest alerts, until Ctrl+C.
+
+    Ctrl+C returns to the REPL; it does not exit the application. `quit`
+    remains the only way out, which the issue asks for explicitly -- an
+    operator who hits Ctrl+C to stop watching should not lose their session.
+    """
+    from rich.live import Live
+    from rich.table import Table
+
+    interval = 2.0
+    if args:
+        try:
+            interval = float(args[0])
+        except ValueError:
+            raise CommandError(f"Usage: watch [refresh-seconds]; got {args[0]!r}") from None
+        if interval < 0.2:
+            raise CommandError("refresh interval must be at least 0.2s")
+
+    def frame():
+        from rich.console import Group
+
+        parts = []
+        status = ctx.pipeline.status() if ctx.pipeline is not None else {}
+        if status.get("sources"):
+            table = Table(border_style="blue", header_style="bold", title="Ingestion")
+            table.add_column("source")
+            table.add_column("state")
+            table.add_column("read", justify="right")
+            table.add_column("new", justify="right")
+            table.add_column("last delivered")
+            styles = {"running": "green", "stopped": "dim", "unavailable": "yellow", "failed": "red"}
+            for source in status["sources"]:
+                table.add_row(
+                    source["name"],
+                    f"[{styles.get(source['state'], 'white')}]{source['state']}[/]",
+                    str(source["events_read"]),
+                    str(source["alerts_new"]),
+                    (source["last_success_at"] or "never")[:19],
+                )
+            parts.append(table)
+        else:
+            from rich.text import Text
+
+            parts.append(Text("No ingestion supervisor is running.", style="yellow"))
+
+        recent = Table(border_style="cyan", header_style="bold", title="Newest alerts")
+        recent.add_column("timestamp")
+        recent.add_column("severity")
+        recent.add_column("host")
+        recent.add_column("description", overflow="ellipsis", max_width=60)
+        try:
+            for alert in ctx.alert_store.page(limit=8).alerts:
+                recent.add_row(
+                    alert.ts.strftime("%H:%M:%S") if alert.ts else "-",
+                    alert.severity.value if alert.severity else "-",
+                    alert.agent_name or alert.agent_id or "-",
+                    alert.rule_description or "-",
+                )
+        except Exception as exc:  # noqa: BLE001
+            from rich.text import Text
+
+            recent = Text(f"alert read failed: {exc}", style="red")
+        parts.append(recent)
+
+        from rich.text import Text
+
+        parts.append(Text("Ctrl+C returns to the prompt; 'quit' exits.", style="dim"))
+        return Group(*parts)
+
+    ctx.console.print("[dim]Watching. Ctrl+C returns to the prompt.[/dim]")
+    try:
+        with Live(frame(), console=ctx.console, refresh_per_second=4, screen=False) as live:
+            while True:
+                time.sleep(interval)
+                live.update(frame())
+    except KeyboardInterrupt:
+        # Caught here so the REPL survives. Ctrl+C is "stop watching", not
+        # "exit", and conflating them loses the session.
+        ctx.console.print("\n[dim]Stopped watching.[/dim]")
 
 
 def cmd_ingest(ctx: CommandContext, args: Sequence[str]) -> None:
@@ -717,6 +856,17 @@ def build_command_registry() -> CommandRegistry:
             detail=(
                 "Derived from what is stored, not from configuration -- a configured\n"
                 "source that has delivered nothing shows up here by being absent."
+            ),
+        ),
+        Command(
+            name="watch", group="System", handler=cmd_watch, aliases=("monitor",),
+            summary="Live ingestion and newest alerts, until Ctrl+C",
+            usage="watch [refresh-seconds]",
+            detail=(
+                "Ctrl+C returns to the prompt; it does not exit the application.\n"
+                "`quit` remains the only way out.\n\n"
+                "New alerts appear here on their own -- `alerts` stays a manual\n"
+                "historical query and is not needed to refresh anything."
             ),
         ),
         Command(
