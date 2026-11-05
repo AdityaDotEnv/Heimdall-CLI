@@ -737,28 +737,40 @@ def main() -> None:
         # ------------------------------------------------------------------
         pipeline = None
         try:
-            from src.ingestion.pipeline import IngestionPipeline
-            from src.wazuh.client import AlertFileReader
+            from src.ingestion.supervisor import IngestionSupervisor, build_sources
 
             def _investigate_queued(alert) -> None:
                 run_id = f"inv-{alert.id}-{uuid4().hex[:8]}"
                 runner.run(alert, investigation_id=run_id)
 
-            pipeline = IngestionPipeline(
-                reader=AlertFileReader(settings.wazuh_alerts_json_path),
+            # Every configured source, not just the Wazuh file (issue #155).
+            # Sources that cannot run report why and are skipped; one missing
+            # binary must not stop the rest from delivering.
+            requested = os.environ.get("TELEMETRY_SOURCES", "")
+            pipeline = IngestionSupervisor(
                 store=alert_store,
+                sources=build_sources(
+                    settings,
+                    include=[s.strip() for s in requested.split(",") if s.strip()] or None,
+                ),
                 poll_interval_seconds=float(
                     os.environ.get("WAZUH_POLL_INTERVAL_SECONDS", "5")
                 ),
                 investigate=_investigate_queued,
                 auto_investigate=os.environ.get("AUTO_INVESTIGATE", "1") != "0",
             )
-            pipeline.start()
+            healths = pipeline.start()
+            running = [h for h in healths if h.state.value == "running"]
             console.print(
-                f"[dim]Continuous ingestion started "
-                f"({settings.wazuh_alerts_json_path}, every "
-                f"{pipeline.poll_interval_seconds:g}s). Type 'status' for throughput.[/dim]"
+                f"[dim]Continuous ingestion started: {len(running)} of {len(healths)} "
+                f"source(s), every {pipeline.poll_interval_seconds:g}s. "
+                f"Type 'sources' for detail or 'watch' for live updates.[/dim]"
             )
+            for health in healths:
+                if health.state.value == "unavailable":
+                    console.print(
+                        f"[yellow]  {health.name} unavailable:[/yellow] {health.detail}"
+                    )
         except Exception as exc:
             log.warning("Continuous ingestion unavailable: %s: %s", type(exc).__name__, exc)
             console.print(
