@@ -37,7 +37,9 @@ logger = logging.getLogger(__name__)
 #: Display order of the help groups. Named here rather than sorted, because
 #: "Alerts before Investigation before System" is how an analyst works, and
 #: alphabetical order would put Application first.
-GROUP_ORDER: tuple[str, ...] = ("Alerts", "Investigation", "System", "Application")
+GROUP_ORDER: tuple[str, ...] = (
+    "Alerts", "Investigation", "System", "Demonstration", "Application",
+)
 
 
 @dataclass
@@ -60,6 +62,10 @@ class CommandContext:
     investigations: Optional[dict] = None
     soc_agent: Any = None
     registry: Any = None
+    #: Operating mode (issue #152). Held on the context rather than as a module
+    #: global so a test and the REPL cannot interfere with each other.
+    mode_state: Any = None
+    demo_registry: Any = None
     #: Set by the quit handler. The loop reads it rather than breaking from
     #: inside a handler, so shutdown happens in one place.
     should_exit: bool = False

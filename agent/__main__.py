@@ -26,6 +26,7 @@ import shutil
 import sys
 import time
 from collections.abc import Sequence
+from typing import Any
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
@@ -42,10 +43,20 @@ console = Console()
 # Banner
 # ---------------------------------------------------------------------------
 
-def _banner(env: str, wazuh_url: str, ollama_url: str) -> None:
+def _banner(env: str, wazuh_url: str, ollama_url: str, mode: Any = None) -> None:
+    """The startup banner, carrying the operating mode (issue #152).
+
+    The mode line comes first and is a filled block rather than a footnote,
+    because the failure this prevents is an operator reading a demonstration
+    verdict as a real finding.
+    """
     console.print()
+    if mode is not None:
+        console.print(f"[{mode.style}]  {mode.label}  [/]")
     console.rule("[bold cyan]Heimdall-CLI Agent[/bold cyan]")
     console.print(f"  [dim]Environment :[/dim]  [bold]{env}[/bold]")
+    if mode is not None:
+        console.print(f"  [dim]Mode        :[/dim]  [bold]{mode.label}[/bold]")
     console.print(f"  [dim]Wazuh API   :[/dim]  {wazuh_url}")
     console.print(f"  [dim]Ollama      :[/dim]  {ollama_url}")
     console.rule()
@@ -556,6 +567,13 @@ def _render_alerts(page) -> None:
         console.print(f"[yellow]{page.summary()}[/yellow]")
         return
 
+    from src.demo import is_demo_record
+
+    # A demo alert is marked wherever it appears, not only inside the demo's
+    # own output (issue #152). Storage isolation should mean these never show
+    # up beside real alerts; if one ever does, it says so.
+    demo_rows = [alert for alert in page.alerts if is_demo_record(alert)]
+
     table = Table(border_style="blue", header_style="bold")
     table.add_column("#", justify="right", style="dim")
     table.add_column("timestamp")
@@ -574,6 +592,8 @@ def _render_alerts(page) -> None:
     }
     for index, alert in enumerate(page.alerts, start=page.offset + 1):
         severity = (alert.severity.value if alert.severity else "") or ""
+        synthetic = is_demo_record(alert)
+        description = (alert.rule_description or "-")[:80]
         table.add_row(
             str(index),
             alert.ts.strftime("%Y-%m-%d %H:%M:%S") if alert.ts else "-",
@@ -581,10 +601,14 @@ def _render_alerts(page) -> None:
             alert.rule_id or "-",
             alert.agent_name or alert.agent_id or "-",
             alert.source_ip or "-",
-            (alert.rule_description or "-")[:80],
+            (f"[black on yellow] DEMO [/] {description}" if synthetic else description),
         )
 
     console.print(table)
+    if demo_rows:
+        console.print(
+            f"[bold black on yellow] {len(demo_rows)} of these are SYNTHETIC DEMO DATA [/]"
+        )
     console.print(f"[dim]{page.summary()}[/dim]")
     if page.has_more:
         console.print(
@@ -659,10 +683,17 @@ def main() -> None:
         threading.Thread(target=start_health_server, daemon=True, name="HealthServer").start()
         log.info("Health server listening on %s:%s/health", settings.agent_host, settings.agent_port)
 
+    from src.demo import ModeState, demo_requested_from_environment, enter_demo_mode
+
+    mode_state = ModeState()
+    if demo_requested_from_environment():
+        enter_demo_mode(mode_state)
+
     _banner(
         env=settings.agent_env,
         wazuh_url=settings.wazuh_api_url,
         ollama_url=settings.ollama_host,
+        mode=mode_state.mode,
     )
 
     console.print("[dim]Initializing pipeline components…[/dim]")
@@ -815,6 +846,14 @@ def main() -> None:
         from agent.repl_commands import build_command_registry
         from src.cli.commands import CommandContext, CommandError
 
+        if mode_state.is_demo:
+            # Launched with --demo / HEIMDALL_DEMO. Announced rather than
+            # merely set, because the issue forbids a silent mode.
+            console.print(
+                f"[bold black on yellow] {mode_state.mode.label} [/] "
+                f"launched in demo mode; synthetic data in an isolated database"
+            )
+
         command_registry = build_command_registry()
         context = CommandContext(
             console=console,
@@ -827,12 +866,21 @@ def main() -> None:
             soc_agent=soc_agent,
             registry=command_registry,
             runner=runner,
+            mode_state=mode_state,
         )
 
         try:
             while True:
                 try:
-                    cmd_line = Prompt.ask("[bold blue]heimdall>[/bold blue]").strip()
+                    # The mode is in the prompt itself, so it is visible on
+                    # every line rather than only at startup -- an operator who
+                    # scrolled past the banner must still be able to tell.
+                    prompt = (
+                        "[bold yellow]heimdall (DEMO)>[/bold yellow]"
+                        if mode_state.is_demo
+                        else "[bold blue]heimdall>[/bold blue]"
+                    )
+                    cmd_line = Prompt.ask(prompt).strip()
                 except KeyboardInterrupt:
                     console.print()
                     continue
