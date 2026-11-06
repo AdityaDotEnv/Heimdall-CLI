@@ -26,11 +26,20 @@ pytestmark = pytest.mark.skipif(
 
 ROOT = Path(__file__).resolve().parents[2]
 LAUNCHER = ROOT / "Heimdall-CLI.sh"
+BOOTSTRAP = ROOT / "scripts" / "bootstrap.sh"
 
 
 @pytest.fixture(scope="module")
 def script() -> str:
-    return LAUNCHER.read_text(encoding="utf-8")
+    """The launcher's effective text: the CLI plus the bootstrap it sources.
+
+    Since #159 the shared environment setup (venv, dependencies, configuration)
+    lives in scripts/bootstrap.sh, which Heimdall-CLI.sh sources, so the
+    launcher's behaviour is the union of the two files. These content checks
+    read that union rather than the CLI file alone -- the setup logic is still
+    present and still runs, it has just stopped being duplicated.
+    """
+    return LAUNCHER.read_text(encoding="utf-8") + "\n" + BOOTSTRAP.read_text(encoding="utf-8")
 
 
 class TestLauncherExists:

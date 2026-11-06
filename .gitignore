@@ -155,3 +155,15 @@ provenance/*.json
 *-demo.db
 .demo/
 results/demo/
+
+# Frontend build artifacts (issue #159)
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+frontend/src/**/*.js
+
+# ...but the frontend's own TS/CSS source under src/lib/ must be tracked: the
+# Python-oriented "lib/" rule above would otherwise swallow the whole folder.
+!frontend/src/lib/
+!frontend/src/lib/*.ts
+!frontend/src/lib/*.css

@@ -1,0 +1,105 @@
+/* Professional light theme for the Heimdall dashboard (issue #159).
+   Wazuh-inspired: a calm light surface, a restrained palette, severity colours
+   that match the terminal's so an analyst reads them the same way in both. */
+:root {
+  --bg: #f4f6fa;
+  --surface: #ffffff;
+  --surface-alt: #f8fafc;
+  --border: #e2e8f0;
+  --text: #1e293b;
+  --text-dim: #64748b;
+  --accent: #2563eb;
+  --accent-dim: #dbeafe;
+
+  --critical: #dc2626;
+  --high: #ea580c;
+  --medium: #ca8a04;
+  --low: #0891b2;
+  --info: #94a3b8;
+
+  --demo: #b45309;
+  --demo-bg: #fef3c7;
+
+  --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --radius: 10px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+
+.app { max-width: 1200px; margin: 0 auto; padding: 24px 16px 64px; }
+
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; margin-bottom: 20px; flex-wrap: wrap;
+}
+.topbar h1 { font-size: 20px; margin: 0; letter-spacing: 0.02em; }
+.backend-pill {
+  font-size: 12px; color: var(--text-dim); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px;
+}
+
+.banner {
+  background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;
+  border-radius: var(--radius); padding: 12px 16px; margin-bottom: 16px; font-size: 14px;
+}
+
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px;
+}
+.card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--text-dim); margin: 0 0 12px; font-weight: 600; }
+
+.kpi { display: flex; flex-direction: column; gap: 4px; }
+.kpi .value { font-size: 30px; font-weight: 700; line-height: 1; }
+.kpi .label { font-size: 13px; color: var(--text-dim); }
+.kpi.sev-critical .value { color: var(--critical); }
+.kpi.sev-high .value { color: var(--high); }
+.kpi.sev-medium .value { color: var(--medium); }
+.kpi.sev-low .value { color: var(--low); }
+
+.bar-row { display: flex; align-items: center; gap: 10px; margin: 7px 0; font-size: 13px; }
+.bar-row .name { width: 120px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
+.bar-row .track { flex: 1; background: var(--surface-alt); border-radius: 6px; height: 16px;
+  overflow: hidden; }
+.bar-row .fill { height: 100%; border-radius: 6px; background: var(--accent); }
+.bar-row .count { width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
+
+.sev-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+.dot-critical { background: var(--critical); }
+.dot-high { background: var(--high); }
+.dot-medium { background: var(--medium); }
+.dot-low { background: var(--low); }
+.dot-info { background: var(--info); }
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; color: var(--text-dim); font-weight: 600; padding: 8px 10px;
+  border-bottom: 1px solid var(--border); font-size: 12px; text-transform: uppercase; }
+td { padding: 8px 10px; border-bottom: 1px solid var(--surface-alt); }
+tr:hover td { background: var(--surface-alt); }
+
+.sev-tag { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+  text-transform: uppercase; }
+.sev-tag.critical { background: #fee2e2; color: var(--critical); }
+.sev-tag.high { background: #ffedd5; color: var(--high); }
+.sev-tag.medium { background: #fef9c3; color: #854d0e; }
+.sev-tag.low { background: #cffafe; color: #155e75; }
+.sev-tag.info { background: #f1f5f9; color: var(--text-dim); }
+
+.demo-badge { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px;
+  background: var(--demo-bg); color: var(--demo); margin-right: 6px; }
+
+.mode-strip { background: var(--demo-bg); color: var(--demo); font-weight: 700;
+  text-align: center; padding: 6px; border-radius: 6px; margin-bottom: 16px;
+  letter-spacing: 0.08em; font-size: 13px; }
+
+.muted { color: var(--text-dim); font-size: 13px; }
+.full { grid-column: 1 / -1; }
+.chart { width: 100%; height: 120px; }
+.chart rect { fill: var(--accent); }
+.chart .axis { stroke: var(--border); }

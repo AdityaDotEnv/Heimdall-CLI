@@ -43,6 +43,7 @@ from src.detection.feature_extraction import N_FEATURES
 from src.detection.lstm_detector import LSTMDetector
 from src.detection.sequence import WINDOW_SIZE
 from src.api.approvals import router as approvals_router
+from src.api.dashboard import router as dashboard_router
 from src.models import Alert, NetworkFlow
 
 from .schemas import (
@@ -218,6 +219,30 @@ app = FastAPI(
 # (issue #121, TG#6). The router refuses everything until APPROVAL_API_TOKEN
 # is set, so mounting it here does not open anything by default.
 app.include_router(approvals_router)
+
+# The React dashboard (issue #159) is served from a separate dev origin during
+# development, so the API allows cross-origin requests from localhost only. In
+# production the frontend is served by the backend itself (same origin), and a
+# deployment that fronts them differently sets HEIMDALL_GUI_ORIGINS.
+import os as _os  # noqa: E402
+
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+
+_gui_origins = [
+    origin.strip()
+    for origin in _os.environ.get(
+        "HEIMDALL_GUI_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173",
+    ).split(",")
+    if origin.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_gui_origins,
+    allow_methods=["GET", "POST"],
+    allow_headers=["*"],
+)
+app.include_router(dashboard_router)
 
 
 # --------------------------------------------------------------------------- #
@@ -410,3 +435,21 @@ def metrics() -> MetricsResponse:
         p99_latency_ms=round(float(p99), 3),
         uptime_seconds=round(time.monotonic() - state.started_at, 1),
     )
+
+
+# --------------------------------------------------------------------------- #
+# Built dashboard (issue #159)                                                 #
+# --------------------------------------------------------------------------- #
+# Registered at the end of the module, after every API route is defined, so the
+# catch-all StaticFiles mount at "/" is genuinely last in the routing table and
+# cannot shadow /classify, /healthz, /metrics, /dashboard or /approvals. Mounted
+# only when frontend/dist exists -- a backend with no built GUI still serves its
+# JSON, which is what --api-only and the dev-server path rely on.
+_frontend_dist = _os.path.join(
+    _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))),
+    "frontend", "dist",
+)
+if _os.path.isdir(_frontend_dist):
+    from fastapi.staticfiles import StaticFiles  # noqa: E402
+
+    app.mount("/", StaticFiles(directory=_frontend_dist, html=True), name="dashboard")
