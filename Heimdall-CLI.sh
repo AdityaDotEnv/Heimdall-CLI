@@ -19,30 +19,30 @@ set -uo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
 
-VENV_DIR="${HEIMDALL_VENV:-$ROOT_DIR/.venv}"
-RUN_DIR="$ROOT_DIR/.run"
-LOG_DIR="$RUN_DIR/logs"
-PRIMARY_MODEL="${LLM_PRIMARY_MODEL:-phi4-mini}"
-VALIDATOR_MODEL="${LLM_SECONDARY_VALIDATOR_MODEL:-}"
-OLLAMA_HOST="${OLLAMA_HOST:-http://localhost:11434}"
-
+# These may be flipped by the flags parsed below, before bootstrap uses them.
+OFFLINE=false
 CHECK_ONLY=false
 SKIP_WAZUH=false
-OFFLINE=false
+GUI=false
+VALIDATOR_MODEL="${LLM_SECONDARY_VALIDATOR_MODEL:-}"
 
-mkdir -p "$RUN_DIR" "$LOG_DIR"
+# The environment bring-up -- virtual environment, dependencies, configuration
+# and the exported environment -- lives in scripts/bootstrap.sh, so the CLI and
+# the GUI launcher cannot drift apart (issue #159). Sourcing it also sets
+# VENV_DIR, RUN_DIR, LOG_DIR, OLLAMA_HOST, PRIMARY_MODEL and the hb_* output
+# helpers, and creates the run directories.
+# shellcheck source=scripts/bootstrap.sh
+source "$ROOT_DIR/scripts/bootstrap.sh"
 
 # Processes this launcher owns. Nothing else is ever signalled.
 OWNED_PIDS=()
 
-C_RESET=$'\033[0m'; C_DIM=$'\033[2m'; C_RED=$'\033[31m'
-C_GREEN=$'\033[32m'; C_YELLOW=$'\033[33m'; C_CYAN=$'\033[36m'
-if [[ ! -t 1 ]]; then C_RESET=""; C_DIM=""; C_RED=""; C_GREEN=""; C_YELLOW=""; C_CYAN=""; fi
-
-ok()   { printf '  %s[✓]%s %s\n' "$C_GREEN" "$C_RESET" "$1"; }
-warn() { printf '  %s[!]%s %s\n' "$C_YELLOW" "$C_RESET" "$1"; }
-bad()  { printf '  %s[✗]%s %s\n' "$C_RED" "$C_RESET" "$1"; }
-info() { printf '  %s%s%s\n' "$C_DIM" "$1" "$C_RESET"; }
+# The CLI's own output helpers delegate to the shared ones, so every call site
+# below is unchanged.
+ok()   { hb_ok "$1"; }
+warn() { hb_warn "$1"; }
+bad()  { hb_bad "$1"; }
+info() { hb_info "$1"; }
 
 banner() {
 cat <<'ART'
@@ -64,6 +64,7 @@ Heimdall-CLI — local SOC analyst
   ./Heimdall-CLI.sh --check      validate the installation and exit
   ./Heimdall-CLI.sh --no-wazuh   skip Wazuh ingestion
   ./Heimdall-CLI.sh --offline    do not use the network
+  ./Heimdall-CLI.sh --gui        launch the web dashboard instead of the REPL
   ./Heimdall-CLI.sh --help       this message
 EOF
 }
@@ -73,6 +74,7 @@ while [[ $# -gt 0 ]]; do
     --check) CHECK_ONLY=true ;;
     --no-wazuh|--skip-wazuh) SKIP_WAZUH=true ;;
     --offline) OFFLINE=true ;;
+    --gui) GUI=true ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage; exit 2 ;;
   esac
@@ -111,58 +113,8 @@ track() { OWNED_PIDS+=("$1"); echo "$1" >> "$RUN_DIR/owned.pids"; }
 # --------------------------------------------------------------------------
 # 1. Python runtime
 # --------------------------------------------------------------------------
-setup_python() {
-  if [[ ! -x "$VENV_DIR/bin/python" ]]; then
-    if $OFFLINE; then bad "no Python environment at $VENV_DIR and --offline was given"; return 1; fi
-    local base_python
-    base_python="$(command -v python3.11 || command -v python3 || true)"
-    [[ -n "$base_python" ]] || { bad "python3 not found; install Python 3.11+"; return 1; }
-    info "creating Python environment (first run only)…"
-    "$base_python" -m venv "$VENV_DIR" >>"$LOG_DIR/bootstrap.log" 2>&1 || {
-      bad "could not create a virtual environment — see $LOG_DIR/bootstrap.log"; return 1; }
-  fi
-  PY="$VENV_DIR/bin/python"
-  ok "Python environment ($("$PY" -c 'import sys;print(".".join(map(str,sys.version_info[:3])))'))"
-}
-
-setup_dependencies() {
-  # importlib check is much faster than pip on every launch; the stamp means
-  # a normal start costs nothing once dependencies are satisfied.
-  local stamp="$RUN_DIR/deps.ok"
-  if [[ -f "$stamp" && requirements.txt -ot "$stamp" ]]; then
-    ok "Python dependencies"
-    return 0
-  fi
-  if "$PY" - <<'EOF' >/dev/null 2>&1
-import importlib.util as u, sys
-sys.exit(0 if all(u.find_spec(m) for m in ("pydantic", "sqlalchemy", "requests", "rich", "yaml")) else 1)
-EOF
-  then
-    touch "$stamp"; ok "Python dependencies"; return 0
-  fi
-  if $OFFLINE; then bad "dependencies missing and --offline was given"; return 1; fi
-  info "installing Python dependencies (first run only, this takes a few minutes)…"
-  "$PY" -m pip install --upgrade pip >>"$LOG_DIR/bootstrap.log" 2>&1
-  if "$PY" -m pip install -r requirements.txt >>"$LOG_DIR/bootstrap.log" 2>&1; then
-    touch "$stamp"; ok "Python dependencies"
-  else
-    bad "dependency installation failed — see $LOG_DIR/bootstrap.log"; return 1
-  fi
-}
-
 # --------------------------------------------------------------------------
-# 2. Configuration
-# --------------------------------------------------------------------------
-setup_config() {
-  if [[ ! -f .env ]]; then
-    if [[ -f .env.example ]]; then cp .env.example .env; info "created .env from .env.example"
-    else warn "no .env or .env.example; using built-in defaults"; fi
-  fi
-  ok "Configuration"
-}
-
-# --------------------------------------------------------------------------
-# 3. ML model weights
+# ML model weights (CLI-specific; the shared bring-up is in bootstrap.sh)
 # --------------------------------------------------------------------------
 check_ml_models() {
   local lstm="models/lstm/lstm_threat_model.keras" cnn="models/cnn/cnn_cicids.pt" missing=0
@@ -233,12 +185,12 @@ banner
 printf '%sStarting Heimdall…%s\n\n' "$C_DIM" "$C_RESET"
 
 FATAL=0
-setup_python        || FATAL=1
+heimdall_setup_python        || FATAL=1
 if ((FATAL == 0)); then
-  setup_dependencies || FATAL=1
+  heimdall_setup_dependencies || FATAL=1
 fi
 if ((FATAL == 0)); then
-  setup_config
+  heimdall_setup_config
   check_ml_models || warn "detection will be degraded without model weights"
   if start_ollama; then
     if ensure_model "$PRIMARY_MODEL" "SOC analyst model"; then
@@ -268,8 +220,17 @@ if $CHECK_ONLY; then
   exit 0
 fi
 
-printf '\n%sHEIMDALL-CLI READY%s\n\n' "$C_GREEN" "$C_RESET"
+heimdall_export_env
 
-export PYTHONPATH="$ROOT_DIR${PYTHONPATH:+:$PYTHONPATH}"
-export OLLAMA_HOST LLM_PRIMARY_MODEL="$PRIMARY_MODEL"
+# The GUI shares this launcher's already-prepared environment: hand off to the
+# dashboard launcher rather than setting a second one up (issue #159). The
+# handoff carries --offline through; the GUI reuses the same bootstrap.
+if $GUI; then
+  printf '\n%sLaunching the Heimdall dashboard…%s\n\n' "$C_GREEN" "$C_RESET"
+  gui_args=()
+  $OFFLINE && gui_args+=(--offline)
+  exec "$ROOT_DIR/Heimdall-GUI.sh" "${gui_args[@]}"
+fi
+
+printf '\n%sHEIMDALL-CLI READY%s\n\n' "$C_GREEN" "$C_RESET"
 "$PY" -m agent
