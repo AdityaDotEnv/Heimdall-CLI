@@ -26,7 +26,8 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
-from src.wazuh.storage import AlertQuery, AlertRecord, AlertStore, StorageError
+from src.mitre.mapping import TACTIC_NAMES
+from src.wazuh.storage import AlertQuery, AlertRecord, AlertStore, StorageError, _split_ids
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +60,28 @@ class TimeBucket(BaseModel):
     #: ISO start of the bucket, UTC.
     bucket: str
     count: int
+
+
+class AttackCount(BaseModel):
+    """One ATT&CK tactic or technique and how many alerts mapped to it."""
+
+    name: str
+    count: int
+
+
+class AttackCoverage(BaseModel):
+    """What the alert set looks like in ATT&CK terms.
+
+    The triage question a severity count cannot answer: not "how loud is it"
+    but "what is the adversary actually doing". ``mapped`` against
+    ``total_alerts`` is the honest denominator -- an unmapped alert is not a
+    tactic with zero hits, it is an alert nobody has mapped yet.
+    """
+
+    tactics: list[AttackCount]
+    techniques: list[AttackCount]
+    mapped: int
+    total_alerts: int
 
 
 class Overview(BaseModel):
@@ -168,6 +191,57 @@ class DashboardMetrics:
         with self._session() as session:
             return [HostCount(host=str(h or "unknown"), count=int(n))
                     for h, n in session.execute(stmt).all()]
+
+    def attack_coverage(self, limit: int = 10, query: Optional[AlertQuery] = None) -> AttackCoverage:
+        """ATT&CK tactic and technique counts.
+
+        The two columns are comma-joined lists (``_join_ids``), so a plain
+        ``GROUP BY`` would treat "Exfiltration,Collection" as its own bucket.
+        The grouping still happens in SQL -- it is the *distinct combinations*
+        that come back, a handful of rows -- and only that small result is
+        split and tallied here. Scanning the alert table to do this would be
+        the fetch-and-tally this module avoids everywhere else.
+        """
+        stmt = self._apply(
+            select(
+                AlertRecord.mitre_tactics, AlertRecord.mitre_techniques, func.count()
+            ).group_by(AlertRecord.mitre_tactics, AlertRecord.mitre_techniques),
+            query,
+        )
+        with self._session() as session:
+            combos = session.execute(stmt).all()
+
+        tactics: dict[str, int] = {}
+        techniques: dict[str, int] = {}
+        mapped = 0
+        for raw_tactics, raw_techniques, n in combos:
+            names = _split_ids(raw_tactics)
+            ids = _split_ids(raw_techniques)
+            if names or ids:
+                mapped += int(n)
+            for name in names:
+                # Producers disagree: Wazuh group mapping writes tactic names
+                # ("Defense Evasion"), the detector mapping writes IDs
+                # ("TA0006"). Both are the same tactic, and left alone they
+                # rank as two separate rows -- one of them unreadable. The ID
+                # is the one that normalises, since names are unambiguous.
+                name = TACTIC_NAMES.get(name.strip().upper(), name)
+                tactics[name] = tactics.get(name, 0) + int(n)
+            for ident in ids:
+                techniques[ident] = techniques.get(ident, 0) + int(n)
+
+        def rank(counts: dict[str, int]) -> list[AttackCount]:
+            # Count first, then name, so equal counts do not reshuffle between
+            # refreshes and make the panel look like it is changing.
+            ordered = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+            return [AttackCount(name=k, count=v) for k, v in ordered[:limit]]
+
+        return AttackCoverage(
+            tactics=rank(tactics),
+            techniques=rank(techniques),
+            mapped=mapped,
+            total_alerts=sum(int(n) for _, _, n in combos),
+        )
 
     def alerts_over_time(
         self,
@@ -308,6 +382,28 @@ def by_severity(
     metrics: DashboardMetrics = Depends(get_metrics),
 ) -> list[SeverityCount]:
     return metrics.count_by_severity(_query_from_params(None, source, host, since_hours))
+
+
+@router.get(
+    "/mitre", response_model=AttackCoverage,
+    summary="ATT&CK tactic and technique coverage across the alert set",
+)
+def attack_coverage(
+    limit: int = Query(10, ge=1, le=50),
+    severity: Optional[str] = None,
+    source: Optional[str] = None,
+    host: Optional[str] = None,
+    since_hours: Optional[float] = None,
+    metrics: DashboardMetrics = Depends(get_metrics),
+) -> AttackCoverage:
+    try:
+        return metrics.attack_coverage(
+            limit=limit, query=_query_from_params(severity, source, host, since_hours)
+        )
+    except StorageError as exc:
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @router.get("/sources", response_model=list[SourceCount], summary="Alert count by source")

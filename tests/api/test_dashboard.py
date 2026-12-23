@@ -260,3 +260,109 @@ def test_the_router_is_mounted_on_the_service():
     paths = service.openapi()["paths"]
     assert "/dashboard/overview" in paths
     assert "/dashboard/alerts-over-time" in paths
+
+
+# ── ATT&CK coverage ─────────────────────────────────────────────────────────
+
+
+@pytest.fixture
+def attack_store(tmp_path) -> AlertStore:
+    """A store whose mappings are deliberately multi-valued and partly absent.
+
+    The single-tactic case would pass with a plain GROUP BY, so it cannot be
+    the only case covered: one alert carries two tactics and two techniques,
+    and three carry none at all.
+    """
+    store = AlertStore(dsn=f"sqlite:///{tmp_path / 'attack.db'}")
+    alerts = []
+    for i in range(4):
+        a = make_alert(i, severity=Severity.HIGH)
+        a.mitre_tactics = ["Credential Access"]
+        a.mitre_techniques = ["T1110"]
+        alerts.append(a)
+    both = make_alert(50, severity=Severity.CRITICAL)
+    both.mitre_tactics = ["Credential Access", "Exfiltration"]
+    both.mitre_techniques = ["T1110", "T1041"]
+    alerts.append(both)
+    alerts.extend(make_alert(100 + i) for i in range(3))  # unmapped
+    store.save_all(alerts)
+    return store
+
+
+def test_attack_coverage_counts_each_tactic_in_a_multi_valued_mapping(attack_store):
+    coverage = DashboardMetrics(attack_store).attack_coverage()
+    tactics = {t.name: t.count for t in coverage.tactics}
+    # The two-tactic alert counts once for each, so Credential Access is the
+    # four single-tactic alerts plus it.
+    assert tactics == {"Credential Access": 5, "Exfiltration": 1}
+    techniques = {t.name: t.count for t in coverage.techniques}
+    assert techniques == {"T1110": 5, "T1041": 1}
+
+
+def test_attack_coverage_reports_mapped_against_the_whole_store(attack_store):
+    coverage = DashboardMetrics(attack_store).attack_coverage()
+    # Unmapped alerts are not a tactic with zero hits; they are outside the
+    # numerator and inside the denominator.
+    assert coverage.mapped == 5
+    assert coverage.total_alerts == attack_store.count() == 8
+
+
+def test_attack_coverage_is_ranked_and_limited(attack_store):
+    coverage = DashboardMetrics(attack_store).attack_coverage(limit=1)
+    assert [t.name for t in coverage.tactics] == ["Credential Access"]
+    assert len(coverage.techniques) == 1
+
+
+def test_attack_coverage_is_empty_without_mappings(store):
+    coverage = DashboardMetrics(store).attack_coverage()
+    assert coverage.tactics == [] and coverage.techniques == []
+    assert coverage.mapped == 0
+    assert coverage.total_alerts == store.count() == 15
+
+
+def test_mitre_endpoint_serves_the_same_numbers(client, store):
+    body = client.get("/dashboard/mitre").json()
+    coverage = DashboardMetrics(store).attack_coverage()
+    assert body["mapped"] == coverage.mapped
+    assert body["total_alerts"] == coverage.total_alerts == 15
+
+
+def test_mitre_endpoint_honours_the_severity_filter(attack_store, monkeypatch):
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[get_store] = lambda: attack_store
+    body = TestClient(app).get("/dashboard/mitre?severity=critical").json()
+    # Only the critical alert, which is the one carrying both tactics.
+    assert {t["name"] for t in body["tactics"]} == {"Credential Access", "Exfiltration"}
+    assert body["mapped"] == 1
+
+
+def test_attack_coverage_merges_tactic_ids_with_tactic_names(tmp_path):
+    """Producers disagree on tactic format; the panel must not show both.
+
+    Wazuh group mapping writes "Credential Access", the detector mapping writes
+    "TA0006". Ranked side by side they are two rows for one tactic, and the ID
+    row is unreadable to an analyst.
+    """
+    store = AlertStore(dsn=f"sqlite:///{tmp_path / 'mixed.db'}")
+    by_name = make_alert(1)
+    by_name.mitre_tactics = ["Credential Access"]
+    by_id = make_alert(2)
+    by_id.mitre_tactics = ["TA0006"]
+    lowercased = make_alert(3)
+    lowercased.mitre_tactics = ["ta0006"]
+    store.save_all([by_name, by_id, lowercased])
+
+    coverage = DashboardMetrics(store).attack_coverage()
+    assert [(t.name, t.count) for t in coverage.tactics] == [("Credential Access", 3)]
+
+
+def test_attack_coverage_keeps_tactics_it_cannot_resolve(tmp_path):
+    # An unknown value is still a real mapping someone made; dropping it would
+    # silently shrink the picture.
+    store = AlertStore(dsn=f"sqlite:///{tmp_path / 'unknown.db'}")
+    odd = make_alert(1)
+    odd.mitre_tactics = ["TA9999"]
+    store.save_all([odd])
+    coverage = DashboardMetrics(store).attack_coverage()
+    assert [t.name for t in coverage.tactics] == ["TA9999"]

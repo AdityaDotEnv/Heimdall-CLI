@@ -1,12 +1,12 @@
 // API client for the Heimdall dashboard (issue #159).
 //
-// Every call goes through /api, which the dev server proxies to the FastAPI
-// backend and which, for the built bundle, is the backend's own origin. The
+// Calls use the FastAPI routes directly. In development, Vite proxies those
+// paths to the backend; in production, the built bundle and API share an origin. The
 // types mirror the Pydantic models in src/api/dashboard.py; they are the
 // contract between the two halves, so they live next to the fetch calls rather
 // than being scattered through the components.
 
-const BASE = "/api";
+const BASE = "";
 
 export interface SeverityCount { severity: string; count: number; }
 export interface SourceCount { source: string; count: number; }
@@ -58,6 +58,15 @@ export interface AlertList {
   rows: AlertRow[];
 }
 
+export interface AttackCount { name: string; count: number; }
+
+export interface AttackCoverage {
+  tactics: AttackCount[];
+  techniques: AttackCount[];
+  mapped: number;
+  total_alerts: number;
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -91,5 +100,6 @@ export const api = {
     if (params.severity) q.set("severity", params.severity);
     return get<AlertList>(`/dashboard/alerts?${q.toString()}`);
   },
+  attackCoverage: (limit = 8) => get<AttackCoverage>(`/dashboard/mitre?limit=${limit}`),
   health: () => get<{ status: string }>("/healthz"),
 };
