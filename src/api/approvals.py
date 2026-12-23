@@ -114,7 +114,9 @@ def get_gate() -> ApprovalGate:
     """The approval gate these endpoints act through."""
     global _gate
     if _gate is None:
-        _gate = ApprovalGate()
+        from src.response.factory import build_response_executor
+
+        _gate = ApprovalGate(executor=build_response_executor(get_settings()))
     return _gate
 
 

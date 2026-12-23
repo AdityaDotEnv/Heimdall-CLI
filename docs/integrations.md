@@ -15,6 +15,8 @@ refuses rather than falling back to something permissive.
 |---|---|---|
 | `WAZUH_ACTIVE_RESPONSE_ENABLED` | `false` | Opt in to real containment. Off means `SimulatedBackend`. |
 | `WAZUH_ACTIVE_RESPONSE_TIMEOUT` | `15.0` | Seconds to wait on the manager. |
+| `WAZUH_ENFORCEMENT_AGENT_ID` | *empty* | Wazuh agent ID for IP blocking/unblocking; those actions are refused until configured. |
+| `WAZUH_IDENTITY_AGENT_ID` | *empty* | Wazuh agent ID for account enable/disable; those actions are refused until configured. |
 | `SOAR_WEBHOOK_URL` | *empty* | Where to publish events. Empty disables publishing. |
 | `SOAR_WEBHOOK_SECRET` | *empty* | HMAC-SHA256 signing key. Empty **refuses to publish**. |
 | `SOAR_WEBHOOK_TIMEOUT` | `5.0` | Seconds to wait on the receiver. |
@@ -26,6 +28,12 @@ refuses rather than falling back to something permissive.
 
 `src/integrations/webhook.py`. Signed JSON over HTTP POST, to an on-premises
 SOAR such as Shuffle, TheHive or n8n.
+
+When `SOAR_WEBHOOK_URL` and `SOAR_WEBHOOK_SECRET` are configured, the running
+agent publishes `incident.detected` after an investigation completes and
+`approval.requested` when an action is queued for a human. Delivery failures
+are logged and do not interrupt the investigation or approval flow. Incident
+payloads omit the raw SIEM document.
 
 ### Envelope
 
@@ -244,6 +252,15 @@ Three deliberate choices:
 
 `WazuhActiveResponseBackend` in `src/response/backend.py`, behind the same
 `ResponseBackend` interface as the default `SimulatedBackend`.
+
+The application selects this backend through `WAZUH_ACTIVE_RESPONSE_ENABLED=true`.
+With the default `false`, it uses the simulated backend. When enabled, the
+CLI builds the Wazuh client from `WAZUH_API_URL`, `WAZUH_API_USER`,
+`WAZUH_API_PASSWORD`, `WAZUH_VERIFY_TLS`, and `WAZUH_ACTIVE_RESPONSE_TIMEOUT`.
+An enabled but incomplete connection configuration fails closed during
+startup; it never falls back to simulation. TLS verification defaults to on;
+for a private CA, set `REQUESTS_CA_BUNDLE` to its PEM file instead of disabling
+verification.
 
 ```python
 from src.response.backend import WazuhActiveResponseBackend

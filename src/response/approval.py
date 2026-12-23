@@ -24,7 +24,7 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from sqlalchemy import JSON, Column, DateTime, String, create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Session
@@ -149,11 +149,13 @@ class ApprovalGate:
         audit: Optional[AuditLog] = None,
         *,
         timeout_seconds: int = DEFAULT_APPROVAL_TIMEOUT_SECONDS,
+        on_approval_requested: Optional[Callable[[ApprovalRequest], None]] = None,
     ) -> None:
         self.executor = executor or ResponseExecutor()
         self.store = store or ApprovalStore()
         self.audit = audit or AuditLog()
         self.timeout_seconds = timeout_seconds
+        self.on_approval_requested = on_approval_requested
 
     # -- intake ---------------------------------------------------------
 
@@ -195,6 +197,16 @@ class ApprovalGate:
                 AuditEvent.APPROVAL_REQUESTED, request, actor="auto",
                 reason="; ".join(recommendation.approval_reasons) or f"{request.risk_tier.value} risk tier",
             )
+            if self.on_approval_requested is not None:
+                try:
+                    self.on_approval_requested(request)
+                except Exception as exc:  # noqa: BLE001 - notifications cannot block the gate
+                    logger.warning(
+                        "approval-request notification failed for %s: %s: %s",
+                        request.id,
+                        type(exc).__name__,
+                        exc,
+                    )
             logger.info("approval required for %s %s (%s)", request.action.value, request.target, request.id)
             return GateOutcome(request)
 

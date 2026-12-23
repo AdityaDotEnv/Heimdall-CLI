@@ -23,6 +23,7 @@ from src.integrations.webhook import (
     WebhookPublisher,
     approval_requested_event,
     incident_event,
+    incident_event_from_state,
     sign_payload,
     verify_signature,
 )
@@ -155,6 +156,39 @@ def test_incident_envelope_does_not_claim_the_action_ran(alert):
     envelope = incident_event(investigation_id="INV-1", alert=alert, verdict="escalate")
     assert "proposed_actions" in envelope["payload"]
     assert "executed_actions" not in envelope["payload"]
+
+
+def test_completed_state_builds_a_minimal_incident_event(alert):
+    state = {
+        "investigation_id": "INV-1",
+        "alert": alert.model_dump(mode="json"),
+        "triage_decision": {
+            "verdict": "suspicious",
+            "meaning": "evidence supports further review",
+            "detection_confidence": 0.72,
+        },
+        "response": {
+            "pending_approval": [{
+                "action": "isolate_host",
+                "target": "web-01",
+                "risk_tier": "high",
+                "rationale": "lateral movement",
+            }],
+            "executed": [],
+        },
+    }
+
+    envelope = incident_event_from_state(state)
+
+    assert envelope is not None
+    assert envelope["event"] == EVENT_INCIDENT_DETECTED
+    assert envelope["payload"]["verdict"] == "suspicious"
+    assert envelope["payload"]["proposed_actions"][0]["requires_approval"] is True
+    assert "full_log" not in envelope["payload"]["alert"]
+
+
+def test_state_without_a_verdict_does_not_emit_an_incident_event():
+    assert incident_event_from_state({"investigation_id": "INV-1"}) is None
 
 
 def test_approval_envelope_carries_the_id_to_decide_against():

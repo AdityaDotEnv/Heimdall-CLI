@@ -706,19 +706,44 @@ def main() -> None:
     # Response layer (issues #116, #117). Built here rather than inside
     # _build_nodes so the REPL can reach the gate directly for `pending`,
     # `approve` and `audit` without going through the graph.
+    webhook_publisher = None
+    try:
+        from src.integrations.webhook import (
+            WebhookPublisher,
+            approval_requested_event,
+            incident_event_from_state,
+        )
+
+        configured_publisher = WebhookPublisher.from_settings(settings)
+        if configured_publisher.enabled:
+            webhook_publisher = configured_publisher
+    except Exception as exc:
+        log.warning("SOAR webhook unavailable: %s: %s", type(exc).__name__, exc)
+
+    approval_notifier = None
+    if webhook_publisher is not None:
+        approval_notifier = lambda request: webhook_publisher.publish(
+            approval_requested_event(request)
+        )
+
     approval_gate = None
     try:
-        from src.response import ApprovalGate, ApprovalStore, AuditLog, ResponseExecutor
-        from src.response.allowlist import AssetAllowlist
+        from src.response import ApprovalGate, ApprovalStore, AuditLog
+        from src.response.factory import build_response_executor
 
         approval_gate = ApprovalGate(
-            executor=ResponseExecutor(allowlist=AssetAllowlist.from_settings(settings)),
+            executor=build_response_executor(settings),
             store=ApprovalStore(),
             audit=AuditLog(),
             timeout_seconds=int(os.environ.get("APPROVAL_TIMEOUT_SECONDS", "900")),
+            on_approval_requested=approval_notifier,
         )
         nodes.approval_gate = approval_gate
-        log.info("response layer ready (approval timeout=%ss)", approval_gate.timeout_seconds)
+        log.info(
+            "response layer ready (backend=%s, approval timeout=%ss)",
+            approval_gate.executor.backend.name,
+            approval_gate.timeout_seconds,
+        )
     except Exception as exc:
         log.warning("response layer unavailable: %s: %s", type(exc).__name__, exc)
 
@@ -758,7 +783,14 @@ def main() -> None:
     db_path = default_checkpoint_path()
     with sqlite_checkpointer(db_path) as checkpointer:
         app = build_graph(nodes, checkpointer=checkpointer)
-        runner = InvestigationRunner(app)
+        incident_notifier = None
+        if webhook_publisher is not None:
+            def incident_notifier(state):
+                envelope = incident_event_from_state(state)
+                if envelope is not None:
+                    webhook_publisher.publish(envelope)
+
+        runner = InvestigationRunner(app, on_complete=incident_notifier)
 
         # ------------------------------------------------------------------
         # Continuous Wazuh ingestion (issue #105)

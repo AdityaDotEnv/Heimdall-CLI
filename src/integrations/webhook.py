@@ -172,6 +172,37 @@ def approval_requested_event(request: Any) -> dict[str, Any]:
     )
 
 
+def incident_event_from_state(state: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """Build the minimal SOAR incident event from a completed graph state."""
+    decision = state.get("triage_decision") or {}
+    verdict = decision.get("verdict") or decision.get("final_verdict")
+    if not verdict:
+        return None
+
+    response = state.get("response") or {}
+    actions = [
+        {**item, "requires_approval": True}
+        for item in response.get("pending_approval", [])
+    ]
+    actions.extend(
+        {**item, "requires_approval": False}
+        for item in response.get("executed", [])
+    )
+    alert = state.get("alert") or {}
+    conflict = state.get("conflict") or {}
+    return incident_event(
+        investigation_id=str(state.get("investigation_id") or "unknown"),
+        alert=alert,
+        verdict=str(getattr(verdict, "value", verdict)),
+        confidence=decision.get("detection_confidence", decision.get("confidence")),
+        mitre_tactics=alert.get("mitre_tactics") or [],
+        mitre_techniques=alert.get("mitre_techniques") or [],
+        recommended_actions=actions,
+        guard_status=conflict.get("status"),
+        summary=str(decision.get("meaning") or ""),
+    )
+
+
 def _alert_view(alert: Any) -> dict[str, Any]:
     """The alert fields a SOAR needs, and not the whole raw payload.
 

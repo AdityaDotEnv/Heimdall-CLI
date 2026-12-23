@@ -1,8 +1,7 @@
 # Heimdall-CLI — Configuration Reference
 
-All runtime configuration is read from environment variables. Copy `.env.example` to `.env`
-and fill in real values. Both the native path and Docker Compose read the same `.env` — there
-is no separate Docker-only config file.
+Runtime configuration is read from environment variables. Copy `.env.example` to `.env`
+and fill in real values. This checkout supports the native launchers and has no Docker deployment.
 
 ```bash
 cp .env.example .env
@@ -20,7 +19,7 @@ python scripts/check_env.py
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `AGENT_ENV` | No | `native` | Deployment mode. `native` (default) or `docker`. Set automatically by `start_services.sh` and `docker-compose.yml` — you normally don't need to change this. |
+| `AGENT_ENV` | No | `native` | Runtime label shown by the CLI. `scripts/start_services.sh` sets it to `native`; this checkout has no Docker deployment. |
 | `LOG_LEVEL` | No | `INFO` | Logging verbosity: `DEBUG` · `INFO` · `WARNING` · `ERROR`. |
 
 ---
@@ -32,7 +31,11 @@ python scripts/check_env.py
 | `WAZUH_API_URL` | Yes | — | Base URL of the Wazuh manager REST API, no trailing slash. Example: `https://localhost:55000` |
 | `WAZUH_API_USER` | Yes | — | Wazuh API username. Rotate the default `wazuh-wui` credential before scripting — see [docs/install.md §1a.2](install.md#1a2-wazuh-manager-in-wsl2). |
 | `WAZUH_API_PASSWORD` | Yes | — | Wazuh API password. |
-| `WAZUH_VERIFY_TLS` | No | `false` | Verify the Wazuh TLS certificate. Set to `true` in production. |
+| `WAZUH_VERIFY_TLS` | No | `true` | Verify the Wazuh TLS certificate. For a private CA, set `REQUESTS_CA_BUNDLE` to its PEM file; disable verification only for local development. |
+| `WAZUH_ACTIVE_RESPONSE_ENABLED` | No | `false` | Use the real Wazuh response backend instead of simulation. Keep disabled unless manager commands and routing are configured. |
+| `WAZUH_ACTIVE_RESPONSE_TIMEOUT` | No | `15` | Timeout in seconds for Wazuh manager requests. |
+| `WAZUH_ENFORCEMENT_AGENT_ID` | No | — | Wazuh agent ID for IP block/unblock actions; without it, these actions are refused. |
+| `WAZUH_IDENTITY_AGENT_ID` | No | — | Wazuh agent ID for account enable/disable actions; without it, these actions are refused. |
 | `WAZUH_ALERTS_JSON_PATH` | Yes | `/var/ossec/logs/alerts/alerts.json` | Path to the Wazuh alert file. On Windows/WSL2: `\\wsl.localhost\Ubuntu\var\ossec\logs\alerts\alerts.json` |
 | `WAZUH_INITIAL_LOOKBACK_SECONDS` | No | `3600` | How far back to look on the very first poll (seconds). |
 
@@ -49,7 +52,7 @@ python scripts/check_env.py
 |---|---|---|---|
 | `OLLAMA_HOST` | Yes | `http://localhost:11434` | Host:port where Ollama is listening. May point at a teammate's LAN IP. |
 | `OLLAMA_MODEL` | Yes | `phi4-mini` | Default model tag for triage reasoning. Must already be pulled (`ollama list`). |
-| `MODELS_DIR` | No | `./models` | Directory on the **host** containing model weight files. Bind-mounted into the Ollama container under Docker Compose; used directly by native Ollama. |
+| `MODELS_DIR` | No | `./models` | Directory containing local model weight files used by native Ollama. |
 
 ---
 
@@ -74,12 +77,7 @@ Three distinct model roles. Each can point at a different Ollama-served model.
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `POSTGRES_HOST` | No | `localhost` | Postgres server hostname. |
-| `POSTGRES_PORT` | No | `5432` | Postgres server port. |
-| `POSTGRES_DB` | Yes | — | Database name (create manually: `CREATE DATABASE soc_agent;`). |
-| `POSTGRES_USER` | Yes | — | Postgres role name (create manually: `CREATE USER soc_agent ...`). |
-| `POSTGRES_PASSWORD` | Yes | — | Postgres role password. |
-| `POSTGRES_DSN` | No | built from above fields | Full SQLAlchemy DSN. Override if you prefer a single DSN string over individual fields. Example: `postgresql+psycopg://soc_agent:password@localhost:5432/soc_agent` |
+| `POSTGRES_DSN` | Yes | — | Full SQLAlchemy DSN for alert storage. Create the database and role separately. Example: `postgresql+psycopg://soc_agent:password@localhost:5432/soc_agent` |
 | `CONFLICT_LOG_DSN` | No | same as `POSTGRES_DSN` | DSN for the hallucination guard audit log (`triage_conflicts` table). Leave blank to reuse the main database. Set explicitly only if you want the audit log in a separate database. |
 
 > **Postgres 15+ note:** Non-owner roles need explicit grants on the `public` schema.
@@ -104,9 +102,9 @@ Three distinct model roles. Each can point at a different Ollama-served model.
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `INFERENCE_SERVER_URL` | No | `http://127.0.0.1:8000` | URL of the FastAPI inference service. Used by the agent to POST `/classify` requests. In Docker Compose this is set to `http://inference:8000`. |
-| `INFERENCE_PORT` | No | `8000` | Port the inference service binds to. Overridden in `docker-compose.yml` via `INFERENCE_PORT`. |
-| `MODELS_DIR` | No | `./models` | Path to the directory containing `models/cnn/` and `models/lstm/` checkpoint files. The inference service reads from this path. In the Docker image, model weights are bind-mounted here at runtime — they are never baked into the image. |
+| `INFERENCE_SERVER_URL` | No | `http://127.0.0.1:8000` | URL of the FastAPI inference service. Used by the agent to POST `/classify` requests. |
+| `INFERENCE_PORT` | No | `8000` | Port the inference service binds to when started by `scripts/start_services.sh`. |
+| `MODELS_DIR` | No | `./models` | Path to the directory containing `models/cnn/` and `models/lstm/` checkpoint files. The inference service reads from this path. |
 | `DETECTION_MIN_FEATURE_COVERAGE` | No | schema default (`0.9`) | Minimum fraction of a detector schema's features that must be validly mapped for an authoritative CNN/LSTM verdict. Required-feature failures block inference regardless. See [`input_schemas.md`](input_schemas.md). |
 | `DETECTION_ALLOW_PARTIAL_INFERENCE` | No | `false` | Run models on `partial` mappings (missing non-required features imputed with the training mean). Such results are flagged non-authoritative and never drive a benign routing decision. |
 
@@ -148,16 +146,8 @@ sudo setcap cap_net_raw,cap_net_admin+eip $(readlink -f $(which dumpcap))
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `AGENT_HOST` | No | `127.0.0.1` | Host the agent's internal HTTP server binds to. Set to `0.0.0.0` in Docker. |
+| `AGENT_HOST` | No | `127.0.0.1` | Host the agent's internal HTTP server binds to. |
 | `AGENT_PORT` | No | `8765` | Port the agent's internal HTTP server listens on. Used for the `/health` health-check endpoint. |
-
----
-
-## Hugging Face (for gated model access)
-
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `HF_TOKEN` | No | — | Hugging Face token with approved access to `fdtn-ai/antares-350m`. Used by `scripts/ollama-entrypoint.sh` to pull the gated model inside the Docker container. If unset, the Antares pull is skipped (service starts in degraded mode for the validator role). |
 
 ---
 
@@ -168,7 +158,7 @@ sudo setcap cap_net_raw,cap_net_admin+eip $(readlink -f $(which dumpcap))
 WAZUH_API_URL=https://localhost:55000
 WAZUH_API_USER=wazuh-wui
 WAZUH_API_PASSWORD=<your rotated password>
-WAZUH_VERIFY_TLS=false
+WAZUH_VERIFY_TLS=true
 WAZUH_ALERTS_JSON_PATH=/var/ossec/logs/alerts/alerts.json
 
 # Ollama
@@ -192,12 +182,3 @@ Set `TI_ENABLED=false` to skip all outbound threat-intel calls. Set
 on your hardware.
 
 ---
-
-## Docker pull retry
-
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `PULL_RETRIES` | No | `5` | How many times `scripts/docker-setup.sh` and `scripts/ollama-entrypoint.sh` retry a failed image or model pull before giving up. Increase on slow or flaky connections. |
-| `PULL_RETRY_DELAY` | No | `10` | Seconds before the first retry. Doubles each subsequent attempt (exponential back-off). |
-| `AGENT_IMAGE` | No | `ghcr.io/adityadotenv/heimdall-cli/agent:latest` | Agent image reference used by `docker-compose.yml`. Override to pin a specific version tag. |
-| `INFERENCE_IMAGE` | No | `ghcr.io/adityadotenv/heimdall-cli/inference:latest` | Inference image reference. Override to pin a specific version tag. |

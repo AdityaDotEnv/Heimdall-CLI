@@ -67,6 +67,19 @@ class TestHighRiskRequiresApproval:
         assert not outcome.executed
         assert gate.executor.active_containments() == []
 
+    def test_pending_approval_notifies_the_configured_listener(self, gate):
+        notified = []
+        configured_gate = ApprovalGate(
+            executor=gate.executor,
+            store=gate.store,
+            audit=gate.audit,
+            on_approval_requested=notified.append,
+        )
+
+        outcome = configured_gate.submit(high_risk())
+
+        assert notified == [outcome.request]
+
     def test_direct_execution_without_approval_is_refused(self, gate):
         """The bypass attempt the acceptance criteria ask for."""
         outcome = gate.submit(high_risk())

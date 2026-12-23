@@ -61,6 +61,21 @@ def triage(verdict: TriageVerdict, confidence: float) -> TriageResult:
     )
 
 
+def test_runner_notifies_after_an_investigation_completes(alert):
+    completed = []
+
+    class StubApp:
+        def invoke(self, state, config):
+            return {**state, "triage_decision": {"verdict": "suspicious"}}
+
+    runner = InvestigationRunner(StubApp(), on_complete=completed.append)
+
+    result = runner.run(alert, investigation_id="INV-COMPLETE")
+
+    assert result["triage_decision"]["verdict"] == "suspicious"
+    assert completed == [result]
+
+
 class StubTriager:
     def __init__(self, result=None, fail: bool = False):
         self.result, self.fail, self.calls = result, fail, 0

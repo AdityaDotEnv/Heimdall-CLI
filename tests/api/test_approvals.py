@@ -15,7 +15,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from src.api.approvals import get_gate, router
+from src.api.approvals import get_gate, router, set_gate
 from src.models.response_action import ActionType, RecommendedAction, RiskTier
 from src.response.actions import ResponseExecutor
 from src.response.approval import ApprovalGate, ApprovalStore
@@ -143,6 +143,27 @@ def test_a_whitespace_only_token_is_treated_as_unconfigured(gate, monkeypatch):
     app.include_router(router)
     app.dependency_overrides[get_gate] = lambda: gate
     assert TestClient(app).get("/approvals/pending").status_code == 503
+
+
+def test_default_approval_api_gate_uses_configured_response_backend(monkeypatch):
+    from src.api import approvals
+    from src.response import factory
+    from src.response.actions import ResponseExecutor
+
+    class ConfiguredBackend:
+        name = "configured-test-backend"
+
+    executor = ResponseExecutor(backend=ConfiguredBackend())
+    monkeypatch.setattr(factory, "build_response_executor", lambda settings: executor)
+
+    set_gate(None)
+    settings = FakeSettings()
+    monkeypatch.setattr(approvals, "get_settings", lambda: settings)
+
+    try:
+        assert get_gate().executor is executor
+    finally:
+        set_gate(None)
 
 
 # ── Deciding ────────────────────────────────────────────────────────────────

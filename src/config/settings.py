@@ -68,7 +68,7 @@ class Settings(BaseSettings):
     wazuh_api_url: str = Field(..., alias="WAZUH_API_URL")
     wazuh_api_user: str = Field(..., alias="WAZUH_API_USER")
     wazuh_api_password: str = Field(..., alias="WAZUH_API_PASSWORD")
-    wazuh_verify_tls: bool = Field(default=False, alias="WAZUH_VERIFY_TLS")
+    wazuh_verify_tls: bool = Field(default=True, alias="WAZUH_VERIFY_TLS")
     wazuh_initial_lookback_seconds: int = Field(default=3600, alias="WAZUH_INITIAL_LOOKBACK_SECONDS")
     wazuh_alerts_json_path: str = Field(
         default="/var/ossec/logs/alerts/alerts.json", alias="WAZUH_ALERTS_JSON_PATH"
@@ -202,6 +202,8 @@ class Settings(BaseSettings):
     wazuh_active_response_timeout: float = Field(
         default=15.0, alias="WAZUH_ACTIVE_RESPONSE_TIMEOUT"
     )
+    wazuh_enforcement_agent_id: str = Field(default="", alias="WAZUH_ENFORCEMENT_AGENT_ID")
+    wazuh_identity_agent_id: str = Field(default="", alias="WAZUH_IDENTITY_AGENT_ID")
     #: Where incident and approval-request events are published for a SOAR.
     #: Empty disables publishing entirely.
     soar_webhook_url: str = Field(default="", alias="SOAR_WEBHOOK_URL")

@@ -21,7 +21,7 @@ import sqlite3
 import uuid
 from collections.abc import Iterator, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from langgraph.graph import END, START, StateGraph
 
@@ -234,8 +234,27 @@ def sqlite_checkpointer(path: str | Path | None = None) -> Iterator[Any]:
 class InvestigationRunner:
     """Run investigations over a compiled graph, one thread per investigation."""
 
-    def __init__(self, app: Any) -> None:
+    def __init__(
+        self,
+        app: Any,
+        *,
+        on_complete: Callable[[InvestigationState], None] | None = None,
+    ) -> None:
         self.app = app
+        self.on_complete = on_complete
+
+    def _notify_complete(self, state: InvestigationState) -> None:
+        if self.on_complete is None:
+            return
+        try:
+            self.on_complete(state)
+        except Exception as exc:  # noqa: BLE001 - notification failure must not fail an investigation
+            logger.warning(
+                "investigation-complete notification failed for %s: %s: %s",
+                state.get("investigation_id", "unknown"),
+                type(exc).__name__,
+                exc,
+            )
 
     @staticmethod
     def initial_state(
@@ -271,7 +290,9 @@ class InvestigationRunner:
             disk_image_path=disk_image_path,
         )
         config = {"configurable": {"thread_id": state["investigation_id"]}}
-        return self.app.invoke(state, config)
+        result = self.app.invoke(state, config)
+        self._notify_complete(result)
+        return result
 
     def resume(self, investigation_id: str) -> InvestigationState:
         """Continue an investigation that was interrupted part-way through.
@@ -281,7 +302,9 @@ class InvestigationRunner:
         investigation survive a restart.
         """
         config = {"configurable": {"thread_id": investigation_id}}
-        return self.app.invoke(None, config)
+        result = self.app.invoke(None, config)
+        self._notify_complete(result)
+        return result
 
     def get_state(self, investigation_id: str) -> Any:
         """The checkpointed state of an investigation, including its next node."""
