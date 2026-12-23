@@ -1,10 +1,8 @@
 # Installation & Dev Environment Setup
 
-This project targets hardware that may not be able to run Docker reliably
-(e.g. 8GB RAM laptops). The **native setup is the required, primary path**.
-Docker Compose exists as an **optional convenience** for contributors whose
-machines can run it — it is never a hard dependency, and nothing elsewhere
-in the codebase assumes it's present.
+This checkout supports the **native setup**. Docker deployment files and helper
+scripts were removed; see [the forensics notes](forensics.md)
+for that history. Use the native launchers below.
 
 Pick the section that matches your OS:
 
@@ -14,7 +12,6 @@ Pick the section that matches your OS:
   everything else stays native on Windows. Read this section even if
   you're used to "native setup" meaning no VMs — the split is intentional
   and explained below.
-- **Anyone, optionally** → [Section 2](#2-docker-compose-optional-path)
 - **Everyone, before your first Milestone 4 run** → [Section 1b](#1b-local-llm-setup-phi4-mini--antares-350m)
   — pulling `phi4-mini` and `cisco-antares-350m` into Ollama, same steps
   regardless of OS
@@ -142,9 +139,8 @@ source venv/bin/activate && python -m agent
 ## 1a. Native setup (Windows 11)
 
 Wazuh's manager, indexer, and dashboard only ship for Linux — there's no
-native Windows build. Rather than running the whole stack in Docker (which
-this project avoids on RAM-constrained hardware) or skipping Wazuh
-entirely, the setup splits across two environments on the same machine:
+native Windows build. Since this checkout does not include a Docker deployment,
+the setup splits across two environments on the same machine:
 
 | Service             | Where it runs  | Why                                                                            |
 | ------------------- | -------------- | ------------------------------------------------------------------------------ |
@@ -382,7 +378,7 @@ Fill in, at minimum:
 WAZUH_API_URL=https://localhost:55000
 WAZUH_API_USER=wazuh-wui
 WAZUH_API_PASSWORD=<the password you rotated to>
-WAZUH_VERIFY_TLS=false
+WAZUH_VERIFY_TLS=true
 WAZUH_ALERTS_JSON_PATH=\\wsl.localhost\Ubuntu\var\ossec\logs\alerts\alerts.json
 
 OLLAMA_HOST=http://localhost:11434
@@ -479,9 +475,9 @@ before you need the model, not the day of.
    hf auth login
    ```
 
-   The resulting token is what `HF_TOKEN` in `.env` / `docker-compose.yml`
-   should be set to — a generic HF token without approved access to this
-   specific gated repo will fail with a 403, even if it's otherwise valid.
+   The `hf` CLI uses this login for gated-model downloads. A generic HF token
+   without approved access to this specific repo will fail with a 403, even
+   if it is otherwise valid.
 
 4. **Get the model into Ollama.** The official repo ships safetensors
    only, no GGUF — Ollama's `ollama pull hf.co/<repo>:<tag>` shortcut
@@ -558,8 +554,7 @@ for model in ('phi4-mini', 'cisco-antares-350m'):
 
 Both calls should return well under 60s on 8GB-RAM / 4GB-VRAM class
 hardware — this is the AC check for issue #15. If `cisco-antares-350m`
-is missing or the pull failed silently, `start_services.sh` / the Docker
-entrypoint (`scripts/ollama-entrypoint.sh`) will have logged a `WARNING`
+is missing or the pull failed silently, `start_services.sh` will have logged a `WARNING`
 and continued without it rather than failing the whole startup — check
 those logs if `ollama list` doesn't show it.
 
@@ -651,148 +646,7 @@ script's output should look like.
 
 ---
 
-## 2. Docker Compose (optional path)
-
-> **Docker Compose is an optional convenience only.** It is not required
-> for development. Everything you can do with it, you can also do
-> natively — use whichever fits your machine.
-
-### 2.1 Prerequisites
-
-- Docker Engine ≥ 24 and Docker Compose plugin (`docker compose version`)
-- At least 6 GB free RAM available to Docker (8 GB recommended)
-- `.env` filled in — copy from `.env.example` first (see §1.5)
-- ~5 GB free disk for images + model weights (model weights stored in `MODELS_DIR`, not baked into images)
-
-> **On slow or metered connections:** The Ollama container pulls `phi4-mini` (~2.5 GB) on
-> first start. The setup script handles this with retry + exponential back-off so a
-> transient network drop doesn't abort the whole install. Tune `PULL_RETRIES` and
-> `PULL_RETRY_DELAY` in `.env` if your connection is especially unreliable.
-
-### 2.2 First-run walkthrough
-
-**Use the setup script** — it handles image pulls with retry so a transient network
-drop doesn't abort the install:
-
-```bash
-# 1. Run the setup script — does everything in order
-bash scripts/docker-setup.sh
-```
-
-The script:
-- Creates `.env` from `.env.example` if missing and prompts you to fill it in
-- Validates required `.env` values
-- Pre-pulls `postgres`, `wazuh`, and `ollama` base images one at a time with
-  exponential-back-off retry (up to 5 attempts per image)
-- Builds the `inference` and `agent` images in parallel
-- Runs `docker compose up -d`
-
-**Manual equivalent** (if you prefer step-by-step):
-
-```bash
-# 1. Copy and fill in environment config
-cp .env.example .env
-# Edit .env — set WAZUH_API_USER, WAZUH_API_PASSWORD, POSTGRES_PASSWORD at minimum
-
-# 2. Pull base images separately (retry if interrupted)
-docker pull postgres:16-alpine
-docker pull wazuh/wazuh-manager:4.9.0
-docker pull ollama/ollama:0.6.5
-
-# 3. Build inference and agent images
-docker compose build inference agent
-
-# 4. Start the stack
-docker compose up -d
-```
-
-```bash
-# 5. Watch the Ollama model pull — phi4-mini (~2.5 GB), takes 5-15 min on first run
-docker compose logs -f ollama
-# Wait for: "[ollama-entrypoint] model setup complete."
-
-# 6. Check all services are healthy
-docker compose ps
-```
-
-Expected output (all services `healthy`):
-
-```
-NAME                   IMAGE                             STATUS
-soc-agent-wazuh        wazuh/wazuh-manager:4.9.0         Up (healthy)
-soc-agent-ollama       ollama/ollama:0.6.5               Up (healthy)
-soc-agent-postgres     postgres:16-alpine                Up (healthy)
-soc-agent-inference    soc-agent-inference               Up (healthy)
-soc-agent              soc-agent                         Up (healthy)
-```
-
-> **Health check timings:**
-> - `wazuh`: 60s start period (takes ~30-40s to init)
-> - `ollama`: **10 min** start period — covers a first-time model pull on slow connections
-> - `postgres`: 30s start period
-> - `inference`: 60s start period (model warm-up ~20s)
->
-> The `agent` waits on all four being `healthy` before starting.
-
-**Customisation without editing `docker-compose.yml`:**
-
-```bash
-# Copy the override template
-cp docker-compose.override.yml.example docker-compose.override.yml
-# Uncomment what you need (skip Ollama container, GPU, custom model dir, etc.)
-docker compose up -d
-```
-
-**Slow/metered connections — tune pull retries:**
-
-Add to `.env` before running the setup script:
-```ini
-PULL_RETRIES=10       # default 5 — increase on flaky connections
-PULL_RETRY_DELAY=15   # default 10s — seconds between first retry (doubles each attempt)
-```
-
-```bash
-# 5. Verify the inference service
-curl -s http://localhost:8000/healthz | python3 -m json.tool
-# Expected: {"status": "ok", "models": {"cnn": {"loaded": true}, "lstm": {"loaded": true}}}
-
-# 6. Verify the agent is running
-curl -s http://localhost:8765/health
-# Expected: {"status": "ok"}
-
-# 7. Follow agent logs
-docker compose logs -f agent
-```
-
-### 2.3 Stopping and restarting
-
-```bash
-# Stop all services (keeps volumes)
-docker compose down
-
-# Stop and remove volumes (wipes Postgres data and Wazuh state)
-docker compose down -v
-
-# Restart a single service
-docker compose restart agent
-
-# Rebuild the agent image after code changes
-docker compose up -d --build agent
-```
-
-### 2.4 Running individual services
-
-```bash
-# Inference service only (useful for testing without the full stack)
-docker compose up -d inference
-
-# Ollama only (useful when running the agent natively but wanting Docker Ollama)
-docker compose up -d ollama
-```
-
----
-
-## 3. Native first-run checklist
+## 2. Native first-run checklist
 
 After completing sections 1–1c on a clean Ubuntu 22.04 machine, run through
 this checklist in order before declaring the setup done:
@@ -835,17 +689,13 @@ If all six steps complete without errors, the setup is verified.
 
 ---
 
-## 4. How the codebase picks a mode
+## 3. Native runtime mode
 
-The agent never checks "is Docker running" to decide anything. It reads
-`AGENT_ENV` (`native` or `docker`), which `start_services.sh` and
-`docker-compose.yml` set automatically. All other config (Wazuh URL, Ollama
-host, Postgres DSN, etc.) comes from environment variables in both paths,
-so the two setups never assume the other is present.
+`AGENT_ENV` is set to `native` by `scripts/start_services.sh` and displayed in the CLI banner. This checkout does not include Docker deployment support.
 
 ---
 
-## 5. Troubleshooting FAQ
+## 4. Troubleshooting FAQ
 
 ### FAQ 1 — `python scripts/check_env.py` reports Wazuh FAIL
 
@@ -897,33 +747,7 @@ Use the community GGUF as a temporary unblock while the access request is review
 
 ---
 
-### FAQ 3 — `docker compose ps` shows `inference` or `agent` as `unhealthy`
-
-**Symptom:** One or more services stuck in `starting` or `unhealthy` after `docker compose up -d`.
-
-**Cause (a):** Ollama still pulling the model — the `agent` health check will fail until Ollama is
-`healthy`. Wait for the pull to finish:
-```bash
-docker compose logs -f ollama
-# Wait for: model 'phi4-mini' is ready
-```
-
-**Cause (b):** Inference container can't load model artifacts.
-```bash
-docker compose logs inference
-# Look for: FileNotFoundError or model load errors
-# Fix: confirm MODELS_DIR in .env points to a directory containing models/cnn/ and models/lstm/
-```
-
-**Cause (c):** Postgres not ready when inference/agent starts.
-```bash
-docker compose restart inference agent
-# Both depend on postgres: service_healthy; a restart after postgres is up resolves this
-```
-
----
-
-### FAQ 4 — Alert file permissions break after Wazuh log rotation
+### FAQ 3 — Alert file permissions break after Wazuh log rotation
 
 **Symptom:** `ingest_alerts.py` worked yesterday but fails today with `PermissionError`.
 
@@ -945,7 +769,7 @@ runs the chmod commands after each rotation.
 
 ---
 
-### FAQ 5 — WSL2 memory pressure causes timeouts or OOM kills
+### FAQ 4 — WSL2 memory pressure causes timeouts or OOM kills
 
 **Symptom:** On Windows, the WSL2 VM gradually consumes RAM; Wazuh API requests time out
 or the WSL2 terminal freezes.

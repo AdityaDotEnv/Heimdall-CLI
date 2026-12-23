@@ -53,11 +53,12 @@ Agent running successfully. Press Ctrl+C to exit.
 .\scripts\start_services.ps1 -SkipOllama
 ```
 
-### Docker Compose (optional)
+### Dashboard launcher
 
 ```bash
-docker compose up -d
-docker compose logs -f agent   # follow agent logs
+./Heimdall-GUI.sh
+# or hand off from the CLI launcher:
+./Heimdall-CLI.sh --gui
 ```
 
 ---
@@ -585,7 +586,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO soc_agent;
 | `WAZUH_API_USER` | Yes | — | Wazuh API username |
 | `WAZUH_API_PASSWORD` | Yes | — | Wazuh API password |
 | `WAZUH_ALERTS_JSON_PATH` | Yes | `/var/ossec/logs/alerts/alerts.json` | Path to Wazuh alert file |
-| `WAZUH_VERIFY_TLS` | No | `false` | Verify Wazuh TLS cert |
+| `WAZUH_VERIFY_TLS` | No | `true` | Verify Wazuh TLS certificate; set `REQUESTS_CA_BUNDLE` for a private CA. |
 | `OLLAMA_HOST` | Yes | `http://localhost:11434` | Ollama base URL |
 | `LLM_PRIMARY_MODEL` | Yes | `phi4-mini` | Primary triage LLM |
 | `LLM_VALIDATOR_MODEL` | Yes | `cisco-antares-350m` | Vulnerability-localisation validator |
@@ -597,5 +598,5 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO soc_agent;
 | `OTX_API_KEY` | No | — | AlienVault OTX key |
 | `URLSCAN_API_KEY` | No | — | URLScan.io key |
 | `FORENSIC_EVIDENCE_DIR` | No | `./evidence` | Where memory/disk images are stored |
-| `AGENT_ENV` | No | `native` | `native` or `docker` (set by start scripts) |
+| `AGENT_ENV` | No | `native` | Runtime label set by `scripts/start_services.sh`. |
 | `LOG_LEVEL` | No | `INFO` | `DEBUG` / `INFO` / `WARNING` / `ERROR` |

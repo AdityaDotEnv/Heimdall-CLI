@@ -12,8 +12,8 @@ natively (no Docker required). Checks:
   5. Presence of a .env file with the required variables set
 
 Prints a clear PASS/FAIL line per check and exits non-zero if any required
-check fails. Optional checks (e.g. Docker) are reported but never fail the
-run, since Docker is intentionally not a hard dependency of this project.
+check fails. Optional forensic and capture binaries are reported but never
+fail the run.
 
 Usage:
     python scripts/check_env.py
@@ -48,7 +48,6 @@ REQUIRED_BINARIES = {
 }
 
 OPTIONAL_BINARIES = {
-    "docker": "Optional — only needed if you choose the Docker Compose path",
     "autopsy-cli": "Optional — required only for Autopsy-based forensic workflows",
     "tshark": "Optional — required only for the network capture layer (src/network). Install with `sudo apt install tshark`",
 }

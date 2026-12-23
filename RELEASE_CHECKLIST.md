@@ -14,7 +14,7 @@ Evidence for every checklist item must stem from verifiable artifacts, never fro
 
 ## 2. Test Execution & Clean Environment
 - [x] Canonical runner `scripts/hx` exposes `test-unit`, `test-integration`, `release-check`, and `clean-env-report`.
-- [x] Portable unit and gate test suite passes (`scripts/hx test-unit` = 40 passed, 7 skipped, 0 failed).
+- [x] The complete portable unit, API, and consistency suite runs through `scripts/hx test-unit`; platform-specific forensic integration tests are excluded and recorded separately.
 - [x] Clean environment report generated in `docs/clean_env_test_report.md`.
 - [x] Skipped tests are recorded separately and not counted as passes.
 - [x] Missing optional binaries (`vol`) or hardware are disclosed explicitly.

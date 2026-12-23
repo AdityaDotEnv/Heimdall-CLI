@@ -100,7 +100,7 @@ Dependencies are segmented to handle heavy machine learning frameworks, native C
   ```
 - **Portable Unit & Integration Suite**:
   ```bash
-  pytest -q --ignore=tests/forensics/test_disk.py --ignore=tests/forensics/test_disk_integration.py --ignore=tests/forensics/test_memlabs_integration.py
+  ./scripts/hx test-unit
   ```
 - **Checkpoint Persistence Verification**:
   ```bash
@@ -112,12 +112,8 @@ Dependencies are segmented to handle heavy machine learning frameworks, native C
 - **Optional Packages**: Native or optional dependencies must be guarded using `pytest.importorskip("package_name")` so that environments lacking optional libraries pass collection without errors.
 - **Never mask real failures**: Do not place `importorskip` on core dependencies (such as `numpy`, `pydantic`, `langgraph`) that are expected to be installed.
 
-### CI Workflow
-The CI workflow (`.github/workflows/ci.yml`) executes two distinct jobs on Ubuntu runners:
-1. **`test`**: Installs `requirements-ci.txt`, validates test collection, executes all portable unit tests, and verifies LangGraph SQLite checkpoint persistence.
-2. **`forensics`**: Installs system packages `libewf-dev` and `libtsk-dev`, installs native forensic Python wheels (`libewf-python`, `pytsk3`), and runs disk forensic integration tests.
-
-*Note*: Linux CI verification runs remotely in GitHub Actions upon push.
+### CI Status
+There are currently no GitHub Actions workflow files in `.github/workflows/`; automated CI is disabled. Do not assume a push runs tests remotely. Run the portable suite locally with the command above. Native disk-forensics tests need `libewf-dev`, `libtsk-dev`, `libewf-python`, and `pytsk3` and should be verified separately when those dependencies are available.
 
 ---
 
@@ -147,7 +143,7 @@ The CI workflow (`.github/workflows/ci.yml`) executes two distinct jobs on Ubunt
 ## 6. Model Artifacts, Datasets & Evidence Handling
 
 ### Machine Learning Models
-- `models/lstm/lstm_threat_model.keras` is tracked via Git LFS.
+- `models/lstm/lstm_threat_model_retrained.keras` is the LSTM checkpoint served at runtime; `threshold.json` is calibrated against it. The original `lstm_threat_model.keras` is kept for provenance only.
 - CNN model architectures and notebooks live in `src/detection/` and `docs/notebooks/`.
 - Training/evaluation scripts live in `scripts/`.
 

@@ -35,7 +35,7 @@ ENV["XDG_STATE_HOME"] = str(ROOT / ".local" / "state")
 
 COMMANDS = {
     "test-unit": {
-        "description": "Portable unit & consistency tests (fixtures only; no external downloads/GPU)",
+        "description": "Portable unit, API, and consistency suite (no external downloads/GPU)",
         "prerequisites": ["Python test dependencies"],
         "fn": lambda args: run_test_unit(args),
     },
@@ -93,19 +93,17 @@ def print_list():
 
 def run_test_unit(args) -> int:
     print("[hx] Running portable unit & consistency tests...")
-    test_files = [
-        "tests/evaluation/test_schema.py",
-        "tests/evaluation/test_consistency.py",
-        "tests/evaluation/test_ci_gates.py",
-        "tests/orchestration/test_checkpoint_path.py",
-        "tests/security/test_log_redaction.py",
-    ]
     cmd = [
         PYTHON,
         "-m",
         "pytest",
-        *test_files,
-        "-v",
+        "tests/",
+        "--ignore=tests/forensics/test_disk.py",
+        "--ignore=tests/forensics/test_disk_integration.py",
+        "--ignore=tests/forensics/test_memlabs_integration.py",
+        "-p",
+        "no:randomly",
+        "-q",
     ]
     return subprocess.run(cmd, cwd=ROOT, env=ENV).returncode
 
