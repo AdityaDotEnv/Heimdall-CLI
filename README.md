@@ -119,7 +119,7 @@ When launched via `./Heimdall-CLI.sh`, Heimdall bootstraps local services, verif
   [✓] Python environment (3.12.3)
   [✓] Python dependencies
   [✓] Configuration (.env)
-  [✓] LSTM model weights (models/lstm/lstm_threat_model.keras)
+  [✓] LSTM model weights (models/lstm/lstm_threat_model_retrained.keras)
   [✓] CNN model weights (models/cnn/cnn_cicids.pt)
   [✓] LLM runtime (Ollama reachable)
   [✓] SOC analyst model (phi4-mini)

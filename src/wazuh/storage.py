@@ -48,6 +48,26 @@ from sqlalchemy.orm import DeclarativeBase, Session
 
 from src.models import Alert
 
+# Load the Postgres driver now, at import, rather than leaving it to
+# SQLAlchemy's first connect.
+#
+# ``psycopg2-binary`` vendors its own OpenSSL (``libssl-8bd944e8.so.3``), and
+# TensorFlow statically links a conflicting one. Whichever is loaded first
+# wins the symbols, and the loser crashes: with TensorFlow first, the next
+# Postgres connect segfaults the interpreter with no Python traceback. The
+# inference service hit this exactly -- it imports this module at startup but
+# loads its Keras model lazily, so the first dashboard query against Postgres
+# took the whole process down.
+#
+# Importing here is enough to fix the order, because every entry point reaches
+# this module through an ordinary import before any model is loaded. It is
+# deliberately not conditional on the DSN: the DSN is not known at import time,
+# and this is the only moment the ordering is still ours to choose.
+try:  # pragma: no cover - import-order guard, not behaviour
+    import psycopg2  # noqa: F401
+except Exception:  # ImportError on SQLite-only installs; anything else is not fatal either
+    pass
+
 logger = logging.getLogger(__name__)
 
 # Upper bound on how many recent rows find_related() will consider. The

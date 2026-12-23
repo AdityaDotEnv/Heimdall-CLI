@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 
+import pytest
+
 from src.models import Alert, Severity
 from src.wazuh.storage import AlertStore
 
@@ -49,3 +51,46 @@ def test_save_all_records_ingested_at(tmp_path):
 
     assert record is not None
     assert record.ingested_at is not None
+
+
+# ── Driver import order ─────────────────────────────────────────────────────
+
+
+def test_postgres_driver_is_loaded_when_storage_is_imported():
+    """Guards an import-order crash, not a feature.
+
+    ``psycopg2-binary`` vendors its own OpenSSL and TensorFlow statically links
+    a conflicting one; whichever loads first wins the symbols and the loser
+    segfaults the interpreter with no traceback. The inference service loads
+    its Keras model lazily at startup, so with the driver left to SQLAlchemy's
+    first connect, the first dashboard query against Postgres killed the whole
+    process. Importing storage must be enough to settle the order.
+    """
+    import sys
+
+    import src.wazuh.storage  # noqa: F401  (the import under test)
+
+    psycopg2 = pytest.importorskip("psycopg2", reason="SQLite-only install")
+    assert "psycopg2" in sys.modules
+    assert psycopg2 is sys.modules["psycopg2"]
+
+
+def test_storage_imports_without_the_postgres_driver(monkeypatch):
+    """A SQLite-only install has no psycopg2, and must still import."""
+    import builtins
+    import importlib
+    import sys
+
+    real_import = builtins.__import__
+
+    def refuse_psycopg2(name, *args, **kwargs):
+        if name == "psycopg2":
+            raise ImportError("no psycopg2 in this environment")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", refuse_psycopg2)
+    monkeypatch.delitem(sys.modules, "psycopg2", raising=False)
+    monkeypatch.delitem(sys.modules, "src.wazuh.storage", raising=False)
+
+    module = importlib.import_module("src.wazuh.storage")
+    assert module.AlertStore is not None

@@ -30,7 +30,13 @@ logger = logging.getLogger(__name__)
 # --------------------------------------------------------------------------- #
 # Artifact file names (must match Colab save step)                             #
 # --------------------------------------------------------------------------- #
-MODEL_FILENAME = "lstm_threat_model.keras"
+# The retrained checkpoint, not the original. ``threshold.json`` is calibrated
+# against this one (its ``checkpoint_sha256`` names it), and the published
+# benchmark -- ROC-AUC 0.9503, FPR 0.0624 on KDDTest+ -- is its result. The
+# original ``lstm_threat_model.keras`` scores ROC-AUC 0.5418 on the same split
+# and has no calibrated operating point, so serving it meant applying this
+# threshold to a model it was never tuned for. Kept on disk for provenance.
+MODEL_FILENAME = "lstm_threat_model_retrained.keras"
 SCALER_FILENAME = "scaler.pkl"
 ENCODERS_FILENAME = "label_encoders.pkl"
 FEATURE_CONFIG_FILENAME = "feature_config.json"

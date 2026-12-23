@@ -24,6 +24,7 @@ tf = pytest.importorskip("tensorflow")
 
 from sklearn.preprocessing import LabelEncoder, StandardScaler
 
+from src.detection.preprocessing import MODEL_FILENAME
 from src.detection.cnn_detector import build_cnn_model
 from src.detection.feature_extraction import N_FEATURES
 from src.detection.lstm_detector import build_lstm_model
@@ -86,7 +87,7 @@ def _build_artifacts(models_dir: Path) -> None:
     (lstm_dir / "threshold.json").write_text(json.dumps({"threshold": 0.5}))
 
     lstm_model = build_lstm_model(n_features=N_FEATURES, window_size=WINDOW_SIZE)
-    lstm_model.save(str(lstm_dir / "lstm_threat_model.keras"))
+    lstm_model.save(str(lstm_dir / MODEL_FILENAME))
 
 
 @pytest.fixture
@@ -282,7 +283,7 @@ class TestMissingModel:
         )
         (lstm_dir / "threshold.json").write_text(json.dumps({"threshold": 0.5}))
         lstm_model = build_lstm_model(n_features=N_FEATURES, window_size=WINDOW_SIZE)
-        lstm_model.save(str(lstm_dir / "lstm_threat_model.keras"))
+        lstm_model.save(str(lstm_dir / MODEL_FILENAME))
 
         monkeypatch.setenv("MODELS_DIR", str(tmp_path))
 

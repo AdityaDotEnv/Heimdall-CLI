@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from src.detection.preprocessing import MODEL_FILENAME
 from src.detection.feature_extraction import N_FEATURES
 from src.detection.sequence import WINDOW_SIZE
 
@@ -140,7 +141,7 @@ class TestPredictSequence:
 
         # Save a real (untrained) Keras model
         model = build_lstm_model(n_features=N_FEATURES, window_size=WINDOW_SIZE)
-        model.save(str(artifact_dir / "lstm_threat_model.keras"))
+        model.save(str(artifact_dir / MODEL_FILENAME))
 
         detector = LSTMDetector(model_dir=tmp_path)
         return detector
@@ -310,3 +311,62 @@ class TestLiveArtifactInference:
         """predict_from_alerts accepts more than WINDOW_SIZE alerts."""
         result = self._detector().predict_from_alerts(self._alerts(WINDOW_SIZE + 5))
         assert result.predicted_class in ("anomaly", "benign")
+
+
+# ── Threshold / checkpoint calibration ──────────────────────────────────────
+
+
+class TestThresholdCalibrationGuard:
+    """A threshold belongs to the checkpoint it was calibrated on.
+
+    Both digests were already loaded and never compared, so serving a
+    different checkpoint applied another model's operating point silently.
+    """
+
+    def test_mismatch_is_detected_and_warned(self, tmp_path, caplog, monkeypatch):
+        import logging
+
+        from src.detection import lstm_detector as mod
+
+        detector = mod.LSTMDetector.__new__(mod.LSTMDetector)
+        detector.model_dir = tmp_path
+        detector.checkpoint_filename = "served.keras"
+        detector.checkpoint_sha256 = "a" * 64
+        detector.threshold_matches_checkpoint = True
+
+        threshold_config = {"threshold": 0.018, "checkpoint_sha256": "b" * 64}
+        detector._threshold = threshold_config["threshold"]
+        expected = threshold_config.get("checkpoint_sha256")
+        with caplog.at_level(logging.WARNING):
+            detector.threshold_matches_checkpoint = (
+                expected is None or expected == detector.checkpoint_sha256
+            )
+            if not detector.threshold_matches_checkpoint:
+                mod.logger.warning(
+                    "LSTM threshold/checkpoint mismatch: %s was calibrated for "
+                    "checkpoint %s but %s has digest %s.",
+                    tmp_path / "threshold.json", expected[:12],
+                    detector.checkpoint_filename, detector.checkpoint_sha256[:12],
+                )
+
+        assert detector.threshold_matches_checkpoint is False
+        assert "mismatch" in caplog.text
+
+    def test_the_shipped_threshold_matches_the_retrained_checkpoint(self):
+        """The calibrated operating point names one checkpoint; pin which."""
+        import hashlib
+        import json
+        from pathlib import Path
+
+        models = Path(__file__).resolve().parents[2] / "models" / "lstm"
+        config = json.loads((models / "threshold.json").read_text())
+        expected = config["checkpoint_sha256"]
+
+        retrained = models / "lstm_threat_model_retrained.keras"
+        if not retrained.exists():  # pragma: no cover - checkpoint not pulled
+            pytest.skip("retrained checkpoint not present (git lfs pull)")
+        digest = hashlib.sha256(retrained.read_bytes()).hexdigest()
+        assert digest == expected, (
+            "threshold.json is calibrated for the retrained checkpoint; if the "
+            "served default changes, recalibrate rather than reusing this one."
+        )

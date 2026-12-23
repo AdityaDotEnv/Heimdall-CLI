@@ -163,6 +163,9 @@ class LSTMDetector:
         self.mapping_policy = mapping_policy
         self.schema_verified: bool = False
         self.checkpoint_sha256: str | None = None
+        #: False when ``threshold.json`` was calibrated on a different
+        #: checkpoint than the one loaded. Set in :meth:`_ensure_loaded`.
+        self.threshold_matches_checkpoint: bool = True
 
     def _ensure_loaded(self) -> None:
         """Lazy-load model and artifacts on first use."""
@@ -192,6 +195,29 @@ class LSTMDetector:
         self._feature_config = feature_config
         self._threshold = threshold_config.get("threshold", 0.5)
         self.schema_verified = self._verify_schema()
+
+        # A decision threshold belongs to the checkpoint it was calibrated on.
+        # ``threshold.json`` records that checkpoint's digest, and both digests
+        # were already in hand here without ever being compared -- so loading a
+        # different checkpoint silently applied someone else's operating point,
+        # and every verdict after it was mis-calibrated with nothing to show
+        # for it. Loud, because a wrong threshold does not look wrong: it looks
+        # like a confident answer.
+        expected_sha = threshold_config.get("checkpoint_sha256")
+        self.threshold_matches_checkpoint = (
+            expected_sha is None or expected_sha == self.checkpoint_sha256
+        )
+        if not self.threshold_matches_checkpoint:
+            logger.warning(
+                "LSTM threshold/checkpoint mismatch: %s was calibrated for "
+                "checkpoint %s but %s has digest %s. The verdicts this detector "
+                "produces are not the ones the threshold was tuned for.",
+                self.model_dir / "threshold.json",
+                str(expected_sha)[:12],
+                self.checkpoint_filename,
+                str(self.checkpoint_sha256)[:12],
+            )
+
         self._loaded = True
 
         logger.info(

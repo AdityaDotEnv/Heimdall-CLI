@@ -146,6 +146,10 @@ here because they change how every number below should be read.
    `threshold.checkpoint_matches = false` for both runtime configurations.
    This PR does not switch the runtime defaults. That is a deployment decision,
    and it changes detection behaviour, so it is flagged for maintainers instead.
+   **Update (2026-12-23):** `LSTMDetector` now loads
+   `lstm_threat_model_retrained.keras` by default, so the LSTM half of this
+   finding is resolved. The CNN half still stands. The tables in this document
+   record the runs as they were made, before that change.
 2. **The CNN runtime checkpoint bundles a different scaler** from the
    processed-data `scaler.pkl` that the authoritative checkpoint was evaluated
    with. The authoritative configuration (`cnn_cicids_best.pt` + `scaler.pkl`)

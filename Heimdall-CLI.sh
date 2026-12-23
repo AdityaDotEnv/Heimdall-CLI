@@ -117,7 +117,7 @@ track() { OWNED_PIDS+=("$1"); echo "$1" >> "$RUN_DIR/owned.pids"; }
 # ML model weights (CLI-specific; the shared bring-up is in bootstrap.sh)
 # --------------------------------------------------------------------------
 check_ml_models() {
-  local lstm="models/lstm/lstm_threat_model.keras" cnn="models/cnn/cnn_cicids.pt" missing=0
+  local lstm="models/lstm/lstm_threat_model_retrained.keras" cnn="models/cnn/cnn_cicids.pt" missing=0
   if [[ -f "$lstm" ]] && ! head -c 40 "$lstm" | grep -q 'git-lfs'; then ok "LSTM model weights"
   else
     missing=1

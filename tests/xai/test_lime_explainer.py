@@ -20,6 +20,7 @@ tf = pytest.importorskip("tensorflow")
 import joblib  # noqa: E402
 from sklearn.preprocessing import LabelEncoder, StandardScaler  # noqa: E402
 
+from src.detection.preprocessing import MODEL_FILENAME
 from src.detection.feature_extraction import N_FEATURES, NSL_KDD_FEATURE_NAMES
 from src.detection.lstm_detector import LSTMDetector, build_lstm_model
 from src.detection.sequence import WINDOW_SIZE
@@ -71,7 +72,7 @@ def _make_detector(tmp_path: Path) -> LSTMDetector:
     (artifact_dir / "threshold.json").write_text(json.dumps({"threshold": 0.5}))
 
     model = build_lstm_model(n_features=N_FEATURES, window_size=WINDOW_SIZE)
-    model.save(str(artifact_dir / "lstm_threat_model.keras"))
+    model.save(str(artifact_dir / MODEL_FILENAME))
 
     return LSTMDetector(model_dir=tmp_path)
 
